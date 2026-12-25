@@ -2,13 +2,13 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Language-C99%2FC11-00599C.svg?logo=c&logoColor=white" alt="Language: C99/C11">
-  <img src="https://img.shields.io/badge/MCU-STM32F103C8T6%20%7C%20STM32F407VET6-blue.svg?logo=stmicroelectronics&logoColor=white" alt="MCU">
+  <img src="https://img.shields.io/badge/MCU-STM32F103C8T6%20%7C%20STM32F103VET6%20%7C%20STM32F407VET6-blue.svg?logo=stmicroelectronics&logoColor=white" alt="MCU">
   <img src="https://img.shields.io/badge/Toolchain-arm--none--eabi--gcc%20%7C%20Makefile-orange.svg" alt="Toolchain">
   <img src="https://img.shields.io/badge/Platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey.svg" alt="Platform">
   <img src="https://img.shields.io/badge/Flasher-ST--Link%20%7C%20OpenOCD-brightgreen.svg" alt="Flasher">
 </p>
 
-> **基于 arm-none-eabi-gcc + Makefile 的 STM32 裸机工程集合（覆盖 STM32F103C8T6 与 STM32F407VET6）。**  
+> **基于 arm-none-eabi-gcc + Makefile 的 STM32 裸机工程集合（覆盖 STM32F103C8T6、STM32F103VET6 与 STM32F407VET6）。**  
 > 不依赖 CubeMX、Keil 或任何重量级 IDE，命令行三步极速编译烧录；固件库源码随仓库完整内置分发，克隆即用。
 
 ---
@@ -19,10 +19,12 @@
 STM32-Template/
 ├── HAL/                            ← 新工程从这里开始（HAL + LL）
 │   ├── F103C8T6/                   STM32F103C8T6 模板（HAL v1.1.10，72MHz）
+│   ├── F103VET6/                   STM32F103VET6 模板（HAL v1.1.10，72MHz，512KB/64KB）
 │   ├── F407VET6/                   STM32F407VET6 模板（HAL v1.8.6，168MHz + 硬浮点 FPU）
 │   └── 新手注意事项.md             F1 专属坑 / 中断回调 / DMA / 故障速查
 └── SPL/                            ← 标准外设库（兼容老旧工程）
     ├── F103C8T6/                   STM32F103C8T6 模板（StdPeriph V3.5.0，72MHz）
+    ├── F103VET6/                   STM32F103VET6 模板（StdPeriph V3.5.0，72MHz，512KB/64KB）
     └── F407VET6/                   STM32F407VET6 模板（StdPeriph V1.8.0，168MHz + 硬浮点 FPU）
 ```
 
@@ -57,10 +59,12 @@ STM32-Template/
 # 1. 克隆仓库
 git clone https://github.com/shadowzhz/STM32-Template.git
 
-# 2. 进入目标芯片模板目录（按需四选一）
+# 2. 进入目标芯片模板目录（按需六选一）
 cd STM32-Template/HAL/F103C8T6      # F103C8T6 HAL+LL
+# cd STM32-Template/HAL/F103VET6    # F103VET6 HAL+LL
 # cd STM32-Template/HAL/F407VET6    # F407VET6 HAL+LL
 # cd STM32-Template/SPL/F103C8T6    # F103C8T6 SPL
+# cd STM32-Template/SPL/F103VET6    # F103VET6 SPL
 # cd STM32-Template/SPL/F407VET6    # F407VET6 SPL
 
 # 3. 编译工程（自动生成 build/<芯片型号>.hex 并打印内存占用报告）
@@ -72,6 +76,7 @@ make flash
 
 *板子默认预设：*
 - **STM32F103C8T6（Blue Pill）**：8MHz 晶振 → PLL×9 → 主频 72MHz，闪烁板载 `PC13` LED（低电平点亮）。
+- **STM32F103VET6（大容量 512KB/64KB）**：8MHz 晶振 → PLL×9 → 主频 72MHz，示例闪烁 `PC13` LED（低电平点亮，按实际开发板引脚修改）。
 - **STM32F407VET6（黑板/常见核心板）**：8MHz 晶振 → PLL(M=8, N=336, P=2, Q=7) → 主频 168MHz（开启 Cortex-M4F 硬件 FPU），闪烁板载 `PA6` LED（低电平点亮）。
 
 ---
@@ -148,8 +153,10 @@ brew install arm-none-eabi-gcc make openocd
 ## 📚 相关参考文档 (Documentation)
 
 - [HAL F103C8T6 模板说明](./HAL/F103C8T6/README.md)
+- [HAL F103VET6 模板说明](./HAL/F103VET6/README.md)
 - [HAL F407VET6 模板说明](./HAL/F407VET6/README.md)
 - [SPL F103C8T6 模板说明](./SPL/F103C8T6/README.md)
+- [SPL F103VET6 模板说明](./SPL/F103VET6/README.md)
 - [SPL F407VET6 模板说明](./SPL/F407VET6/README.md)
 - [HAL 新手常见陷阱清单与编译烧录速查](./HAL/新手注意事项.md)
 
