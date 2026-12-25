@@ -1,0 +1,162 @@
+[
+  {
+    "label": "STM32 HAL F103: Build",
+    "command": "make",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "args": [
+      "-C",
+      "HAL/F103C8T6"
+    ]
+  },
+  {
+    "label": "STM32 HAL F103: Flash",
+    "command": "make",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "args": [
+      "-C",
+      "HAL/F103C8T6",
+      "flash"
+    ]
+  },
+  {
+    "label": "STM32 HAL F103: Clean",
+    "command": "make",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "args": [
+      "-C",
+      "HAL/F103C8T6",
+      "clean"
+    ]
+  },
+  {
+    "label": "STM32 HAL F407: Build",
+    "command": "make",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "args": [
+      "-C",
+      "HAL/F407VET6"
+    ]
+  },
+  {
+    "label": "STM32 HAL F407: Flash",
+    "command": "make",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "args": [
+      "-C",
+      "HAL/F407VET6",
+      "flash"
+    ]
+  },
+  {
+    "label": "STM32 HAL F407: Clean",
+    "command": "make",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "args": [
+      "-C",
+      "HAL/F407VET6",
+      "clean"
+    ]
+  },
+  {
+    "label": "STM32 SPL F103: Build",
+    "command": "make",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "args": [
+      "-C",
+      "SPL/F103C8T6"
+    ]
+  },
+  {
+    "label": "STM32 SPL F103: Flash",
+    "command": "make",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "args": [
+      "-C",
+      "SPL/F103C8T6",
+      "flash"
+    ]
+  },
+  {
+    "label": "STM32 SPL F103: Clean",
+    "command": "make",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "args": [
+      "-C",
+      "SPL/F103C8T6",
+      "clean"
+    ]
+  },
+  {
+    "label": "STM32 SPL F407: Build",
+    "command": "make",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "args": [
+      "-C",
+      "SPL/F407VET6"
+    ]
+  },
+  {
+    "label": "STM32 SPL F407: Flash",
+    "command": "make",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "args": [
+      "-C",
+      "SPL/F407VET6",
+      "flash"
+    ]
+  },
+  {
+    "label": "STM32 SPL F407: Clean",
+    "command": "make",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "args": [
+      "-C",
+      "SPL/F407VET6",
+      "clean"
+    ]
+  },
+  {
+    "label": "STM32 HAL F103: 更新补全索引",
+    "command": "uvx",
+    "cwd": "$ZED_WORKTREE_ROOT/HAL/F103C8T6",
+    "args": [
+      "compiledb",
+      "-n",
+      "make",
+      "-B"
+    ]
+  },
+  {
+    "label": "STM32 HAL F407: 更新补全索引",
+    "command": "uvx",
+    "cwd": "$ZED_WORKTREE_ROOT/HAL/F407VET6",
+    "args": [
+      "compiledb",
+      "-n",
+      "make",
+      "-B"
+    ]
+  },
+  {
+    "label": "STM32 SPL F103: 更新补全索引",
+    "command": "uvx",
+    "cwd": "$ZED_WORKTREE_ROOT/SPL/F103C8T6",
+    "args": [
+      "compiledb",
+      "-n",
+      "make",
+      "-B"
+    ]
+  },
+  {
+    "label": "STM32 SPL F407: 更新补全索引",
+    "command": "uvx",
+    "cwd": "$ZED_WORKTREE_ROOT/SPL/F407VET6",
+    "args": [
+      "compiledb",
+      "-n",
+      "make",
+      "-B"
+    ]
+  }
+]

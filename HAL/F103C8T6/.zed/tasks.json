@@ -1,0 +1,34 @@
+[
+  {
+    "label": "STM32: Build",
+    "command": "make",
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "STM32: Flash",
+    "command": "make",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "args": [
+      "flash"
+    ]
+  },
+  {
+    "label": "STM32: Clean",
+    "command": "make",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "args": [
+      "clean"
+    ]
+  },
+  {
+    "label": "STM32: 更新补全索引",
+    "command": "uvx",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "args": [
+      "compiledb",
+      "-n",
+      "make",
+      "-B"
+    ]
+  }
+]

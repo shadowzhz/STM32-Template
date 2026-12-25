@@ -1,0 +1,7 @@
+# Avoid reentering the SPL umbrella header when clangd opens it directly.
+If:
+  PathMatch: 'User/stm32f4xx_conf\.h'
+CompileFlags:
+  Remove: [-DUSE_STDPERIPH_DRIVER]
+Diagnostics:
+  UnusedIncludes: None
