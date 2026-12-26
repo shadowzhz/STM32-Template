@@ -2,13 +2,15 @@
   ******************************************************************************
   * @file    stm32f1xx_hal_dac.c
   * @author  MCD Application Team
-  * @brief   DAC HAL module driver.
-  *         This file provides firmware functions to manage the following
-  *         functionalities of the Digital to Analog Converter (DAC) peripheral:
-  *           + Initialization and de-initialization functions
-  *           + IO operation functions
-  *           + Peripheral Control functions
-  *           + Peripheral State and Errors functions
+  * @brief   DAC HAL 模块驱动程序。
+  *          本文件提供用于管理数模转换器（DAC）外设以下功能的固件函数：
+  *           + 初始化与反初始化函数
+  *           + IO 操作函数
+  *           + 外设控制函数
+  *           + 外设状态与错误查询函数
+  *          @note 芯片支持提示：STM32F103 系列中仅大容量/超大容量/互联型器件
+  *                （如 STM32F103VET6、F103ZET6、F105/F107）具备硬件 DAC 外设；
+  *                中容量器件 STM32F103C8T6 无硬件 DAC。
   *
   *
   ******************************************************************************
@@ -24,222 +26,211 @@
   ******************************************************************************
   @verbatim
   ==============================================================================
-                      ##### DAC Peripheral features #####
+                      ##### DAC 外设特性 #####
   ==============================================================================
     [..]
-      *** DAC Channels ***
-      ====================
+      *** 芯片支持范围（实战避坑） ***
+      ================================
     [..]
-    STM32F1 devices integrate two 12-bit Digital Analog Converters
+    在 STM32F103 系列中，仅大容量/超大容量/互联型芯片（如 STM32F103VET6）
+    集成了硬件 DAC 外设；中容量芯片 STM32F103C8T6 无硬件 DAC（未定义 DAC 宏）。
 
-    The 2 converters (i.e. channel1 & channel2)
-    can be used independently or simultaneously (dual mode):
-      (#) DAC channel1 with DAC_OUT1 (PA4) as output or connected to on-chip
-          peripherals (ex. timers).
-      (#) DAC channel2 with DAC_OUT2 (PA5) as output or connected to on-chip
-          peripherals (ex. timers).
-
-      *** DAC Triggers ***
-      ====================
+      *** DAC 通道 ***
+      ================
     [..]
-    Digital to Analog conversion can be non-triggered using DAC_TRIGGER_NONE
-    and DAC_OUT1/DAC_OUT2 is available once writing to DHRx register.
+    带 DAC 的 STM32F1 器件集成两个 12 位数字模拟转换器。
+
+    两个转换器（通道 1 与通道 2）可独立使用，也可同时使用（双通道模式）：
+      (#) DAC 通道 1 通过 DAC_OUT1（PA4）输出，或连接至片上外设（如定时器）。
+      (#) DAC 通道 2 通过 DAC_OUT2（PA5）输出，或连接至片上外设（如定时器）。
+
+      *** DAC 触发源 ***
+      ==================
     [..]
-    Digital to Analog conversion can be triggered by:
-      (#) External event: EXTI Line 9 (any GPIOx_PIN_9) using DAC_TRIGGER_EXT_IT9.
-          The used pin (GPIOx_PIN_9) must be configured in input mode.
+    数模转换可设为无触发模式（DAC_TRIGGER_NONE），此时只要向 DHRx 寄存器
+    写入数据，DAC_OUT1/DAC_OUT2 即可自动开始转换并输出。
+    [..]
+    数模转换也可由以下触发源启动：
+      (#) 外部事件：EXTI 9 号线（任意 GPIOx_PIN_9），使用 DAC_TRIGGER_EXT_IT9。
+          所用引脚（GPIOx_PIN_9）必须配置为输入模式。
 
-      (#) Timers TRGO: TIM2, TIM4, TIM6, TIM7
-          For STM32F10x connectivity line devices and STM32F100x devices: TIM3
-          For STM32F10x high-density and XL-density devices: TIM8
-          For STM32F100x high-density value line devices: TIM15 as
-          replacement of TIM5.
-          (DAC_TRIGGER_T2_TRGO, DAC_TRIGGER_T4_TRGO...)
+      (#) 定时器 TRGO：TIM2、TIM4、TIM6、TIM7
+          对于 STM32F10x 互联型与 STM32F100x 器件：支持 TIM3
+          对于 STM32F10x 大容量与超大容量器件：支持 TIM8
+          对于 STM32F100x 大容量超值型器件：可通过重映射使用 TIM15 替代 TIM5。
+          （DAC_TRIGGER_T2_TRGO、DAC_TRIGGER_T4_TRGO...）
 
-      (#) Software using DAC_TRIGGER_SOFTWARE
+      (#) 软件触发：使用 DAC_TRIGGER_SOFTWARE
 
-      *** DAC Buffer mode feature ***
-      ===============================
+      *** DAC 输出缓冲模式特性 ***
+      ============================
       [..]
-      Each DAC channel integrates an output buffer that can be used to
-      reduce the output impedance, and to drive external loads directly
-      without having to add an external operational amplifier.
-      To enable, the output buffer use
+      每个 DAC 通道内部均集成一个输出缓冲器，可用于降低输出阻抗，
+      从而无需外接运算放大器即可直接驱动外部负载。
+      使能输出缓冲需设置：
       sConfig.DAC_OutputBuffer = DAC_OUTPUTBUFFER_ENABLE;
       [..]
-      (@) Refer to the device datasheet for more details about output
-          impedance value with and without output buffer.
+      (@) 【实战避坑】开启输出缓冲可增强带载能力，但输出电压无法完全贴近
+          0V 与 VREF+（典型有效输出范围约为 0.2V ~ VREF+ - 0.2V）；
+          若需要接近轨到轨输出，可关闭输出缓冲并外接运放跟随。
+      [..]
+      (@) 开启与关闭输出缓冲时的具体输出阻抗数值，请参阅对应芯片数据手册。
 
-      *** GPIO configurations guidelines ***
+      *** GPIO 配置指南 ***
       =====================
       [..]
-      When a DAC channel is used (ex channel1 on PA4) and the other is not
-      (ex channel2 on PA5 is configured in Analog and disabled).
-      Channel1 may disturb channel2 as coupling effect.
-      Note that there is no coupling on channel2 as soon as channel2 is turned on.
-      Coupling on adjacent channel could be avoided as follows:
-      when unused PA5 is configured as INPUT PULL-UP or DOWN.
-      PA5 is configured in ANALOG just before it is turned on.
+      DAC 输出引脚（PA4=DAC_OUT1，PA5=DAC_OUT2）在启用 DAC 输出时应配置为
+      GPIO_MODE_ANALOG（模拟模式），以关闭施密特触发器和上下拉电阻，避免寄生干扰。
+      [..]
+      当仅使用一个 DAC 通道（如 PA4 上的通道 1），而另一通道未使用
+      （如 PA5 上的通道 2 已禁用且配置为模拟模式）时，通道 1 可能因耦合效应
+      对通道 2 产生干扰。一旦通道 2 开启，则不存在该耦合影响。
+      避免相邻通道耦合的方法如下：
+      PA5 未使用时将其配置为上拉或下拉输入（INPUT PULL-UP/DOWN），
+      仅在准备启用通道 2 之前再将其切换为模拟模式（ANALOG）。
 
-       *** DAC wave generation feature ***
-       ===================================
+       *** DAC 波形生成特性 ***
+       ========================
        [..]
-       Both DAC channels can be used to generate
-         (#) Noise wave
-         (#) Triangle wave
+       两个 DAC 通道均支持硬件生成以下波形：
+         (#) 噪声波（Noise wave）
+         (#) 三角波（Triangle wave）
 
-       *** DAC data format ***
-       =======================
+       *** DAC 数据格式 ***
+       ====================
        [..]
-       The DAC data format can be:
-         (#) 8-bit right alignment using DAC_ALIGN_8B_R
-         (#) 12-bit left alignment using DAC_ALIGN_12B_L
-         (#) 12-bit right alignment using DAC_ALIGN_12B_R
+       DAC 数据格式支持以下三种：
+         (#) 8 位右对齐：DAC_ALIGN_8B_R
+         (#) 12 位左对齐：DAC_ALIGN_12B_L
+         (#) 12 位右对齐：DAC_ALIGN_12B_R
 
-       *** DAC data value to voltage correspondence ***
-       ================================================
+       *** DAC 数值与输出电压对应关系 ***
+       ==================================
        [..]
-       The analog output voltage on each DAC channel pin is determined
-       by the following equation:
+       每个 DAC 通道引脚上的模拟输出电压由下式决定：
        [..]
        DAC_OUTx = VREF+ * DOR / 4095
-       (+) with  DOR is the Data Output Register
+       (+) 其中 DOR 为数据输出寄存器（Data Output Register）
        [..]
-          VREF+ is the input voltage reference (refer to the device datasheet)
+          VREF+ 为参考电压输入（请参阅芯片数据手册）
        [..]
-        e.g. To set DAC_OUT1 to 0.7V, use
-       (+) Assuming that VREF+ = 3.3V, DAC_OUT1 = (3.3 * 868) / 4095 = 0.7V
+        示例：若要令 DAC_OUT1 输出 0.7V，则：
+       (+) 假设 VREF+ = 3.3V，DAC_OUT1 = (3.3 * 868) / 4095 ≈ 0.7V
 
-       *** DMA requests ***
-       =====================
+       *** DMA 请求 ***
+       ================
        [..]
-       A DMA request can be generated when an external trigger (but not a software trigger)
-       occurs if DMA1 requests are enabled using HAL_DAC_Start_DMA().
-       DMA1 requests are mapped as following:
-      (#) DAC channel1 mapped on DMA1 channel3
-          for STM32F100x low-density, medium-density, high-density with DAC
-          DMA remap:
-      (#) DAC channel2 mapped on DMA2 channel3
-          for STM32F100x high-density without DAC DMA remap and other
-          STM32F1 devices
+       当使用 HAL_DAC_Start_DMA() 使能 DMA 请求后，每发生一次外部触发
+       （注意：不含软件触发）都会产生一次 DMA 请求。
+       DMA 请求映射关系如下：
+      (#) DAC 通道 1 映射至 DMA1 通道 3
+          （针对带 DAC DMA 重映射的 STM32F100x 小/中/大容量器件）
+      (#) DAC 通道 2 映射至 DMA2 通道 3
+          （针对不带 DAC DMA 重映射的 STM32F100x 大容量器件及其他 STM32F1 器件）
 
      [..]
-    (@) For Dual mode and specific signal (Triangle and noise) generation please
-        refer to Extended Features Driver description
+    (@) 关于双通道模式及特殊波形（三角波、噪声波）生成，请参考扩展驱动模块说明。
 
-                      ##### How to use this driver #####
+                      ##### 驱动使用方法 #####
   ==============================================================================
     [..]
-      (+) DAC APB clock must be enabled to get write access to DAC
-          registers using HAL_DAC_Init()
-      (+) Configure DAC_OUTx (DAC_OUT1: PA4, DAC_OUT2: PA5) in analog mode.
-      (+) Configure the DAC channel using HAL_DAC_ConfigChannel() function.
-      (+) Enable the DAC channel using HAL_DAC_Start() or HAL_DAC_Start_DMA() functions.
+      (+) 必须先使能 DAC 的 APB 时钟，才能通过 HAL_DAC_Init() 等函数访问 DAC 寄存器。
+      (+) 将 DAC_OUTx（DAC_OUT1: PA4，DAC_OUT2: PA5）配置为模拟模式（GPIO_MODE_ANALOG）。
+      (+) 使用 HAL_DAC_ConfigChannel() 配置目标 DAC 通道。
+      (+) 使用 HAL_DAC_Start() 或 HAL_DAC_Start_DMA() 启动 DAC 通道输出。
 
 
-     *** Polling mode IO operation ***
-     =================================
+     *** 轮询模式 IO 操作 ***
+     ========================
      [..]
-       (+) Start the DAC peripheral using HAL_DAC_Start()
-       (+) To read the DAC last data output value, use the HAL_DAC_GetValue() function.
-       (+) Stop the DAC peripheral using HAL_DAC_Stop()
+       (+) 调用 HAL_DAC_Start() 启动 DAC 外设。
+       (+) 调用 HAL_DAC_GetValue() 读取 DAC 最近一次的输出数据值。
+       (+) 调用 HAL_DAC_Stop() 停止 DAC 外设。
 
-     *** DMA mode IO operation ***
+     *** DMA 模式 IO 操作 ***
+     ========================
+     [..]
+       (+) 调用 HAL_DAC_Start_DMA() 启动 DAC 外设，并指定要传输的数据长度。
+           第一次触发到来时，将转换先前通过 HAL_DAC_SetValue() 设置的数据。
+       (+) 数据传输到一半时，执行 HAL_DAC_ConvHalfCpltCallbackCh1() 或
+           HAL_DACEx_ConvHalfCpltCallbackCh2()，用户可重写或注册回调以添加业务代码。
+       (+) 数据传输完成时，执行 HAL_DAC_ConvCpltCallbackCh1() 或
+           HAL_DACEx_ConvCpltCallbackCh2()，用户可重写或注册回调以添加业务代码。
+       (+) 发生传输错误时，执行 HAL_DAC_ErrorCallbackCh1()（通道 2 为
+           HAL_DACEx_ErrorCallbackCh2()），用户可自定义处理逻辑。
+       (+) 对于具备 DMA 下溢（DMA underrun）特性的 STM32F100x 器件：
+           发生 DMA 下溢时会触发 DAC 中断并进入 HAL_DAC_IRQHandler()，
+           随后调用 HAL_DAC_DMAUnderrunCallbackCh1() 或
+           HAL_DACEx_DMAUnderrunCallbackCh2()，用户可在回调中处理错误。
+       (+) 调用 HAL_DAC_Stop_DMA() 停止 DAC DMA 转换。
+
+    *** 动态回调注册 ***
+    ====================
+    [..]
+      当编译宏 USE_HAL_DAC_REGISTER_CALLBACKS 定义为 1 时，
+      允许用户在运行期动态配置驱动回调函数。
+
+    使用 HAL_DAC_RegisterCallback() 注册用户回调，支持以下回调：
+      (+) ConvCpltCallbackCh1     : 通道 1 DMA 传输完成回调。
+      (+) ConvHalfCpltCallbackCh1 : 通道 1 DMA 半传输完成回调。
+      (+) ErrorCallbackCh1        : 通道 1 错误回调。
+      (+) DMAUnderrunCallbackCh1  : 通道 1 DMA 下溢错误回调。
+      (+) ConvCpltCallbackCh2     : 通道 2 DMA 传输完成回调。
+      (+) ConvHalfCpltCallbackCh2 : 通道 2 DMA 半传输完成回调。
+      (+) ErrorCallbackCh2        : 通道 2 错误回调。
+      (+) DMAUnderrunCallbackCh2  : 通道 2 DMA 下溢错误回调。
+      (+) MspInitCallback         : DAC MspInit 回调。
+      (+) MspDeInitCallback       : DAC MspDeInit 回调。
+      该函数接收外设句柄、回调 ID 以及用户回调函数指针作为参数。
+
+    使用 HAL_DAC_UnRegisterCallback() 将回调恢复为默认的弱定义（__weak）函数，
+      支持注销以下回调：
+      (+) ConvCpltCallbackCh1     : 通道 1 DMA 传输完成回调。
+      (+) ConvHalfCpltCallbackCh1 : 通道 1 DMA 半传输完成回调。
+      (+) ErrorCallbackCh1        : 通道 1 错误回调。
+      (+) DMAUnderrunCallbackCh1  : 通道 1 DMA 下溢错误回调。
+      (+) ConvCpltCallbackCh2     : 通道 2 DMA 传输完成回调。
+      (+) ConvHalfCpltCallbackCh2 : 通道 2 DMA 半传输完成回调。
+      (+) ErrorCallbackCh2        : 通道 2 错误回调。
+      (+) DMAUnderrunCallbackCh2  : 通道 2 DMA 下溢错误回调。
+      (+) MspInitCallback         : DAC MspInit 回调。
+      (+) MspDeInitCallback       : DAC MspDeInit 回调。
+      (+) All Callbacks           : 全部回调。
+      该函数接收外设句柄与回调 ID 作为参数。
+
+      默认情况下，调用 HAL_DAC_Init() 且句柄处于 HAL_DAC_STATE_RESET 状态时，
+      所有回调都会被重置为对应的默认弱定义函数。
+      唯一例外是 MspInit 和 MspDeInit 回调：仅当这两个回调指针为 NULL（未预先注册）
+      时，HAL_DAC_Init()/HAL_DAC_DeInit() 才会将其设置为默认弱定义函数；
+      若用户已提前注册了非空的 MspInit/MspDeInit 回调，则会保留并调用用户回调。
+
+      普通回调仅允许在 READY 状态下注册/注销。
+      MspInit/MspDeInit 回调还允许在 RESET 状态下注册/注销，以便在 Init/DeInit
+      期间直接使用用户自定义回调。
+      此时应先调用 HAL_DAC_RegisterCallback() 注册 MspInit/MspDeInit 回调，
+      再调用 HAL_DAC_Init() 或 HAL_DAC_DeInit()。
+
+      当编译宏 USE_HAL_DAC_REGISTER_CALLBACKS 定义为 0 或未定义时，
+      回调注册功能不可用，驱动将使用默认的弱定义（__weak）回调。
+
+     *** DAC HAL 驱动常用宏列表 ***
      ==============================
      [..]
-       (+) Start the DAC peripheral using HAL_DAC_Start_DMA(), at this stage the user specify the length
-           of data to be transferred at each end of conversion
-           First issued trigger will start the conversion of the value previously set by HAL_DAC_SetValue().
-       (+) At the middle of data transfer HAL_DAC_ConvHalfCpltCallbackCh1() or HAL_DACEx_ConvHalfCpltCallbackCh2()
-           function is executed and user can add his own code by customization of function pointer
-           HAL_DAC_ConvHalfCpltCallbackCh1() or HAL_DACEx_ConvHalfCpltCallbackCh2()
-       (+) At The end of data transfer HAL_DAC_ConvCpltCallbackCh1() or HAL_DACEx_ConvHalfCpltCallbackCh2()
-           function is executed and user can add his own code by customization of function pointer
-           HAL_DAC_ConvCpltCallbackCh1() or HAL_DACEx_ConvHalfCpltCallbackCh2()
-       (+) In case of transfer Error, HAL_DAC_ErrorCallbackCh1() function is executed and user can
-            add his own code by customization of function pointer HAL_DAC_ErrorCallbackCh1
-       (+) For STM32F100x devices with specific feature: DMA underrun.
-           In case of DMA underrun, DAC interruption triggers and execute internal function HAL_DAC_IRQHandler.
-           HAL_DAC_DMAUnderrunCallbackCh1() or HAL_DACEx_DMAUnderrunCallbackCh2()
-           function is executed and user can add his own code by customization of function pointer
-           HAL_DAC_DMAUnderrunCallbackCh1() or HAL_DACEx_DMAUnderrunCallbackCh2() and
-           add his own code by customization of function pointer HAL_DAC_ErrorCallbackCh1()
-       (+) Stop the DAC peripheral using HAL_DAC_Stop_DMA()
+       以下列出 DAC HAL 驱动中最常用的宏：
 
-    *** Callback registration ***
-    =============================================
-    [..]
-      The compilation define  USE_HAL_DAC_REGISTER_CALLBACKS when set to 1
-      allows the user to configure dynamically the driver callbacks.
-
-    Use Functions HAL_DAC_RegisterCallback() to register a user callback,
-      it allows to register following callbacks:
-      (+) ConvCpltCallbackCh1     : callback when a half transfer is completed on Ch1.
-      (+) ConvHalfCpltCallbackCh1 : callback when a transfer is completed on Ch1.
-      (+) ErrorCallbackCh1        : callback when an error occurs on Ch1.
-      (+) DMAUnderrunCallbackCh1  : callback when an underrun error occurs on Ch1.
-      (+) ConvCpltCallbackCh2     : callback when a half transfer is completed on Ch2.
-      (+) ConvHalfCpltCallbackCh2 : callback when a transfer is completed on Ch2.
-      (+) ErrorCallbackCh2        : callback when an error occurs on Ch2.
-      (+) DMAUnderrunCallbackCh2  : callback when an underrun error occurs on Ch2.
-      (+) MspInitCallback         : DAC MspInit.
-      (+) MspDeInitCallback       : DAC MspdeInit.
-      This function takes as parameters the HAL peripheral handle, the Callback ID
-      and a pointer to the user callback function.
-
-    Use function HAL_DAC_UnRegisterCallback() to reset a callback to the default
-      weak (overridden) function. It allows to reset following callbacks:
-      (+) ConvCpltCallbackCh1     : callback when a half transfer is completed on Ch1.
-      (+) ConvHalfCpltCallbackCh1 : callback when a transfer is completed on Ch1.
-      (+) ErrorCallbackCh1        : callback when an error occurs on Ch1.
-      (+) DMAUnderrunCallbackCh1  : callback when an underrun error occurs on Ch1.
-      (+) ConvCpltCallbackCh2     : callback when a half transfer is completed on Ch2.
-      (+) ConvHalfCpltCallbackCh2 : callback when a transfer is completed on Ch2.
-      (+) ErrorCallbackCh2        : callback when an error occurs on Ch2.
-      (+) DMAUnderrunCallbackCh2  : callback when an underrun error occurs on Ch2.
-      (+) MspInitCallback         : DAC MspInit.
-      (+) MspDeInitCallback       : DAC MspdeInit.
-      (+) All Callbacks
-      This function) takes as parameters the HAL peripheral handle and the Callback ID.
-
-      By default, after the HAL_DAC_Init and if the state is HAL_DAC_STATE_RESET
-      all callbacks are reset to the corresponding legacy weak (overridden) functions.
-      Exception done for MspInit and MspDeInit callbacks that are respectively
-      reset to the legacy weak (overridden) functions in the HAL_DAC_Init
-      and  HAL_DAC_DeInit only when these callbacks are null (not registered beforehand).
-      If not, MspInit or MspDeInit are not null, the HAL_DAC_Init and HAL_DAC_DeInit
-      keep and use the user MspInit/MspDeInit callbacks (registered beforehand)
-
-      Callbacks can be registered/unregistered in READY state only.
-      Exception done for MspInit/MspDeInit callbacks that can be registered/unregistered
-      in READY or RESET state, thus registered (user) MspInit/DeInit callbacks can be used
-      during the Init/DeInit.
-      In that case first register the MspInit/MspDeInit user callbacks
-      using HAL_DAC_RegisterCallback before calling HAL_DAC_DeInit
-      or HAL_DAC_Init function.
-
-      When The compilation define USE_HAL_DAC_REGISTER_CALLBACKS is set to 0 or
-      not defined, the callback registering feature is not available
-      and weak (overridden) callbacks are used.
-
-     *** DAC HAL driver macros list ***
-     =============================================
-     [..]
-       Below the list of most used macros in DAC HAL driver.
-
-      (+) __HAL_DAC_ENABLE : Enable the DAC peripheral (For STM32F100x devices with specific feature: DMA underrun)
-      (+) __HAL_DAC_DISABLE : Disable the DAC peripheral (For STM32F100x devices with specific feature: DMA underrun)
-      (+) __HAL_DAC_CLEAR_FLAG: Clear the DAC's pending flags (For STM32F100x devices with specific feature: DMA underrun)
-      (+) __HAL_DAC_GET_FLAG: Get the selected DAC's flag status (For STM32F100x devices with specific feature: DMA underrun)
+      (+) __HAL_DAC_ENABLE : 使能 DAC 外设通道
+      (+) __HAL_DAC_DISABLE : 禁用 DAC 外设通道
+      (+) __HAL_DAC_CLEAR_FLAG: 清除 DAC 挂起标志位（针对带 DMA 下溢特性的 STM32F100x 器件）
+      (+) __HAL_DAC_GET_FLAG: 获取所选 DAC 标志位状态（针对带 DMA 下溢特性的 STM32F100x 器件）
 
      [..]
-      (@) You can refer to the DAC HAL driver header file for more useful macros
+      (@) 更多实用宏请参阅 DAC HAL 驱动头文件。
 
 @endverbatim
   ******************************************************************************
   */
 
-/* Includes ------------------------------------------------------------------*/
+/* 包含头文件 -----------------------------------------------------------------*/
 #include "stm32f1xx_hal.h"
 
 /** @addtogroup STM32F1xx_HAL_Driver
@@ -250,58 +241,56 @@
 #if defined(DAC)
 
 /** @defgroup DAC DAC
-  * @brief DAC driver modules
+  * @brief DAC 驱动模块
   * @{
   */
 
-/* Private typedef -----------------------------------------------------------*/
-/* Private define ------------------------------------------------------------*/
-/* Private constants ---------------------------------------------------------*/
-/* Private macro -------------------------------------------------------------*/
-/* Private variables ---------------------------------------------------------*/
-/* Private function prototypes -----------------------------------------------*/
-/* Exported functions -------------------------------------------------------*/
+/* 私有类型 -------------------------------------------------------------------*/
+/* 私有宏定义 -----------------------------------------------------------------*/
+/* 私有常量 -------------------------------------------------------------------*/
+/* 私有宏 ---------------------------------------------------------------------*/
+/* 私有变量 -------------------------------------------------------------------*/
+/* 私有函数原型 ---------------------------------------------------------------*/
+/* 导出函数 -------------------------------------------------------------------*/
 
-/** @defgroup DAC_Exported_Functions DAC Exported Functions
+/** @defgroup DAC_Exported_Functions DAC 导出函数
   * @{
   */
 
-/** @defgroup DAC_Exported_Functions_Group1 Initialization and de-initialization functions
-  *  @brief    Initialization and Configuration functions
+/** @defgroup DAC_Exported_Functions_Group1 初始化和反初始化函数
+  *  @brief    初始化与配置函数
   *
 @verbatim
   ==============================================================================
-              ##### Initialization and de-initialization functions #####
+              ##### 初始化与反初始化函数 #####
   ==============================================================================
-    [..]  This section provides functions allowing to:
-      (+) Initialize and configure the DAC.
-      (+) De-initialize the DAC.
+    [..]  本节提供用于以下操作的函数：
+      (+) 初始化并配置 DAC。
+      (+) 反初始化 DAC。
 
 @endverbatim
   * @{
   */
 
 /**
-  * @brief  Initialize the DAC peripheral according to the specified parameters
-  *         in the DAC_InitStruct and initialize the associated handle.
-  * @param  hdac pointer to a DAC_HandleTypeDef structure that contains
-  *         the configuration information for the specified DAC.
-  * @retval HAL status
+  * @brief  根据指定参数初始化 DAC 外设及关联句柄。
+  * @param  hdac 指向包含指定 DAC 配置信息的 DAC_HandleTypeDef 结构体指针。
+  * @retval HAL 状态
   */
 HAL_StatusTypeDef HAL_DAC_Init(DAC_HandleTypeDef *hdac)
 {
-  /* Check the DAC peripheral handle */
+  /* 检查 DAC 外设句柄 */
   if (hdac == NULL)
   {
     return HAL_ERROR;
   }
-  /* Check the parameters */
+  /* 检查参数合法性 */
   assert_param(IS_DAC_ALL_INSTANCE(hdac->Instance));
 
   if (hdac->State == HAL_DAC_STATE_RESET)
   {
 #if (USE_HAL_DAC_REGISTER_CALLBACKS == 1)
-    /* Init the DAC Callback settings */
+    /* 初始化 DAC 默认回调函数指针 */
     hdac->ConvCpltCallbackCh1           = HAL_DAC_ConvCpltCallbackCh1;
     hdac->ConvHalfCpltCallbackCh1       = HAL_DAC_ConvHalfCpltCallbackCh1;
     hdac->ErrorCallbackCh1              = HAL_DAC_ErrorCallbackCh1;
@@ -318,49 +307,48 @@ HAL_StatusTypeDef HAL_DAC_Init(DAC_HandleTypeDef *hdac)
     }
 #endif /* USE_HAL_DAC_REGISTER_CALLBACKS */
 
-    /* Allocate lock resource and initialize it */
+    /* 分配锁资源并初始化 */
     hdac->Lock = HAL_UNLOCKED;
 
 #if (USE_HAL_DAC_REGISTER_CALLBACKS == 1)
-    /* Init the low level hardware */
+    /* 初始化底层硬件（MSP） */
     hdac->MspInitCallback(hdac);
 #else
-    /* Init the low level hardware */
+    /* 初始化底层硬件（MSP） */
     HAL_DAC_MspInit(hdac);
 #endif /* USE_HAL_DAC_REGISTER_CALLBACKS */
   }
 
-  /* Initialize the DAC state*/
+  /* 将 DAC 状态置为忙 */
   hdac->State = HAL_DAC_STATE_BUSY;
 
-  /* Set DAC error code to none */
+  /* 清除 DAC 错误码 */
   hdac->ErrorCode = HAL_DAC_ERROR_NONE;
 
-  /* Initialize the DAC state*/
+  /* 将 DAC 状态置为就绪 */
   hdac->State = HAL_DAC_STATE_READY;
 
-  /* Return function status */
+  /* 返回函数执行状态 */
   return HAL_OK;
 }
 
 /**
-  * @brief  Deinitialize the DAC peripheral registers to their default reset values.
-  * @param  hdac pointer to a DAC_HandleTypeDef structure that contains
-  *         the configuration information for the specified DAC.
-  * @retval HAL status
+  * @brief  反初始化 DAC 外设寄存器并恢复默认复位值。
+  * @param  hdac 指向包含指定 DAC 配置信息的 DAC_HandleTypeDef 结构体指针。
+  * @retval HAL 状态
   */
 HAL_StatusTypeDef HAL_DAC_DeInit(DAC_HandleTypeDef *hdac)
 {
-  /* Check the DAC peripheral handle */
+  /* 检查 DAC 外设句柄 */
   if (hdac == NULL)
   {
     return HAL_ERROR;
   }
 
-  /* Check the parameters */
+  /* 检查参数合法性 */
   assert_param(IS_DAC_ALL_INSTANCE(hdac->Instance));
 
-  /* Change DAC state */
+  /* 更新 DAC 状态为忙 */
   hdac->State = HAL_DAC_STATE_BUSY;
 
 #if (USE_HAL_DAC_REGISTER_CALLBACKS == 1)
@@ -368,55 +356,53 @@ HAL_StatusTypeDef HAL_DAC_DeInit(DAC_HandleTypeDef *hdac)
   {
     hdac->MspDeInitCallback = HAL_DAC_MspDeInit;
   }
-  /* DeInit the low level hardware */
+  /* 反初始化底层硬件（MSP） */
   hdac->MspDeInitCallback(hdac);
 #else
-  /* DeInit the low level hardware */
+  /* 反初始化底层硬件（MSP） */
   HAL_DAC_MspDeInit(hdac);
 #endif /* USE_HAL_DAC_REGISTER_CALLBACKS */
 
-  /* Set DAC error code to none */
+  /* 清除 DAC 错误码 */
   hdac->ErrorCode = HAL_DAC_ERROR_NONE;
 
-  /* Change DAC state */
+  /* 更新 DAC 状态为复位 */
   hdac->State = HAL_DAC_STATE_RESET;
 
-  /* Release Lock */
+  /* 释放锁 */
   __HAL_UNLOCK(hdac);
 
-  /* Return function status */
+  /* 返回函数执行状态 */
   return HAL_OK;
 }
 
 /**
-  * @brief  Initialize the DAC MSP.
-  * @param  hdac pointer to a DAC_HandleTypeDef structure that contains
-  *         the configuration information for the specified DAC.
-  * @retval None
+  * @brief  初始化 DAC MSP（底层时钟与模拟引脚等）。
+  * @param  hdac 指向包含指定 DAC 配置信息的 DAC_HandleTypeDef 结构体指针。
+  * @retval 无
   */
 __weak void HAL_DAC_MspInit(DAC_HandleTypeDef *hdac)
 {
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译警告 */
   UNUSED(hdac);
 
-  /* NOTE : This function should not be modified, when the callback is needed,
-            the HAL_DAC_MspInit could be implemented in the user file
+  /* 注意：不应直接修改此弱定义函数；如需实现底层初始化，
+           请在用户文件中重新实现 HAL_DAC_MspInit。
    */
 }
 
 /**
-  * @brief  DeInitialize the DAC MSP.
-  * @param  hdac pointer to a DAC_HandleTypeDef structure that contains
-  *         the configuration information for the specified DAC.
-  * @retval None
+  * @brief  反初始化 DAC MSP。
+  * @param  hdac 指向包含指定 DAC 配置信息的 DAC_HandleTypeDef 结构体指针。
+  * @retval 无
   */
 __weak void HAL_DAC_MspDeInit(DAC_HandleTypeDef *hdac)
 {
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译警告 */
   UNUSED(hdac);
 
-  /* NOTE : This function should not be modified, when the callback is needed,
-            the HAL_DAC_MspDeInit could be implemented in the user file
+  /* 注意：不应直接修改此弱定义函数；如需实现底层反初始化，
+           请在用户文件中重新实现 HAL_DAC_MspDeInit。
    */
 }
 
@@ -424,132 +410,129 @@ __weak void HAL_DAC_MspDeInit(DAC_HandleTypeDef *hdac)
   * @}
   */
 
-/** @defgroup DAC_Exported_Functions_Group2 IO operation functions
-  *  @brief    IO operation functions
+/** @defgroup DAC_Exported_Functions_Group2 IO 操作函数
+  *  @brief    IO 操作函数
   *
 @verbatim
   ==============================================================================
-             ##### IO operation functions #####
+             ##### IO 操作函数 #####
   ==============================================================================
-    [..]  This section provides functions allowing to:
-      (+) Start conversion.
-      (+) Stop conversion.
-      (+) Start conversion and enable DMA transfer.
-      (+) Stop conversion and disable DMA transfer.
-      (+) Get result of conversion.
+    [..]  本节提供用于以下操作的函数：
+      (+) 启动转换。
+      (+) 停止转换。
+      (+) 启动转换并使能 DMA 传输。
+      (+) 停止转换并禁用 DMA 传输。
+      (+) 获取转换输出值。
 
 @endverbatim
   * @{
   */
 
 /**
-  * @brief  Enables DAC and starts conversion of channel.
-  * @param  hdac pointer to a DAC_HandleTypeDef structure that contains
-  *         the configuration information for the specified DAC.
-  * @param  Channel The selected DAC channel.
-  *          This parameter can be one of the following values:
-  *            @arg DAC_CHANNEL_1: DAC Channel1 selected
-  *            @arg DAC_CHANNEL_2: DAC Channel2 selected
-  * @retval HAL status
+  * @brief  使能 DAC 并启动指定通道的转换。
+  * @param  hdac 指向包含指定 DAC 配置信息的 DAC_HandleTypeDef 结构体指针。
+  * @param  Channel 所选 DAC 通道。
+  *          参数取值可以是以下值之一：
+  *            @arg DAC_CHANNEL_1: 选择 DAC 通道 1（PA4）
+  *            @arg DAC_CHANNEL_2: 选择 DAC 通道 2（PA5）
+  * @retval HAL 状态
   */
 HAL_StatusTypeDef HAL_DAC_Start(DAC_HandleTypeDef *hdac, uint32_t Channel)
 {
-  /* Check the DAC peripheral handle */
+  /* 检查 DAC 外设句柄 */
   if (hdac == NULL)
   {
     return HAL_ERROR;
   }
 
-  /* Check the parameters */
+  /* 检查参数合法性 */
   assert_param(IS_DAC_CHANNEL(Channel));
 
-  /* Process locked */
+  /* 加锁 */
   __HAL_LOCK(hdac);
 
-  /* Change DAC state */
+  /* 更新 DAC 状态为忙 */
   hdac->State = HAL_DAC_STATE_BUSY;
 
-  /* Enable the Peripheral */
+  /* 使能外设通道 */
   __HAL_DAC_ENABLE(hdac, Channel);
 
   if (Channel == DAC_CHANNEL_1)
   {
-    /* Check if software trigger enabled */
+    /* 检查是否启用了软件触发 */
     if ((hdac->Instance->CR & (DAC_CR_TEN1 | DAC_CR_TSEL1)) == DAC_TRIGGER_SOFTWARE)
     {
-      /* Enable the selected DAC software conversion */
+      /* 启动所选 DAC 通道的软件触发转换 */
       SET_BIT(hdac->Instance->SWTRIGR, DAC_SWTRIGR_SWTRIG1);
     }
   }
 
   else
   {
-    /* Check if software trigger enabled */
+    /* 检查是否启用了软件触发 */
     if ((hdac->Instance->CR & (DAC_CR_TEN2 | DAC_CR_TSEL2)) == (DAC_TRIGGER_SOFTWARE << (Channel & 0x10UL)))
     {
-      /* Enable the selected DAC software conversion*/
+      /* 启动所选 DAC 通道的软件触发转换 */
       SET_BIT(hdac->Instance->SWTRIGR, DAC_SWTRIGR_SWTRIG2);
     }
   }
 
 
-  /* Change DAC state */
+  /* 更新 DAC 状态为就绪 */
   hdac->State = HAL_DAC_STATE_READY;
 
-  /* Process unlocked */
+  /* 解锁 */
   __HAL_UNLOCK(hdac);
 
-  /* Return function status */
+  /* 返回函数执行状态 */
   return HAL_OK;
 }
 
 /**
-  * @brief  Disables DAC and stop conversion of channel.
-  * @param  hdac pointer to a DAC_HandleTypeDef structure that contains
-  *         the configuration information for the specified DAC.
-  * @param  Channel The selected DAC channel.
-  *          This parameter can be one of the following values:
-  *            @arg DAC_CHANNEL_1: DAC Channel1 selected
-  *            @arg DAC_CHANNEL_2: DAC Channel2 selected
-  * @retval HAL status
+  * @brief  禁用 DAC 并停止指定通道的转换。
+  * @param  hdac 指向包含指定 DAC 配置信息的 DAC_HandleTypeDef 结构体指针。
+  * @param  Channel 所选 DAC 通道。
+  *          参数取值可以是以下值之一：
+  *            @arg DAC_CHANNEL_1: 选择 DAC 通道 1
+  *            @arg DAC_CHANNEL_2: 选择 DAC 通道 2
+  * @retval HAL 状态
   */
 HAL_StatusTypeDef HAL_DAC_Stop(DAC_HandleTypeDef *hdac, uint32_t Channel)
 {
-  /* Check the DAC peripheral handle */
+  /* 检查 DAC 外设句柄 */
   if (hdac == NULL)
   {
     return HAL_ERROR;
   }
 
-  /* Check the parameters */
+  /* 检查参数合法性 */
   assert_param(IS_DAC_CHANNEL(Channel));
 
-  /* Disable the Peripheral */
+  /* 禁用外设通道 */
   __HAL_DAC_DISABLE(hdac, Channel);
 
-  /* Change DAC state */
+  /* 更新 DAC 状态为就绪 */
   hdac->State = HAL_DAC_STATE_READY;
 
-  /* Return function status */
+  /* 返回函数执行状态 */
   return HAL_OK;
 }
 
 /**
-  * @brief  Enables DAC and starts conversion of channel.
-  * @param  hdac pointer to a DAC_HandleTypeDef structure that contains
-  *         the configuration information for the specified DAC.
-  * @param  Channel The selected DAC channel.
-  *          This parameter can be one of the following values:
-  *            @arg DAC_CHANNEL_1: DAC Channel1 selected
-  *            @arg DAC_CHANNEL_2: DAC Channel2 selected
-  * @param  pData The source Buffer address.
-  * @param  Length The length of data to be transferred from memory to DAC peripheral
-  * @param  Alignment Specifies the data alignment for DAC channel.
-  *          This parameter can be one of the following values:
-  *            @arg DAC_ALIGN_8B_R: 8bit right data alignment selected
-  *            @arg DAC_ALIGN_12B_L: 12bit left data alignment selected
-  *            @arg DAC_ALIGN_12B_R: 12bit right data alignment selected
-  * @retval HAL status
+  * @brief  使能 DAC 并以 DMA 模式启动指定通道的转换。
+  * @param  hdac 指向包含指定 DAC 配置信息的 DAC_HandleTypeDef 结构体指针。
+  * @param  Channel 所选 DAC 通道。
+  *          参数取值可以是以下值之一：
+  *            @arg DAC_CHANNEL_1: 选择 DAC 通道 1
+  *            @arg DAC_CHANNEL_2: 选择 DAC 通道 2
+  * @param  pData 源数据缓冲区地址。
+  * @param  Length 从内存传输到 DAC 外设的数据长度。
+  * @param  Alignment 指定 DAC 通道的数据对齐方式。
+  *          参数取值可以是以下值之一：
+  *            @arg DAC_ALIGN_8B_R: 8 位右对齐
+  *            @arg DAC_ALIGN_12B_L: 12 位左对齐
+  *            @arg DAC_ALIGN_12B_R: 12 位右对齐
+  * @retval HAL 状态
   */
 HAL_StatusTypeDef HAL_DAC_Start_DMA(DAC_HandleTypeDef *hdac, uint32_t Channel, const uint32_t *pData, uint32_t Length,
                                     uint32_t Alignment)
@@ -557,49 +540,49 @@ HAL_StatusTypeDef HAL_DAC_Start_DMA(DAC_HandleTypeDef *hdac, uint32_t Channel, c
   HAL_StatusTypeDef status;
   uint32_t tmpreg;
 
-  /* Check the DAC peripheral handle */
+  /* 检查 DAC 外设句柄 */
   if (hdac == NULL)
   {
     return HAL_ERROR;
   }
 
-  /* Check the parameters */
+  /* 检查参数合法性 */
   assert_param(IS_DAC_CHANNEL(Channel));
   assert_param(IS_DAC_ALIGN(Alignment));
 
-  /* Process locked */
+  /* 加锁 */
   __HAL_LOCK(hdac);
 
-  /* Change DAC state */
+  /* 更新 DAC 状态为忙 */
   hdac->State = HAL_DAC_STATE_BUSY;
 
   if (Channel == DAC_CHANNEL_1)
   {
-    /* Set the DMA transfer complete callback for channel1 */
+    /* 设置通道 1 的 DMA 传输完成回调 */
     hdac->DMA_Handle1->XferCpltCallback = DAC_DMAConvCpltCh1;
 
-    /* Set the DMA half transfer complete callback for channel1 */
+    /* 设置通道 1 的 DMA 半传输完成回调 */
     hdac->DMA_Handle1->XferHalfCpltCallback = DAC_DMAHalfConvCpltCh1;
 
-    /* Set the DMA error callback for channel1 */
+    /* 设置通道 1 的 DMA 错误回调 */
     hdac->DMA_Handle1->XferErrorCallback = DAC_DMAErrorCh1;
 
-    /* Enable the selected DAC channel1 DMA request */
+    /* 使能所选 DAC 通道 1 的 DMA 请求 */
     SET_BIT(hdac->Instance->CR, DAC_CR_DMAEN1);
 
-    /* Case of use of channel 1 */
+    /* 根据对齐方式选择通道 1 对应的数据保持寄存器地址 */
     switch (Alignment)
     {
       case DAC_ALIGN_12B_R:
-        /* Get DHR12R1 address */
+        /* 获取 DHR12R1 地址 */
         tmpreg = (uint32_t)&hdac->Instance->DHR12R1;
         break;
       case DAC_ALIGN_12B_L:
-        /* Get DHR12L1 address */
+        /* 获取 DHR12L1 地址 */
         tmpreg = (uint32_t)&hdac->Instance->DHR12L1;
         break;
-      default: /* case DAC_ALIGN_8B_R */
-        /* Get DHR8R1 address */
+      default: /* DAC_ALIGN_8B_R 分支 */
+        /* 获取 DHR8R1 地址 */
         tmpreg = (uint32_t)&hdac->Instance->DHR8R1;
         break;
     }
@@ -607,31 +590,31 @@ HAL_StatusTypeDef HAL_DAC_Start_DMA(DAC_HandleTypeDef *hdac, uint32_t Channel, c
 
   else
   {
-    /* Set the DMA transfer complete callback for channel2 */
+    /* 设置通道 2 的 DMA 传输完成回调 */
     hdac->DMA_Handle2->XferCpltCallback = DAC_DMAConvCpltCh2;
 
-    /* Set the DMA half transfer complete callback for channel2 */
+    /* 设置通道 2 的 DMA 半传输完成回调 */
     hdac->DMA_Handle2->XferHalfCpltCallback = DAC_DMAHalfConvCpltCh2;
 
-    /* Set the DMA error callback for channel2 */
+    /* 设置通道 2 的 DMA 错误回调 */
     hdac->DMA_Handle2->XferErrorCallback = DAC_DMAErrorCh2;
 
-    /* Enable the selected DAC channel2 DMA request */
+    /* 使能所选 DAC 通道 2 的 DMA 请求 */
     SET_BIT(hdac->Instance->CR, DAC_CR_DMAEN2);
 
-    /* Case of use of channel 2 */
+    /* 根据对齐方式选择通道 2 对应的数据保持寄存器地址 */
     switch (Alignment)
     {
       case DAC_ALIGN_12B_R:
-        /* Get DHR12R2 address */
+        /* 获取 DHR12R2 地址 */
         tmpreg = (uint32_t)&hdac->Instance->DHR12R2;
         break;
       case DAC_ALIGN_12B_L:
-        /* Get DHR12L2 address */
+        /* 获取 DHR12L2 地址 */
         tmpreg = (uint32_t)&hdac->Instance->DHR12L2;
         break;
-      default: /* case DAC_ALIGN_8B_R */
-        /* Get DHR8R2 address */
+      default: /* DAC_ALIGN_8B_R 分支 */
+        /* 获取 DHR8R2 地址 */
         tmpreg = (uint32_t)&hdac->Instance->DHR8R2;
         break;
     }
@@ -640,32 +623,32 @@ HAL_StatusTypeDef HAL_DAC_Start_DMA(DAC_HandleTypeDef *hdac, uint32_t Channel, c
   if (Channel == DAC_CHANNEL_1)
   {
 #if defined(DAC_CR_DMAUDRIE1)
-    /* Enable the DAC DMA underrun interrupt */
+    /* 使能 DAC 通道 1 DMA 下溢中断 */
     __HAL_DAC_ENABLE_IT(hdac, DAC_IT_DMAUDR1);
 #endif /* DAC_CR_DMAUDRIE1 */
 
-    /* Enable the DMA Stream */
+    /* 启动 DMA 传输（中断模式） */
     status = HAL_DMA_Start_IT(hdac->DMA_Handle1, (uint32_t)pData, tmpreg, Length);
   }
 
   else
   {
 #if defined(DAC_CR_DMAUDRIE2)
-    /* Enable the DAC DMA underrun interrupt */
+    /* 使能 DAC 通道 2 DMA 下溢中断 */
     __HAL_DAC_ENABLE_IT(hdac, DAC_IT_DMAUDR2);
 #endif /* DAC_CR_DMAUDRIE2 */
 
-    /* Enable the DMA Stream */
+    /* 启动 DMA 传输（中断模式） */
     status = HAL_DMA_Start_IT(hdac->DMA_Handle2, (uint32_t)pData, tmpreg, Length);
   }
 
 
-  /* Process Unlocked */
+  /* 解锁 */
   __HAL_UNLOCK(hdac);
 
   if (status == HAL_OK)
   {
-    /* Enable the Peripheral */
+    /* 使能外设通道 */
     __HAL_DAC_ENABLE(hdac, Channel);
   }
   else
@@ -673,77 +656,73 @@ HAL_StatusTypeDef HAL_DAC_Start_DMA(DAC_HandleTypeDef *hdac, uint32_t Channel, c
     hdac->ErrorCode |= HAL_DAC_ERROR_DMA;
   }
 
-  /* Return function status */
+  /* 返回函数执行状态 */
   return status;
 }
 
 /**
-  * @brief  Disables DAC and stop conversion of channel.
-  * @param  hdac pointer to a DAC_HandleTypeDef structure that contains
-  *         the configuration information for the specified DAC.
-  * @param  Channel The selected DAC channel.
-  *          This parameter can be one of the following values:
-  *            @arg DAC_CHANNEL_1: DAC Channel1 selected
-  *            @arg DAC_CHANNEL_2: DAC Channel2 selected
-  * @retval HAL status
+  * @brief  禁用 DAC 并停止指定通道的 DMA 转换。
+  * @param  hdac 指向包含指定 DAC 配置信息的 DAC_HandleTypeDef 结构体指针。
+  * @param  Channel 所选 DAC 通道。
+  *          参数取值可以是以下值之一：
+  *            @arg DAC_CHANNEL_1: 选择 DAC 通道 1
+  *            @arg DAC_CHANNEL_2: 选择 DAC 通道 2
+  * @retval HAL 状态
   */
 HAL_StatusTypeDef HAL_DAC_Stop_DMA(DAC_HandleTypeDef *hdac, uint32_t Channel)
 {
-  /* Check the DAC peripheral handle */
+  /* 检查 DAC 外设句柄 */
   if (hdac == NULL)
   {
     return HAL_ERROR;
   }
 
-  /* Check the parameters */
+  /* 检查参数合法性 */
   assert_param(IS_DAC_CHANNEL(Channel));
 
-  /* Disable the selected DAC channel DMA request */
+  /* 禁用所选 DAC 通道的 DMA 请求 */
   hdac->Instance->CR &= ~(DAC_CR_DMAEN1 << (Channel & 0x10UL));
 
-  /* Disable the Peripheral */
+  /* 禁用外设通道 */
   __HAL_DAC_DISABLE(hdac, Channel);
 
-  /* Disable the DMA Stream */
+  /* 中止对应的 DMA 传输 */
 
-  /* Channel1 is used */
+  /* 通道 1 */
   if (Channel == DAC_CHANNEL_1)
   {
-    /* Disable the DMA Stream */
+    /* 中止 DMA 通道 1 */
     (void)HAL_DMA_Abort(hdac->DMA_Handle1);
 
 #if defined(DAC_CR_DMAUDRIE1)
-    /* Disable the DAC DMA underrun interrupt */
+    /* 禁用 DAC 通道 1 DMA 下溢中断 */
     __HAL_DAC_DISABLE_IT(hdac, DAC_IT_DMAUDR1);
 #endif /* DAC_CR_DMAUDRIE1 */
   }
 
-  else /* Channel2 is used for */
+  else /* 通道 2 */
   {
-    /* Disable the DMA Stream */
+    /* 中止 DMA 通道 2 */
     (void)HAL_DMA_Abort(hdac->DMA_Handle2);
 
 #if defined(DAC_CR_DMAUDRIE2)
-    /* Disable the DAC DMA underrun interrupt */
+    /* 禁用 DAC 通道 2 DMA 下溢中断 */
     __HAL_DAC_DISABLE_IT(hdac, DAC_IT_DMAUDR2);
 #endif /* DAC_CR_DMAUDRIE2 */
   }
 
 
-  /* Change DAC state */
+  /* 更新 DAC 状态为就绪 */
   hdac->State = HAL_DAC_STATE_READY;
 
-  /* Return function status */
+  /* 返回函数执行状态 */
   return HAL_OK;
 }
 
 /**
-  * @brief  Handles DAC interrupt request
-  *         This function uses the interruption of DMA
-  *         underrun.
-  * @param  hdac pointer to a DAC_HandleTypeDef structure that contains
-  *         the configuration information for the specified DAC.
-  * @retval None
+  * @brief  处理 DAC 中断请求（用于 DMA 下溢中断）。
+  * @param  hdac 指向包含指定 DAC 配置信息的 DAC_HandleTypeDef 结构体指针。
+  * @retval 无
   */
 void HAL_DAC_IRQHandler(DAC_HandleTypeDef *hdac)
 {
@@ -757,22 +736,22 @@ void HAL_DAC_IRQHandler(DAC_HandleTypeDef *hdac)
 #if defined(DAC_SR_DMAUDR1)
   if ((itsource & DAC_IT_DMAUDR1) == DAC_IT_DMAUDR1)
   {
-    /* Check underrun flag of DAC channel 1 */
+    /* 检查 DAC 通道 1 的下溢标志 */
     if ((itflag & DAC_FLAG_DMAUDR1) == DAC_FLAG_DMAUDR1)
     {
-      /* Change DAC state to error state */
+      /* 将 DAC 状态置为错误状态 */
       hdac->State = HAL_DAC_STATE_ERROR;
 
-      /* Set DAC error code to channel1 DMA underrun error */
+      /* 设置 DAC 错误码为通道 1 DMA 下溢错误 */
       SET_BIT(hdac->ErrorCode, HAL_DAC_ERROR_DMAUNDERRUNCH1);
 
-      /* Clear the underrun flag */
+      /* 清除下溢标志 */
       __HAL_DAC_CLEAR_FLAG(hdac, DAC_FLAG_DMAUDR1);
 
-      /* Disable the selected DAC channel1 DMA request */
+      /* 禁用所选 DAC 通道 1 的 DMA 请求 */
       __HAL_DAC_DISABLE_IT(hdac, DAC_CR_DMAEN1);
 
-      /* Error callback */
+      /* 错误回调 */
 #if (USE_HAL_DAC_REGISTER_CALLBACKS == 1)
       hdac->DMAUnderrunCallbackCh1(hdac);
 #else
@@ -785,22 +764,22 @@ void HAL_DAC_IRQHandler(DAC_HandleTypeDef *hdac)
 #if defined(DAC_SR_DMAUDR2)
   if ((itsource & DAC_IT_DMAUDR2) == DAC_IT_DMAUDR2)
   {
-    /* Check underrun flag of DAC channel 2 */
+    /* 检查 DAC 通道 2 的下溢标志 */
     if ((itflag & DAC_FLAG_DMAUDR2) == DAC_FLAG_DMAUDR2)
     {
-      /* Change DAC state to error state */
+      /* 将 DAC 状态置为错误状态 */
       hdac->State = HAL_DAC_STATE_ERROR;
 
-      /* Set DAC error code to channel2 DMA underrun error */
+      /* 设置 DAC 错误码为通道 2 DMA 下溢错误 */
       SET_BIT(hdac->ErrorCode, HAL_DAC_ERROR_DMAUNDERRUNCH2);
 
-      /* Clear the underrun flag */
+      /* 清除下溢标志 */
       __HAL_DAC_CLEAR_FLAG(hdac, DAC_FLAG_DMAUDR2);
 
-      /* Disable the selected DAC channel2 DMA request */
+      /* 禁用所选 DAC 通道 2 的 DMA 请求 */
       __HAL_DAC_DISABLE_IT(hdac,  DAC_CR_DMAEN2);
 
-      /* Error callback */
+      /* 错误回调 */
 #if (USE_HAL_DAC_REGISTER_CALLBACKS == 1)
       hdac->DMAUnderrunCallbackCh2(hdac);
 #else
@@ -812,32 +791,31 @@ void HAL_DAC_IRQHandler(DAC_HandleTypeDef *hdac)
 }
 
 /**
-  * @brief  Set the specified data holding register value for DAC channel.
-  * @param  hdac pointer to a DAC_HandleTypeDef structure that contains
-  *         the configuration information for the specified DAC.
-  * @param  Channel The selected DAC channel.
-  *          This parameter can be one of the following values:
-  *            @arg DAC_CHANNEL_1: DAC Channel1 selected
-  *            @arg DAC_CHANNEL_2: DAC Channel2 selected
-  * @param  Alignment Specifies the data alignment.
-  *          This parameter can be one of the following values:
-  *            @arg DAC_ALIGN_8B_R: 8bit right data alignment selected
-  *            @arg DAC_ALIGN_12B_L: 12bit left data alignment selected
-  *            @arg DAC_ALIGN_12B_R: 12bit right data alignment selected
-  * @param  Data Data to be loaded in the selected data holding register.
-  * @retval HAL status
+  * @brief  设置指定 DAC 通道的数据保持寄存器值。
+  * @param  hdac 指向包含指定 DAC 配置信息的 DAC_HandleTypeDef 结构体指针。
+  * @param  Channel 所选 DAC 通道。
+  *          参数取值可以是以下值之一：
+  *            @arg DAC_CHANNEL_1: 选择 DAC 通道 1
+  *            @arg DAC_CHANNEL_2: 选择 DAC 通道 2
+  * @param  Alignment 指定数据对齐方式。
+  *          参数取值可以是以下值之一：
+  *            @arg DAC_ALIGN_8B_R: 8 位右对齐
+  *            @arg DAC_ALIGN_12B_L: 12 位左对齐
+  *            @arg DAC_ALIGN_12B_R: 12 位右对齐
+  * @param  Data 要写入所选数据保持寄存器的数值。
+  * @retval HAL 状态
   */
 HAL_StatusTypeDef HAL_DAC_SetValue(DAC_HandleTypeDef *hdac, uint32_t Channel, uint32_t Alignment, uint32_t Data)
 {
   __IO uint32_t tmp = 0UL;
 
-  /* Check the DAC peripheral handle */
+  /* 检查 DAC 外设句柄 */
   if (hdac == NULL)
   {
     return HAL_ERROR;
   }
 
-  /* Check the parameters */
+  /* 检查参数合法性 */
   assert_param(IS_DAC_CHANNEL(Channel));
   assert_param(IS_DAC_ALIGN(Alignment));
   assert_param(IS_DAC_DATA(Data));
@@ -854,74 +832,70 @@ HAL_StatusTypeDef HAL_DAC_SetValue(DAC_HandleTypeDef *hdac, uint32_t Channel, ui
   }
 
 
-  /* Set the DAC channel selected data holding register */
+  /* 写入所选 DAC 通道的数据保持寄存器 */
   *(__IO uint32_t *) tmp = Data;
 
-  /* Return function status */
+  /* 返回函数执行状态 */
   return HAL_OK;
 }
 
 /**
-  * @brief  Conversion complete callback in non-blocking mode for Channel1
-  * @param  hdac pointer to a DAC_HandleTypeDef structure that contains
-  *         the configuration information for the specified DAC.
-  * @retval None
+  * @brief  通道 1 非阻塞模式（DMA）传输完成回调函数。
+  * @param  hdac 指向包含指定 DAC 配置信息的 DAC_HandleTypeDef 结构体指针。
+  * @retval 无
   */
 __weak void HAL_DAC_ConvCpltCallbackCh1(DAC_HandleTypeDef *hdac)
 {
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译警告 */
   UNUSED(hdac);
 
-  /* NOTE : This function should not be modified, when the callback is needed,
-            the HAL_DAC_ConvCpltCallbackCh1 could be implemented in the user file
+  /* 注意：不应直接修改此弱定义函数；如需自定义回调，
+           请在用户文件中重新实现 HAL_DAC_ConvCpltCallbackCh1。
    */
 }
 
 /**
-  * @brief  Conversion half DMA transfer callback in non-blocking mode for Channel1
-  * @param  hdac pointer to a DAC_HandleTypeDef structure that contains
-  *         the configuration information for the specified DAC.
-  * @retval None
+  * @brief  通道 1 非阻塞模式（DMA）半传输完成回调函数。
+  * @param  hdac 指向包含指定 DAC 配置信息的 DAC_HandleTypeDef 结构体指针。
+  * @retval 无
   */
 __weak void HAL_DAC_ConvHalfCpltCallbackCh1(DAC_HandleTypeDef *hdac)
 {
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译警告 */
   UNUSED(hdac);
 
-  /* NOTE : This function should not be modified, when the callback is needed,
-            the HAL_DAC_ConvHalfCpltCallbackCh1 could be implemented in the user file
+  /* 注意：不应直接修改此弱定义函数；如需自定义回调，
+           请在用户文件中重新实现 HAL_DAC_ConvHalfCpltCallbackCh1。
    */
 }
 
 /**
-  * @brief  Error DAC callback for Channel1.
-  * @param  hdac pointer to a DAC_HandleTypeDef structure that contains
-  *         the configuration information for the specified DAC.
-  * @retval None
+  * @brief  通道 1 DAC 错误回调函数。
+  * @param  hdac 指向包含指定 DAC 配置信息的 DAC_HandleTypeDef 结构体指针。
+  * @retval 无
   */
 __weak void HAL_DAC_ErrorCallbackCh1(DAC_HandleTypeDef *hdac)
 {
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译警告 */
   UNUSED(hdac);
 
-  /* NOTE : This function should not be modified, when the callback is needed,
-            the HAL_DAC_ErrorCallbackCh1 could be implemented in the user file
+  /* 注意：不应直接修改此弱定义函数；如需自定义回调，
+           请在用户文件中重新实现 HAL_DAC_ErrorCallbackCh1。
    */
 }
 
 /**
-  * @brief  DMA underrun DAC callback for channel1.
-  * @param  hdac pointer to a DAC_HandleTypeDef structure that contains
-  *         the configuration information for the specified DAC.
-  * @retval None
+  * @brief  通道 1 DAC DMA 下溢回调函数。
+  * @param  hdac 指向包含指定 DAC 配置信息的 DAC_HandleTypeDef 结构体指针。
+  * @retval 无
   */
 __weak void HAL_DAC_DMAUnderrunCallbackCh1(DAC_HandleTypeDef *hdac)
 {
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译警告 */
   UNUSED(hdac);
 
-  /* NOTE : This function should not be modified, when the callback is needed,
-            the HAL_DAC_DMAUnderrunCallbackCh1 could be implemented in the user file
+  /* 注意：不应直接修改此弱定义函数；如需自定义回调，
+           请在用户文件中重新实现 HAL_DAC_DMAUnderrunCallbackCh1。
    */
 }
 
@@ -929,39 +903,38 @@ __weak void HAL_DAC_DMAUnderrunCallbackCh1(DAC_HandleTypeDef *hdac)
   * @}
   */
 
-/** @defgroup DAC_Exported_Functions_Group3 Peripheral Control functions
-  *  @brief    Peripheral Control functions
+/** @defgroup DAC_Exported_Functions_Group3 外设控制函数
+  *  @brief    外设控制函数
   *
 @verbatim
   ==============================================================================
-             ##### Peripheral Control functions #####
+             ##### 外设控制函数 #####
   ==============================================================================
-    [..]  This section provides functions allowing to:
-      (+) Configure channels.
-      (+) Set the specified data holding register value for DAC channel.
+    [..]  本节提供用于以下操作的函数：
+      (+) 配置通道。
+      (+) 获取指定 DAC 通道最近一次的数据输出值。
 
 @endverbatim
   * @{
   */
 
 /**
-  * @brief  Returns the last data output value of the selected DAC channel.
-  * @param  hdac pointer to a DAC_HandleTypeDef structure that contains
-  *         the configuration information for the specified DAC.
-  * @param  Channel The selected DAC channel.
-  *          This parameter can be one of the following values:
-  *            @arg DAC_CHANNEL_1: DAC Channel1 selected
-  *            @arg DAC_CHANNEL_2: DAC Channel2 selected
-  * @retval The selected DAC channel data output value.
+  * @brief  返回所选 DAC 通道最近一次的数据输出值。
+  * @param  hdac 指向包含指定 DAC 配置信息的 DAC_HandleTypeDef 结构体指针。
+  * @param  Channel 所选 DAC 通道。
+  *          参数取值可以是以下值之一：
+  *            @arg DAC_CHANNEL_1: 选择 DAC 通道 1
+  *            @arg DAC_CHANNEL_2: 选择 DAC 通道 2
+  * @retval 所选 DAC 通道的数据输出值（DORx）。
   */
 uint32_t HAL_DAC_GetValue(const DAC_HandleTypeDef *hdac, uint32_t Channel)
 {
   uint32_t result;
 
-  /* Check the DAC peripheral handle */
+  /* 检查 DAC 外设句柄 */
   assert_param(hdac != NULL);
 
-  /* Check the parameters */
+  /* 检查参数合法性 */
   assert_param(IS_DAC_CHANNEL(Channel));
 
   if (Channel == DAC_CHANNEL_1)
@@ -974,20 +947,19 @@ uint32_t HAL_DAC_GetValue(const DAC_HandleTypeDef *hdac, uint32_t Channel)
     result = hdac->Instance->DOR2;
   }
 
-  /* Returns the DAC channel data output register value */
+  /* 返回 DAC 通道数据输出寄存器值 */
   return result;
 }
 
 /**
-  * @brief  Configures the selected DAC channel.
-  * @param  hdac pointer to a DAC_HandleTypeDef structure that contains
-  *         the configuration information for the specified DAC.
-  * @param  sConfig DAC configuration structure.
-  * @param  Channel The selected DAC channel.
-  *          This parameter can be one of the following values:
-  *            @arg DAC_CHANNEL_1: DAC Channel1 selected
-  *            @arg DAC_CHANNEL_2: DAC Channel2 selected
-  * @retval HAL status
+  * @brief  配置所选的 DAC 通道。
+  * @param  hdac 指向包含指定 DAC 配置信息的 DAC_HandleTypeDef 结构体指针。
+  * @param  sConfig DAC 通道配置结构体指针。
+  * @param  Channel 所选 DAC 通道。
+  *          参数取值可以是以下值之一：
+  *            @arg DAC_CHANNEL_1: 选择 DAC 通道 1（PA4，需配置为 GPIO_MODE_ANALOG）
+  *            @arg DAC_CHANNEL_2: 选择 DAC 通道 2（PA5，需配置为 GPIO_MODE_ANALOG）
+  * @retval HAL 状态
   */
 HAL_StatusTypeDef HAL_DAC_ConfigChannel(DAC_HandleTypeDef *hdac,
                                         const DAC_ChannelConfTypeDef *sConfig, uint32_t Channel)
@@ -996,46 +968,46 @@ HAL_StatusTypeDef HAL_DAC_ConfigChannel(DAC_HandleTypeDef *hdac,
   uint32_t tmpreg1;
   uint32_t tmpreg2;
 
-  /* Check the DAC peripheral handle and channel configuration struct */
+  /* 检查 DAC 外设句柄及通道配置结构体指针 */
   if ((hdac == NULL) || (sConfig == NULL))
   {
     return HAL_ERROR;
   }
 
-  /* Check the DAC parameters */
+  /* 检查 DAC 参数合法性 */
   assert_param(IS_DAC_TRIGGER(sConfig->DAC_Trigger));
   assert_param(IS_DAC_OUTPUT_BUFFER_STATE(sConfig->DAC_OutputBuffer));
   assert_param(IS_DAC_CHANNEL(Channel));
 
-  /* Process locked */
+  /* 加锁 */
   __HAL_LOCK(hdac);
 
-  /* Change DAC state */
+  /* 更新 DAC 状态为忙 */
   hdac->State = HAL_DAC_STATE_BUSY;
 
-  /* Get the DAC CR value */
+  /* 读取 DAC CR 寄存器当前值 */
   tmpreg1 = hdac->Instance->CR;
-  /* Clear BOFFx, TENx, TSELx, WAVEx and MAMPx bits */
+  /* 清除 BOFFx、TENx、TSELx、WAVEx 与 MAMPx 位 */
   tmpreg1 &= ~(((uint32_t)(DAC_CR_MAMP1 | DAC_CR_WAVE1 | DAC_CR_TSEL1 | DAC_CR_TEN1 | DAC_CR_BOFF1))
                << (Channel & 0x10UL));
-  /* Configure for the selected DAC channel: buffer output, trigger */
-  /* Set TSELx and TENx bits according to DAC_Trigger value */
-  /* Set BOFFx bit according to DAC_OutputBuffer value */
+  /* 配置所选 DAC 通道的输出缓冲与触发源 */
+  /* 根据 DAC_Trigger 设置 TSELx 和 TENx 位 */
+  /* 根据 DAC_OutputBuffer 设置 BOFFx 位 */
   tmpreg2 = (sConfig->DAC_Trigger | sConfig->DAC_OutputBuffer);
-  /* Calculate CR register value depending on DAC_Channel */
+  /* 根据通道号移位计算 CR 寄存器配置值 */
   tmpreg1 |= tmpreg2 << (Channel & 0x10UL);
-  /* Write to DAC CR */
+  /* 写入 DAC CR 寄存器 */
   hdac->Instance->CR = tmpreg1;
-  /* Disable wave generation */
+  /* 默认关闭波形生成 */
   CLEAR_BIT(hdac->Instance->CR, (DAC_CR_WAVE1 << (Channel & 0x10UL)));
 
-  /* Change DAC state */
+  /* 更新 DAC 状态为就绪 */
   hdac->State = HAL_DAC_STATE_READY;
 
-  /* Process unlocked */
+  /* 解锁 */
   __HAL_UNLOCK(hdac);
 
-  /* Return function status */
+  /* 返回函数执行状态 */
   return status;
 }
 
@@ -1043,40 +1015,38 @@ HAL_StatusTypeDef HAL_DAC_ConfigChannel(DAC_HandleTypeDef *hdac,
   * @}
   */
 
-/** @defgroup DAC_Exported_Functions_Group4 Peripheral State and Errors functions
-  *  @brief   Peripheral State and Errors functions
+/** @defgroup DAC_Exported_Functions_Group4 外设状态与错误函数
+  *  @brief   外设状态与错误查询函数
   *
 @verbatim
   ==============================================================================
-            ##### Peripheral State and Errors functions #####
+            ##### 外设状态与错误函数 #####
   ==============================================================================
     [..]
-    This subsection provides functions allowing to
-      (+) Check the DAC state.
-      (+) Check the DAC Errors.
+    本小节提供用于以下操作的函数：
+      (+) 查询 DAC 当前状态。
+      (+) 查询 DAC 错误码。
 
 @endverbatim
   * @{
   */
 
 /**
-  * @brief  return the DAC handle state
-  * @param  hdac pointer to a DAC_HandleTypeDef structure that contains
-  *         the configuration information for the specified DAC.
-  * @retval HAL state
+  * @brief  返回 DAC 句柄当前状态。
+  * @param  hdac 指向包含指定 DAC 配置信息的 DAC_HandleTypeDef 结构体指针。
+  * @retval HAL 状态
   */
 HAL_DAC_StateTypeDef HAL_DAC_GetState(const DAC_HandleTypeDef *hdac)
 {
-  /* Return DAC handle state */
+  /* 返回 DAC 句柄状态 */
   return hdac->State;
 }
 
 
 /**
-  * @brief  Return the DAC error code
-  * @param  hdac pointer to a DAC_HandleTypeDef structure that contains
-  *         the configuration information for the specified DAC.
-  * @retval DAC Error Code
+  * @brief  返回 DAC 错误码。
+  * @param  hdac 指向包含指定 DAC 配置信息的 DAC_HandleTypeDef 结构体指针。
+  * @retval DAC 错误码
   */
 uint32_t HAL_DAC_GetError(const DAC_HandleTypeDef *hdac)
 {
@@ -1100,34 +1070,32 @@ uint32_t HAL_DAC_GetError(const DAC_HandleTypeDef *hdac)
   */
 #if (USE_HAL_DAC_REGISTER_CALLBACKS == 1)
 /**
-  * @brief  Register a User DAC Callback
-  *         To be used instead of the weak (overridden) predefined callback
-  * @note   The HAL_DAC_RegisterCallback() may be called before HAL_DAC_Init() in HAL_DAC_STATE_RESET to register
-  *         callbacks for HAL_DAC_MSPINIT_CB_ID and HAL_DAC_MSPDEINIT_CB_ID
-  * @param  hdac DAC handle
-  * @param  CallbackID ID of the callback to be registered
-  *         This parameter can be one of the following values:
-  *          @arg @ref HAL_DAC_ERROR_INVALID_CALLBACK   DAC Error Callback ID
-  *          @arg @ref HAL_DAC_CH1_COMPLETE_CB_ID       DAC CH1 Complete Callback ID
-  *          @arg @ref HAL_DAC_CH1_HALF_COMPLETE_CB_ID  DAC CH1 Half Complete Callback ID
-  *          @arg @ref HAL_DAC_CH1_ERROR_ID             DAC CH1 Error Callback ID
-  *          @arg @ref HAL_DAC_CH1_UNDERRUN_CB_ID       DAC CH1 UnderRun Callback ID
-  *          @arg @ref HAL_DAC_CH2_COMPLETE_CB_ID       DAC CH2 Complete Callback ID
-  *          @arg @ref HAL_DAC_CH2_HALF_COMPLETE_CB_ID  DAC CH2 Half Complete Callback ID
-  *          @arg @ref HAL_DAC_CH2_ERROR_ID             DAC CH2 Error Callback ID
-  *          @arg @ref HAL_DAC_CH2_UNDERRUN_CB_ID       DAC CH2 UnderRun Callback ID
-  *          @arg @ref HAL_DAC_MSPINIT_CB_ID            DAC MSP Init Callback ID
-  *          @arg @ref HAL_DAC_MSPDEINIT_CB_ID          DAC MSP DeInit Callback ID
+  * @brief  注册用户自定义 DAC 回调函数，用于替代预定义的弱定义（__weak）回调。
+  * @note   可在调用 HAL_DAC_Init() 之前、句柄处于 HAL_DAC_STATE_RESET 状态时调用本函数，
+  *         以提前注册 HAL_DAC_MSPINIT_CB_ID 与 HAL_DAC_MSPDEINIT_CB_ID 回调。
+  * @param  hdac DAC 句柄
+  * @param  CallbackID 要注册的回调 ID。
+  *         参数取值可以是以下值之一：
+  *          @arg @ref HAL_DAC_CH1_COMPLETE_CB_ID       DAC 通道 1 传输完成回调 ID
+  *          @arg @ref HAL_DAC_CH1_HALF_COMPLETE_CB_ID  DAC 通道 1 半传输完成回调 ID
+  *          @arg @ref HAL_DAC_CH1_ERROR_ID             DAC 通道 1 错误回调 ID
+  *          @arg @ref HAL_DAC_CH1_UNDERRUN_CB_ID       DAC 通道 1 下溢回调 ID
+  *          @arg @ref HAL_DAC_CH2_COMPLETE_CB_ID       DAC 通道 2 传输完成回调 ID
+  *          @arg @ref HAL_DAC_CH2_HALF_COMPLETE_CB_ID  DAC 通道 2 半传输完成回调 ID
+  *          @arg @ref HAL_DAC_CH2_ERROR_ID             DAC 通道 2 错误回调 ID
+  *          @arg @ref HAL_DAC_CH2_UNDERRUN_CB_ID       DAC 通道 2 下溢回调 ID
+  *          @arg @ref HAL_DAC_MSPINIT_CB_ID            DAC MSP 初始化回调 ID
+  *          @arg @ref HAL_DAC_MSPDEINIT_CB_ID          DAC MSP 反初始化回调 ID
   *
-  * @param  pCallback pointer to the Callback function
-  * @retval status
+  * @param  pCallback 指向用户回调函数的指针
+  * @retval HAL 状态
   */
 HAL_StatusTypeDef HAL_DAC_RegisterCallback(DAC_HandleTypeDef *hdac, HAL_DAC_CallbackIDTypeDef CallbackID,
                                            pDAC_CallbackTypeDef pCallback)
 {
   HAL_StatusTypeDef status = HAL_OK;
 
-  /* Check the DAC peripheral handle */
+  /* 检查 DAC 外设句柄 */
   if (hdac == NULL)
   {
     return HAL_ERROR;
@@ -1135,7 +1103,7 @@ HAL_StatusTypeDef HAL_DAC_RegisterCallback(DAC_HandleTypeDef *hdac, HAL_DAC_Call
 
   if (pCallback == NULL)
   {
-    /* Update the error code */
+    /* 更新错误码 */
     hdac->ErrorCode |= HAL_DAC_ERROR_INVALID_CALLBACK;
     return HAL_ERROR;
   }
@@ -1177,9 +1145,9 @@ HAL_StatusTypeDef HAL_DAC_RegisterCallback(DAC_HandleTypeDef *hdac, HAL_DAC_Call
         hdac->MspDeInitCallback = pCallback;
         break;
       default :
-        /* Update the error code */
+        /* 更新错误码 */
         hdac->ErrorCode |= HAL_DAC_ERROR_INVALID_CALLBACK;
-        /* update return status */
+        /* 更新返回状态 */
         status =  HAL_ERROR;
         break;
     }
@@ -1195,18 +1163,18 @@ HAL_StatusTypeDef HAL_DAC_RegisterCallback(DAC_HandleTypeDef *hdac, HAL_DAC_Call
         hdac->MspDeInitCallback = pCallback;
         break;
       default :
-        /* Update the error code */
+        /* 更新错误码 */
         hdac->ErrorCode |= HAL_DAC_ERROR_INVALID_CALLBACK;
-        /* update return status */
+        /* 更新返回状态 */
         status =  HAL_ERROR;
         break;
     }
   }
   else
   {
-    /* Update the error code */
+    /* 更新错误码 */
     hdac->ErrorCode |= HAL_DAC_ERROR_INVALID_CALLBACK;
-    /* update return status */
+    /* 更新返回状态 */
     status =  HAL_ERROR;
   }
 
@@ -1214,31 +1182,30 @@ HAL_StatusTypeDef HAL_DAC_RegisterCallback(DAC_HandleTypeDef *hdac, HAL_DAC_Call
 }
 
 /**
-  * @brief  Unregister a User DAC Callback
-  *         DAC Callback is redirected to the weak (overridden) predefined callback
-  * @note   The HAL_DAC_UnRegisterCallback() may be called before HAL_DAC_Init() in HAL_DAC_STATE_RESET to un-register
-  *         callbacks for HAL_DAC_MSPINIT_CB_ID and HAL_DAC_MSPDEINIT_CB_ID
-  * @param  hdac DAC handle
-  * @param  CallbackID ID of the callback to be unregistered
-  *         This parameter can be one of the following values:
-  *          @arg @ref HAL_DAC_CH1_COMPLETE_CB_ID          DAC CH1 transfer Complete Callback ID
-  *          @arg @ref HAL_DAC_CH1_HALF_COMPLETE_CB_ID     DAC CH1 Half Complete Callback ID
-  *          @arg @ref HAL_DAC_CH1_ERROR_ID                DAC CH1 Error Callback ID
-  *          @arg @ref HAL_DAC_CH1_UNDERRUN_CB_ID          DAC CH1 UnderRun Callback ID
-  *          @arg @ref HAL_DAC_CH2_COMPLETE_CB_ID          DAC CH2 Complete Callback ID
-  *          @arg @ref HAL_DAC_CH2_HALF_COMPLETE_CB_ID     DAC CH2 Half Complete Callback ID
-  *          @arg @ref HAL_DAC_CH2_ERROR_ID                DAC CH2 Error Callback ID
-  *          @arg @ref HAL_DAC_CH2_UNDERRUN_CB_ID          DAC CH2 UnderRun Callback ID
-  *          @arg @ref HAL_DAC_MSPINIT_CB_ID               DAC MSP Init Callback ID
-  *          @arg @ref HAL_DAC_MSPDEINIT_CB_ID             DAC MSP DeInit Callback ID
-  *          @arg @ref HAL_DAC_ALL_CB_ID                   DAC All callbacks
-  * @retval status
+  * @brief  注销用户自定义 DAC 回调函数，将其恢复为预定义的弱定义（__weak）回调。
+  * @note   可在调用 HAL_DAC_Init() 之前、句柄处于 HAL_DAC_STATE_RESET 状态时调用本函数，
+  *         以注销 HAL_DAC_MSPINIT_CB_ID 与 HAL_DAC_MSPDEINIT_CB_ID 回调。
+  * @param  hdac DAC 句柄
+  * @param  CallbackID 要注销的回调 ID。
+  *         参数取值可以是以下值之一：
+  *          @arg @ref HAL_DAC_CH1_COMPLETE_CB_ID          DAC 通道 1 传输完成回调 ID
+  *          @arg @ref HAL_DAC_CH1_HALF_COMPLETE_CB_ID     DAC 通道 1 半传输完成回调 ID
+  *          @arg @ref HAL_DAC_CH1_ERROR_ID                DAC 通道 1 错误回调 ID
+  *          @arg @ref HAL_DAC_CH1_UNDERRUN_CB_ID          DAC 通道 1 下溢回调 ID
+  *          @arg @ref HAL_DAC_CH2_COMPLETE_CB_ID          DAC 通道 2 传输完成回调 ID
+  *          @arg @ref HAL_DAC_CH2_HALF_COMPLETE_CB_ID     DAC 通道 2 半传输完成回调 ID
+  *          @arg @ref HAL_DAC_CH2_ERROR_ID                DAC 通道 2 错误回调 ID
+  *          @arg @ref HAL_DAC_CH2_UNDERRUN_CB_ID          DAC 通道 2 下溢回调 ID
+  *          @arg @ref HAL_DAC_MSPINIT_CB_ID               DAC MSP 初始化回调 ID
+  *          @arg @ref HAL_DAC_MSPDEINIT_CB_ID             DAC MSP 反初始化回调 ID
+  *          @arg @ref HAL_DAC_ALL_CB_ID                   DAC 全部回调
+  * @retval HAL 状态
   */
 HAL_StatusTypeDef HAL_DAC_UnRegisterCallback(DAC_HandleTypeDef *hdac, HAL_DAC_CallbackIDTypeDef CallbackID)
 {
   HAL_StatusTypeDef status = HAL_OK;
 
-  /* Check the DAC peripheral handle */
+  /* 检查 DAC 外设句柄 */
   if (hdac == NULL)
   {
     return HAL_ERROR;
@@ -1295,9 +1262,9 @@ HAL_StatusTypeDef HAL_DAC_UnRegisterCallback(DAC_HandleTypeDef *hdac, HAL_DAC_Ca
         hdac->MspDeInitCallback = HAL_DAC_MspDeInit;
         break;
       default :
-        /* Update the error code */
+        /* 更新错误码 */
         hdac->ErrorCode |= HAL_DAC_ERROR_INVALID_CALLBACK;
-        /* update return status */
+        /* 更新返回状态 */
         status =  HAL_ERROR;
         break;
     }
@@ -1313,18 +1280,18 @@ HAL_StatusTypeDef HAL_DAC_UnRegisterCallback(DAC_HandleTypeDef *hdac, HAL_DAC_Ca
         hdac->MspDeInitCallback = HAL_DAC_MspDeInit;
         break;
       default :
-        /* Update the error code */
+        /* 更新错误码 */
         hdac->ErrorCode |= HAL_DAC_ERROR_INVALID_CALLBACK;
-        /* update return status */
+        /* 更新返回状态 */
         status =  HAL_ERROR;
         break;
     }
   }
   else
   {
-    /* Update the error code */
+    /* 更新错误码 */
     hdac->ErrorCode |= HAL_DAC_ERROR_INVALID_CALLBACK;
-    /* update return status */
+    /* 更新返回状态 */
     status =  HAL_ERROR;
   }
 
@@ -1345,10 +1312,9 @@ HAL_StatusTypeDef HAL_DAC_UnRegisterCallback(DAC_HandleTypeDef *hdac, HAL_DAC_Ca
   */
 
 /**
-  * @brief  DMA conversion complete callback.
-  * @param  hdma pointer to a DMA_HandleTypeDef structure that contains
-  *                the configuration information for the specified DMA module.
-  * @retval None
+  * @brief  通道 1 DMA 传输完成内部回调。
+  * @param  hdma 指向包含指定 DMA 模块配置信息的 DMA_HandleTypeDef 结构体指针。
+  * @retval 无
   */
 void DAC_DMAConvCpltCh1(DMA_HandleTypeDef *hdma)
 {
@@ -1364,15 +1330,14 @@ void DAC_DMAConvCpltCh1(DMA_HandleTypeDef *hdma)
 }
 
 /**
-  * @brief  DMA half transfer complete callback.
-  * @param  hdma pointer to a DMA_HandleTypeDef structure that contains
-  *                the configuration information for the specified DMA module.
-  * @retval None
+  * @brief  通道 1 DMA 半传输完成内部回调。
+  * @param  hdma 指向包含指定 DMA 模块配置信息的 DMA_HandleTypeDef 结构体指针。
+  * @retval 无
   */
 void DAC_DMAHalfConvCpltCh1(DMA_HandleTypeDef *hdma)
 {
   DAC_HandleTypeDef *hdac = (DAC_HandleTypeDef *)((DMA_HandleTypeDef *)hdma)->Parent;
-  /* Conversion complete callback */
+  /* 调用半传输完成回调 */
 #if (USE_HAL_DAC_REGISTER_CALLBACKS == 1)
   hdac->ConvHalfCpltCallbackCh1(hdac);
 #else
@@ -1381,16 +1346,15 @@ void DAC_DMAHalfConvCpltCh1(DMA_HandleTypeDef *hdma)
 }
 
 /**
-  * @brief  DMA error callback
-  * @param  hdma pointer to a DMA_HandleTypeDef structure that contains
-  *                the configuration information for the specified DMA module.
-  * @retval None
+  * @brief  通道 1 DMA 传输错误内部回调。
+  * @param  hdma 指向包含指定 DMA 模块配置信息的 DMA_HandleTypeDef 结构体指针。
+  * @retval 无
   */
 void DAC_DMAErrorCh1(DMA_HandleTypeDef *hdma)
 {
   DAC_HandleTypeDef *hdac = (DAC_HandleTypeDef *)((DMA_HandleTypeDef *)hdma)->Parent;
 
-  /* Set DAC error code to DMA error */
+  /* 设置 DAC 错误码为 DMA 错误 */
   hdac->ErrorCode |= HAL_DAC_ERROR_DMA;
 
 #if (USE_HAL_DAC_REGISTER_CALLBACKS == 1)

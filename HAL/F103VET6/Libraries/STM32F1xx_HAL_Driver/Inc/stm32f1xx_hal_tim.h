@@ -496,32 +496,41 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< 指向 TIM
   * @}
   */
 
-/** @defgroup TIM_Input_Channel_Polarity TIM Input Channel polarity
+/** @defgroup TIM_Input_Channel_Polarity TIM 输入通道极性
   * @{
   */
-#define  TIM_INPUTCHANNELPOLARITY_RISING      0x00000000U                       /*!< Polarity for TIx source */
-#define  TIM_INPUTCHANNELPOLARITY_FALLING     TIM_CCER_CC1P                     /*!< Polarity for TIx source */
-#define  TIM_INPUTCHANNELPOLARITY_BOTHEDGE    (TIM_CCER_CC1P | TIM_CCER_CC1NP)  /*!< Polarity for TIx source */
+/** @brief TIx 输入源上升沿触发极性 */
+#define  TIM_INPUTCHANNELPOLARITY_RISING      0x00000000U
+/** @brief TIx 输入源下降沿触发极性 */
+#define  TIM_INPUTCHANNELPOLARITY_FALLING     TIM_CCER_CC1P
+/** @brief TIx 输入源双边沿（上升沿和下降沿）触发极性 */
+#define  TIM_INPUTCHANNELPOLARITY_BOTHEDGE    (TIM_CCER_CC1P | TIM_CCER_CC1NP)
 /**
   * @}
   */
 
-/** @defgroup TIM_ETR_Polarity TIM ETR Polarity
+/** @defgroup TIM_ETR_Polarity TIM 外部触发输入 (ETR) 极性
   * @{
   */
-#define TIM_ETRPOLARITY_INVERTED              TIM_SMCR_ETP                      /*!< Polarity for ETR source */
-#define TIM_ETRPOLARITY_NONINVERTED           0x00000000U                       /*!< Polarity for ETR source */
+/** @brief ETR 输入源反相（低电平或下降沿有效） */
+#define TIM_ETRPOLARITY_INVERTED              TIM_SMCR_ETP
+/** @brief ETR 输入源不反相（高电平或上升沿有效） */
+#define TIM_ETRPOLARITY_NONINVERTED           0x00000000U
 /**
   * @}
   */
 
-/** @defgroup TIM_ETR_Prescaler TIM ETR Prescaler
+/** @defgroup TIM_ETR_Prescaler TIM 外部触发输入 (ETR) 预分频器
   * @{
   */
-#define TIM_ETRPRESCALER_DIV1                 0x00000000U                       /*!< No prescaler is used */
-#define TIM_ETRPRESCALER_DIV2                 TIM_SMCR_ETPS_0                   /*!< ETR input source is divided by 2 */
-#define TIM_ETRPRESCALER_DIV4                 TIM_SMCR_ETPS_1                   /*!< ETR input source is divided by 4 */
-#define TIM_ETRPRESCALER_DIV8                 TIM_SMCR_ETPS                     /*!< ETR input source is divided by 8 */
+/** @brief 不使用预分频器（1 分频） */
+#define TIM_ETRPRESCALER_DIV1                 0x00000000U
+/** @brief ETR 输入源 2 分频 */
+#define TIM_ETRPRESCALER_DIV2                 TIM_SMCR_ETPS_0
+/** @brief ETR 输入源 4 分频 */
+#define TIM_ETRPRESCALER_DIV4                 TIM_SMCR_ETPS_1
+/** @brief ETR 输入源 8 分频 */
+#define TIM_ETRPRESCALER_DIV8                 TIM_SMCR_ETPS
 /**
   * @}
   */
@@ -634,25 +643,29 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< 指向 TIM
 #define TIM_OCNPOLARITY_HIGH               0x00000000U
 
 /** @brief 互补通道 OCxN 有效极性为低电平 */
-#define TIM_OCNPOLARITY_LOW                TIM_CCER_CC1NP                       /*!< Capture/Compare complementary output polarity */
+#define TIM_OCNPOLARITY_LOW                TIM_CCER_CC1NP
 /**
   * @}
   */
 
-/** @defgroup TIM_Output_Compare_Idle_State TIM Output Compare Idle State
+/** @defgroup TIM_Output_Compare_Idle_State TIM 输出比较空闲状态
   * @{
   */
-#define TIM_OCIDLESTATE_SET                TIM_CR2_OIS1                         /*!< Output Idle state: OCx=1 when MOE=0 */
-#define TIM_OCIDLESTATE_RESET              0x00000000U                          /*!< Output Idle state: OCx=0 when MOE=0 */
+/** @brief 输出空闲状态：当 MOE=0 时 OCx=1 */
+#define TIM_OCIDLESTATE_SET                TIM_CR2_OIS1
+/** @brief 输出空闲状态：当 MOE=0 时 OCx=0 */
+#define TIM_OCIDLESTATE_RESET              0x00000000U
 /**
   * @}
   */
 
-/** @defgroup TIM_Output_Compare_N_Idle_State TIM Complementary Output Compare Idle State
+/** @defgroup TIM_Output_Compare_N_Idle_State TIM 互补输出比较空闲状态
   * @{
   */
-#define TIM_OCNIDLESTATE_SET               TIM_CR2_OIS1N                        /*!< Complementary output Idle state: OCxN=1 when MOE=0 */
-#define TIM_OCNIDLESTATE_RESET             0x00000000U                          /*!< Complementary output Idle state: OCxN=0 when MOE=0 */
+/** @brief 互补输出空闲状态：当 MOE=0 时 OCxN=1 */
+#define TIM_OCNIDLESTATE_SET               TIM_CR2_OIS1N
+/** @brief 互补输出空闲状态：当 MOE=0 时 OCxN=0 */
+#define TIM_OCNIDLESTATE_RESET             0x00000000U
 /**
   * @}
   */
@@ -820,219 +833,304 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< 指向 TIM
   * @}
   */
 
-/** @defgroup TIM_Channel TIM Channel
+/** @defgroup TIM_Channel TIM 通道编号
   * @{
   */
-#define TIM_CHANNEL_1                      0x00000000U                          /*!< Capture/compare channel 1 identifier      */
-#define TIM_CHANNEL_2                      0x00000004U                          /*!< Capture/compare channel 2 identifier      */
-#define TIM_CHANNEL_3                      0x00000008U                          /*!< Capture/compare channel 3 identifier      */
-#define TIM_CHANNEL_4                      0x0000000CU                          /*!< Capture/compare channel 4 identifier      */
-#define TIM_CHANNEL_ALL                    0x0000003CU                          /*!< Global Capture/compare channel identifier  */
+/** @brief 捕获/比较通道 1 标识 */
+#define TIM_CHANNEL_1                      0x00000000U
+/** @brief 捕获/比较通道 2 标识 */
+#define TIM_CHANNEL_2                      0x00000004U
+/** @brief 捕获/比较通道 3 标识 */
+#define TIM_CHANNEL_3                      0x00000008U
+/** @brief 捕获/比较通道 4 标识 */
+#define TIM_CHANNEL_4                      0x0000000CU
+/** @brief 全局捕获/比较通道标识（全部通道） */
+#define TIM_CHANNEL_ALL                    0x0000003CU
 /**
   * @}
   */
 
-/** @defgroup TIM_Clock_Source TIM Clock Source
+/** @defgroup TIM_Clock_Source TIM 时钟源
   * @{
   */
-#define TIM_CLOCKSOURCE_INTERNAL    TIM_SMCR_ETPS_0      /*!< Internal clock source                                 */
-#define TIM_CLOCKSOURCE_ETRMODE1    TIM_TS_ETRF          /*!< External clock source mode 1 (ETRF)                   */
-#define TIM_CLOCKSOURCE_ETRMODE2    TIM_SMCR_ETPS_1      /*!< External clock source mode 2                          */
-#define TIM_CLOCKSOURCE_TI1ED       TIM_TS_TI1F_ED       /*!< External clock source mode 1 (TTI1FP1 + edge detect.) */
-#define TIM_CLOCKSOURCE_TI1         TIM_TS_TI1FP1        /*!< External clock source mode 1 (TTI1FP1)                */
-#define TIM_CLOCKSOURCE_TI2         TIM_TS_TI2FP2        /*!< External clock source mode 1 (TTI2FP2)                */
-#define TIM_CLOCKSOURCE_ITR0        TIM_TS_ITR0          /*!< External clock source mode 1 (ITR0)                   */
-#define TIM_CLOCKSOURCE_ITR1        TIM_TS_ITR1          /*!< External clock source mode 1 (ITR1)                   */
-#define TIM_CLOCKSOURCE_ITR2        TIM_TS_ITR2          /*!< External clock source mode 1 (ITR2)                   */
-#define TIM_CLOCKSOURCE_ITR3        TIM_TS_ITR3          /*!< External clock source mode 1 (ITR3)                   */
+/** @brief 内部时钟源 */
+#define TIM_CLOCKSOURCE_INTERNAL    TIM_SMCR_ETPS_0
+/** @brief 外部时钟源模式 1（ETRF） */
+#define TIM_CLOCKSOURCE_ETRMODE1    TIM_TS_ETRF
+/** @brief 外部时钟源模式 2 */
+#define TIM_CLOCKSOURCE_ETRMODE2    TIM_SMCR_ETPS_1
+/** @brief 外部时钟源模式 1（TI1FP1 + 边沿检测器） */
+#define TIM_CLOCKSOURCE_TI1ED       TIM_TS_TI1F_ED
+/** @brief 外部时钟源模式 1（滤波后的 TI1FP1） */
+#define TIM_CLOCKSOURCE_TI1         TIM_TS_TI1FP1
+/** @brief 外部时钟源模式 1（滤波后的 TI2FP2） */
+#define TIM_CLOCKSOURCE_TI2         TIM_TS_TI2FP2
+/** @brief 外部时钟源模式 1（内部触发 ITR0） */
+#define TIM_CLOCKSOURCE_ITR0        TIM_TS_ITR0
+/** @brief 外部时钟源模式 1（内部触发 ITR1） */
+#define TIM_CLOCKSOURCE_ITR1        TIM_TS_ITR1
+/** @brief 外部时钟源模式 1（内部触发 ITR2） */
+#define TIM_CLOCKSOURCE_ITR2        TIM_TS_ITR2
+/** @brief 外部时钟源模式 1（内部触发 ITR3） */
+#define TIM_CLOCKSOURCE_ITR3        TIM_TS_ITR3
 /**
   * @}
   */
 
-/** @defgroup TIM_Clock_Polarity TIM Clock Polarity
+/** @defgroup TIM_Clock_Polarity TIM 时钟极性
   * @{
   */
-#define TIM_CLOCKPOLARITY_INVERTED           TIM_ETRPOLARITY_INVERTED           /*!< Polarity for ETRx clock sources */
-#define TIM_CLOCKPOLARITY_NONINVERTED        TIM_ETRPOLARITY_NONINVERTED        /*!< Polarity for ETRx clock sources */
-#define TIM_CLOCKPOLARITY_RISING             TIM_INPUTCHANNELPOLARITY_RISING    /*!< Polarity for TIx clock sources */
-#define TIM_CLOCKPOLARITY_FALLING            TIM_INPUTCHANNELPOLARITY_FALLING   /*!< Polarity for TIx clock sources */
-#define TIM_CLOCKPOLARITY_BOTHEDGE           TIM_INPUTCHANNELPOLARITY_BOTHEDGE  /*!< Polarity for TIx clock sources */
+/** @brief ETRx 时钟源反相极性 */
+#define TIM_CLOCKPOLARITY_INVERTED           TIM_ETRPOLARITY_INVERTED
+/** @brief ETRx 时钟源不反相极性 */
+#define TIM_CLOCKPOLARITY_NONINVERTED        TIM_ETRPOLARITY_NONINVERTED
+/** @brief TIx 时钟源上升沿极性 */
+#define TIM_CLOCKPOLARITY_RISING             TIM_INPUTCHANNELPOLARITY_RISING
+/** @brief TIx 时钟源下降沿极性 */
+#define TIM_CLOCKPOLARITY_FALLING            TIM_INPUTCHANNELPOLARITY_FALLING
+/** @brief TIx 时钟源双边沿极性 */
+#define TIM_CLOCKPOLARITY_BOTHEDGE           TIM_INPUTCHANNELPOLARITY_BOTHEDGE
 /**
   * @}
   */
 
-/** @defgroup TIM_Clock_Prescaler TIM Clock Prescaler
+/** @defgroup TIM_Clock_Prescaler TIM 时钟预分频器
   * @{
   */
-#define TIM_CLOCKPRESCALER_DIV1                 TIM_ETRPRESCALER_DIV1           /*!< No prescaler is used                                                     */
-#define TIM_CLOCKPRESCALER_DIV2                 TIM_ETRPRESCALER_DIV2           /*!< Prescaler for External ETR Clock: Capture performed once every 2 events. */
-#define TIM_CLOCKPRESCALER_DIV4                 TIM_ETRPRESCALER_DIV4           /*!< Prescaler for External ETR Clock: Capture performed once every 4 events. */
-#define TIM_CLOCKPRESCALER_DIV8                 TIM_ETRPRESCALER_DIV8           /*!< Prescaler for External ETR Clock: Capture performed once every 8 events. */
+/** @brief 不使用预分频器（1 分频） */
+#define TIM_CLOCKPRESCALER_DIV1                 TIM_ETRPRESCALER_DIV1
+/** @brief 外部 ETR 时钟预分频器：每 2 个事件执行一次捕获 */
+#define TIM_CLOCKPRESCALER_DIV2                 TIM_ETRPRESCALER_DIV2
+/** @brief 外部 ETR 时钟预分频器：每 4 个事件执行一次捕获 */
+#define TIM_CLOCKPRESCALER_DIV4                 TIM_ETRPRESCALER_DIV4
+/** @brief 外部 ETR 时钟预分频器：每 8 个事件执行一次捕获 */
+#define TIM_CLOCKPRESCALER_DIV8                 TIM_ETRPRESCALER_DIV8
 /**
   * @}
   */
 
-/** @defgroup TIM_ClearInput_Polarity TIM Clear Input Polarity
+/** @defgroup TIM_ClearInput_Polarity TIM 清除输入极性
   * @{
   */
-#define TIM_CLEARINPUTPOLARITY_INVERTED           TIM_ETRPOLARITY_INVERTED      /*!< Polarity for ETRx pin */
-#define TIM_CLEARINPUTPOLARITY_NONINVERTED        TIM_ETRPOLARITY_NONINVERTED   /*!< Polarity for ETRx pin */
+/** @brief ETRx 引脚反相极性 */
+#define TIM_CLEARINPUTPOLARITY_INVERTED           TIM_ETRPOLARITY_INVERTED
+/** @brief ETRx 引脚不反相极性 */
+#define TIM_CLEARINPUTPOLARITY_NONINVERTED        TIM_ETRPOLARITY_NONINVERTED
 /**
   * @}
   */
 
-/** @defgroup TIM_ClearInput_Prescaler TIM Clear Input Prescaler
+/** @defgroup TIM_ClearInput_Prescaler TIM 清除输入预分频器
   * @{
   */
-#define TIM_CLEARINPUTPRESCALER_DIV1              TIM_ETRPRESCALER_DIV1         /*!< No prescaler is used                                                   */
-#define TIM_CLEARINPUTPRESCALER_DIV2              TIM_ETRPRESCALER_DIV2         /*!< Prescaler for External ETR pin: Capture performed once every 2 events. */
-#define TIM_CLEARINPUTPRESCALER_DIV4              TIM_ETRPRESCALER_DIV4         /*!< Prescaler for External ETR pin: Capture performed once every 4 events. */
-#define TIM_CLEARINPUTPRESCALER_DIV8              TIM_ETRPRESCALER_DIV8         /*!< Prescaler for External ETR pin: Capture performed once every 8 events. */
+/** @brief 不使用预分频器（1 分频） */
+#define TIM_CLEARINPUTPRESCALER_DIV1              TIM_ETRPRESCALER_DIV1
+/** @brief 外部 ETR 引脚预分频器：每 2 个事件执行一次捕获 */
+#define TIM_CLEARINPUTPRESCALER_DIV2              TIM_ETRPRESCALER_DIV2
+/** @brief 外部 ETR 引脚预分频器：每 4 个事件执行一次捕获 */
+#define TIM_CLEARINPUTPRESCALER_DIV4              TIM_ETRPRESCALER_DIV4
+/** @brief 外部 ETR 引脚预分频器：每 8 个事件执行一次捕获 */
+#define TIM_CLEARINPUTPRESCALER_DIV8              TIM_ETRPRESCALER_DIV8
 /**
   * @}
   */
 
-/** @defgroup TIM_OSSR_Off_State_Selection_for_Run_mode_state TIM OSSR OffState Selection for Run mode state
+/** @defgroup TIM_OSSR_Off_State_Selection_for_Run_mode_state TIM 运行模式下的关闭状态选择 (OSSR)
   * @{
   */
-#define TIM_OSSR_ENABLE                          TIM_BDTR_OSSR                  /*!< When inactive, OC/OCN outputs are enabled (still controlled by the timer)           */
-#define TIM_OSSR_DISABLE                         0x00000000U                    /*!< When inactive, OC/OCN outputs are disabled (not controlled any longer by the timer) */
+/** @brief 无效（未使能输出）时，OC/OCN 输出仍使能（由定时器控制电平） */
+#define TIM_OSSR_ENABLE                          TIM_BDTR_OSSR
+/** @brief 无效（未使能输出）时，OC/OCN 输出被禁用（不再由定时器控制） */
+#define TIM_OSSR_DISABLE                         0x00000000U
 /**
   * @}
   */
 
-/** @defgroup TIM_OSSI_Off_State_Selection_for_Idle_mode_state TIM OSSI OffState Selection for Idle mode state
+/** @defgroup TIM_OSSI_Off_State_Selection_for_Idle_mode_state TIM 空闲模式下的关闭状态选择 (OSSI)
   * @{
   */
-#define TIM_OSSI_ENABLE                          TIM_BDTR_OSSI                  /*!< When inactive, OC/OCN outputs are enabled (still controlled by the timer)           */
-#define TIM_OSSI_DISABLE                         0x00000000U                    /*!< When inactive, OC/OCN outputs are disabled (not controlled any longer by the timer) */
+/** @brief 无效（未使能输出）时，OC/OCN 输出仍使能（由定时器控制电平） */
+#define TIM_OSSI_ENABLE                          TIM_BDTR_OSSI
+/** @brief 无效（未使能输出）时，OC/OCN 输出被禁用（不再由定时器控制） */
+#define TIM_OSSI_DISABLE                         0x00000000U
 /**
   * @}
   */
-/** @defgroup TIM_Lock_level  TIM Lock level
+/** @defgroup TIM_Lock_level TIM 寄存器锁定等级
   * @{
   */
-#define TIM_LOCKLEVEL_OFF                  0x00000000U                          /*!< LOCK OFF     */
-#define TIM_LOCKLEVEL_1                    TIM_BDTR_LOCK_0                      /*!< LOCK Level 1 */
-#define TIM_LOCKLEVEL_2                    TIM_BDTR_LOCK_1                      /*!< LOCK Level 2 */
-#define TIM_LOCKLEVEL_3                    TIM_BDTR_LOCK                        /*!< LOCK Level 3 */
-/**
-  * @}
-  */
-
-/** @defgroup TIM_Break_Input_enable_disable TIM Break Input Enable
-  * @{
-  */
-#define TIM_BREAK_ENABLE                   TIM_BDTR_BKE                         /*!< Break input BRK is enabled  */
-#define TIM_BREAK_DISABLE                  0x00000000U                          /*!< Break input BRK is disabled */
-/**
-  * @}
-  */
-
-/** @defgroup TIM_Break_Polarity TIM Break Input Polarity
-  * @{
-  */
-#define TIM_BREAKPOLARITY_LOW              0x00000000U                          /*!< Break input BRK is active low  */
-#define TIM_BREAKPOLARITY_HIGH             TIM_BDTR_BKP                         /*!< Break input BRK is active high */
+/** @brief 关闭锁定（不锁定任何寄存器位） */
+#define TIM_LOCKLEVEL_OFF                  0x00000000U
+/** @brief 锁定等级 1 */
+#define TIM_LOCKLEVEL_1                    TIM_BDTR_LOCK_0
+/** @brief 锁定等级 2 */
+#define TIM_LOCKLEVEL_2                    TIM_BDTR_LOCK_1
+/** @brief 锁定等级 3 */
+#define TIM_LOCKLEVEL_3                    TIM_BDTR_LOCK
 /**
   * @}
   */
 
-/** @defgroup TIM_AOE_Bit_Set_Reset TIM Automatic Output Enable
+/** @defgroup TIM_Break_Input_enable_disable TIM 刹车输入使能控制
   * @{
   */
-#define TIM_AUTOMATICOUTPUT_DISABLE        0x00000000U                          /*!< MOE can be set only by software */
-#define TIM_AUTOMATICOUTPUT_ENABLE         TIM_BDTR_AOE                         /*!< MOE can be set by software or automatically at the next update event (if none of the break inputs BRK and BRK2 is active) */
+/** @brief 使能刹车输入 BRK */
+#define TIM_BREAK_ENABLE                   TIM_BDTR_BKE
+/** @brief 禁用刹车输入 BRK */
+#define TIM_BREAK_DISABLE                  0x00000000U
 /**
   * @}
   */
 
-/** @defgroup TIM_Master_Mode_Selection TIM Master Mode Selection
+/** @defgroup TIM_Break_Polarity TIM 刹车输入极性
   * @{
   */
-#define TIM_TRGO_RESET            0x00000000U                                      /*!< TIMx_EGR.UG bit is used as trigger output (TRGO)              */
-#define TIM_TRGO_ENABLE           TIM_CR2_MMS_0                                    /*!< TIMx_CR1.CEN bit is used as trigger output (TRGO)             */
-#define TIM_TRGO_UPDATE           TIM_CR2_MMS_1                                    /*!< Update event is used as trigger output (TRGO)                 */
-#define TIM_TRGO_OC1              (TIM_CR2_MMS_1 | TIM_CR2_MMS_0)                  /*!< Capture or a compare match 1 is used as trigger output (TRGO) */
-#define TIM_TRGO_OC1REF           TIM_CR2_MMS_2                                    /*!< OC1REF signal is used as trigger output (TRGO)                */
-#define TIM_TRGO_OC2REF           (TIM_CR2_MMS_2 | TIM_CR2_MMS_0)                  /*!< OC2REF signal is used as trigger output(TRGO)                 */
-#define TIM_TRGO_OC3REF           (TIM_CR2_MMS_2 | TIM_CR2_MMS_1)                  /*!< OC3REF signal is used as trigger output(TRGO)                 */
-#define TIM_TRGO_OC4REF           (TIM_CR2_MMS_2 | TIM_CR2_MMS_1 | TIM_CR2_MMS_0)  /*!< OC4REF signal is used as trigger output(TRGO)                 */
+/** @brief 刹车输入 BRK 低电平有效 */
+#define TIM_BREAKPOLARITY_LOW              0x00000000U
+/** @brief 刹车输入 BRK 高电平有效 */
+#define TIM_BREAKPOLARITY_HIGH             TIM_BDTR_BKP
 /**
   * @}
   */
 
-/** @defgroup TIM_Master_Slave_Mode TIM Master/Slave Mode
+/** @defgroup TIM_AOE_Bit_Set_Reset TIM 自动输出使能控制
   * @{
   */
-#define TIM_MASTERSLAVEMODE_ENABLE         TIM_SMCR_MSM                         /*!< No action */
-#define TIM_MASTERSLAVEMODE_DISABLE        0x00000000U                          /*!< Master/slave mode is selected */
+/** @brief MOE 仅能由软件置位 */
+#define TIM_AUTOMATICOUTPUT_DISABLE        0x00000000U
+/** @brief MOE 可由软件置位，或在下一个更新事件时自动置位（前提是刹车输入 BRK/BRK2 均无效） */
+#define TIM_AUTOMATICOUTPUT_ENABLE         TIM_BDTR_AOE
 /**
   * @}
   */
 
-/** @defgroup TIM_Slave_Mode TIM Slave mode
+/** @defgroup TIM_Master_Mode_Selection TIM 主模式选择 (TRGO 输出源)
   * @{
   */
-#define TIM_SLAVEMODE_DISABLE                0x00000000U                                        /*!< Slave mode disabled           */
-#define TIM_SLAVEMODE_RESET                  TIM_SMCR_SMS_2                                     /*!< Reset Mode                    */
-#define TIM_SLAVEMODE_GATED                  (TIM_SMCR_SMS_2 | TIM_SMCR_SMS_0)                  /*!< Gated Mode                    */
-#define TIM_SLAVEMODE_TRIGGER                (TIM_SMCR_SMS_2 | TIM_SMCR_SMS_1)                  /*!< Trigger Mode                  */
-#define TIM_SLAVEMODE_EXTERNAL1              (TIM_SMCR_SMS_2 | TIM_SMCR_SMS_1 | TIM_SMCR_SMS_0) /*!< External Clock Mode 1         */
+/** @brief TIMx_EGR.UG 位用作触发输出 (TRGO) */
+#define TIM_TRGO_RESET            0x00000000U
+/** @brief TIMx_CR1.CEN 位用作触发输出 (TRGO) */
+#define TIM_TRGO_ENABLE           TIM_CR2_MMS_0
+/** @brief 更新事件用作触发输出 (TRGO) */
+#define TIM_TRGO_UPDATE           TIM_CR2_MMS_1
+/** @brief 通道 1 捕获或比较匹配用作触发输出 (TRGO) */
+#define TIM_TRGO_OC1              (TIM_CR2_MMS_1 | TIM_CR2_MMS_0)
+/** @brief OC1REF 信号用作触发输出 (TRGO) */
+#define TIM_TRGO_OC1REF           TIM_CR2_MMS_2
+/** @brief OC2REF 信号用作触发输出 (TRGO) */
+#define TIM_TRGO_OC2REF           (TIM_CR2_MMS_2 | TIM_CR2_MMS_0)
+/** @brief OC3REF 信号用作触发输出 (TRGO) */
+#define TIM_TRGO_OC3REF           (TIM_CR2_MMS_2 | TIM_CR2_MMS_1)
+/** @brief OC4REF 信号用作触发输出 (TRGO) */
+#define TIM_TRGO_OC4REF           (TIM_CR2_MMS_2 | TIM_CR2_MMS_1 | TIM_CR2_MMS_0)
 /**
   * @}
   */
 
-/** @defgroup TIM_Output_Compare_and_PWM_modes TIM Output Compare and PWM Modes
+/** @defgroup TIM_Master_Slave_Mode TIM 主/从模式
   * @{
   */
-#define TIM_OCMODE_TIMING                   0x00000000U                                              /*!< Frozen                                 */
-#define TIM_OCMODE_ACTIVE                   TIM_CCMR1_OC1M_0                                         /*!< Set channel to active level on match   */
-#define TIM_OCMODE_INACTIVE                 TIM_CCMR1_OC1M_1                                         /*!< Set channel to inactive level on match */
-#define TIM_OCMODE_TOGGLE                   (TIM_CCMR1_OC1M_1 | TIM_CCMR1_OC1M_0)                    /*!< Toggle                                 */
-#define TIM_OCMODE_PWM1                     (TIM_CCMR1_OC1M_2 | TIM_CCMR1_OC1M_1)                    /*!< PWM mode 1                             */
-#define TIM_OCMODE_PWM2                     (TIM_CCMR1_OC1M_2 | TIM_CCMR1_OC1M_1 | TIM_CCMR1_OC1M_0) /*!< PWM mode 2                             */
-#define TIM_OCMODE_FORCED_ACTIVE            (TIM_CCMR1_OC1M_2 | TIM_CCMR1_OC1M_0)                    /*!< Force active level                     */
-#define TIM_OCMODE_FORCED_INACTIVE          TIM_CCMR1_OC1M_2                                         /*!< Force inactive level                   */
+/** @brief 使能主/从模式（延迟当前定时器的触发输入作用以实现完美同步） */
+#define TIM_MASTERSLAVEMODE_ENABLE         TIM_SMCR_MSM
+/** @brief 禁用主/从模式（无动作） */
+#define TIM_MASTERSLAVEMODE_DISABLE        0x00000000U
 /**
   * @}
   */
 
-/** @defgroup TIM_Trigger_Selection TIM Trigger Selection
+/** @defgroup TIM_Slave_Mode TIM 从模式
   * @{
   */
-#define TIM_TS_ITR0          0x00000000U                                                       /*!< Internal Trigger 0 (ITR0)              */
-#define TIM_TS_ITR1          TIM_SMCR_TS_0                                                     /*!< Internal Trigger 1 (ITR1)              */
-#define TIM_TS_ITR2          TIM_SMCR_TS_1                                                     /*!< Internal Trigger 2 (ITR2)              */
-#define TIM_TS_ITR3          (TIM_SMCR_TS_0 | TIM_SMCR_TS_1)                                   /*!< Internal Trigger 3 (ITR3)              */
-#define TIM_TS_TI1F_ED       TIM_SMCR_TS_2                                                     /*!< TI1 Edge Detector (TI1F_ED)            */
-#define TIM_TS_TI1FP1        (TIM_SMCR_TS_0 | TIM_SMCR_TS_2)                                   /*!< Filtered Timer Input 1 (TI1FP1)        */
-#define TIM_TS_TI2FP2        (TIM_SMCR_TS_1 | TIM_SMCR_TS_2)                                   /*!< Filtered Timer Input 2 (TI2FP2)        */
-#define TIM_TS_ETRF          (TIM_SMCR_TS_0 | TIM_SMCR_TS_1 | TIM_SMCR_TS_2)                   /*!< Filtered External Trigger input (ETRF) */
-#define TIM_TS_NONE          0x0000FFFFU                                                       /*!< No trigger selected                    */
+/** @brief 禁用从模式 */
+#define TIM_SLAVEMODE_DISABLE                0x00000000U
+/** @brief 复位模式 */
+#define TIM_SLAVEMODE_RESET                  TIM_SMCR_SMS_2
+/** @brief 门控模式 */
+#define TIM_SLAVEMODE_GATED                  (TIM_SMCR_SMS_2 | TIM_SMCR_SMS_0)
+/** @brief 触发模式 */
+#define TIM_SLAVEMODE_TRIGGER                (TIM_SMCR_SMS_2 | TIM_SMCR_SMS_1)
+/** @brief 外部时钟模式 1 */
+#define TIM_SLAVEMODE_EXTERNAL1              (TIM_SMCR_SMS_2 | TIM_SMCR_SMS_1 | TIM_SMCR_SMS_0)
 /**
   * @}
   */
 
-/** @defgroup TIM_Trigger_Polarity TIM Trigger Polarity
+/** @defgroup TIM_Output_Compare_and_PWM_modes TIM 输出比较与 PWM 模式
   * @{
   */
-#define TIM_TRIGGERPOLARITY_INVERTED           TIM_ETRPOLARITY_INVERTED               /*!< Polarity for ETRx trigger sources             */
-#define TIM_TRIGGERPOLARITY_NONINVERTED        TIM_ETRPOLARITY_NONINVERTED            /*!< Polarity for ETRx trigger sources             */
-#define TIM_TRIGGERPOLARITY_RISING             TIM_INPUTCHANNELPOLARITY_RISING        /*!< Polarity for TIxFPx or TI1_ED trigger sources */
-#define TIM_TRIGGERPOLARITY_FALLING            TIM_INPUTCHANNELPOLARITY_FALLING       /*!< Polarity for TIxFPx or TI1_ED trigger sources */
-#define TIM_TRIGGERPOLARITY_BOTHEDGE           TIM_INPUTCHANNELPOLARITY_BOTHEDGE      /*!< Polarity for TIxFPx or TI1_ED trigger sources */
+/** @brief 冻结模式（比较匹配不影响输出电平） */
+#define TIM_OCMODE_TIMING                   0x00000000U
+/** @brief 比较匹配时将通道设为有效电平 */
+#define TIM_OCMODE_ACTIVE                   TIM_CCMR1_OC1M_0
+/** @brief 比较匹配时将通道设为无效电平 */
+#define TIM_OCMODE_INACTIVE                 TIM_CCMR1_OC1M_1
+/** @brief 翻转模式（比较匹配时翻转输出电平） */
+#define TIM_OCMODE_TOGGLE                   (TIM_CCMR1_OC1M_1 | TIM_CCMR1_OC1M_0)
+/** @brief PWM 模式 1 */
+#define TIM_OCMODE_PWM1                     (TIM_CCMR1_OC1M_2 | TIM_CCMR1_OC1M_1)
+/** @brief PWM 模式 2 */
+#define TIM_OCMODE_PWM2                     (TIM_CCMR1_OC1M_2 | TIM_CCMR1_OC1M_1 | TIM_CCMR1_OC1M_0)
+/** @brief 强制输出有效电平 */
+#define TIM_OCMODE_FORCED_ACTIVE            (TIM_CCMR1_OC1M_2 | TIM_CCMR1_OC1M_0)
+/** @brief 强制输出无效电平 */
+#define TIM_OCMODE_FORCED_INACTIVE          TIM_CCMR1_OC1M_2
 /**
   * @}
   */
 
-/** @defgroup TIM_Trigger_Prescaler TIM Trigger Prescaler
+/** @defgroup TIM_Trigger_Selection TIM 触发源选择
   * @{
   */
-#define TIM_TRIGGERPRESCALER_DIV1             TIM_ETRPRESCALER_DIV1             /*!< No prescaler is used                                                       */
-#define TIM_TRIGGERPRESCALER_DIV2             TIM_ETRPRESCALER_DIV2             /*!< Prescaler for External ETR Trigger: Capture performed once every 2 events. */
-#define TIM_TRIGGERPRESCALER_DIV4             TIM_ETRPRESCALER_DIV4             /*!< 外部 ETR 触发预分频器：每 4 个事件执行一次捕获。 */
-#define TIM_TRIGGERPRESCALER_DIV8             TIM_ETRPRESCALER_DIV8             /*!< 外部 ETR 触发预分频器：每 8 个事件执行一次捕获。 */
+/** @brief 内部触发 0 (ITR0) */
+#define TIM_TS_ITR0          0x00000000U
+/** @brief 内部触发 1 (ITR1) */
+#define TIM_TS_ITR1          TIM_SMCR_TS_0
+/** @brief 内部触发 2 (ITR2) */
+#define TIM_TS_ITR2          TIM_SMCR_TS_1
+/** @brief 内部触发 3 (ITR3) */
+#define TIM_TS_ITR3          (TIM_SMCR_TS_0 | TIM_SMCR_TS_1)
+/** @brief TI1 边沿检测器 (TI1F_ED) */
+#define TIM_TS_TI1F_ED       TIM_SMCR_TS_2
+/** @brief 滤波后的定时器输入 1 (TI1FP1) */
+#define TIM_TS_TI1FP1        (TIM_SMCR_TS_0 | TIM_SMCR_TS_2)
+/** @brief 滤波后的定时器输入 2 (TI2FP2) */
+#define TIM_TS_TI2FP2        (TIM_SMCR_TS_1 | TIM_SMCR_TS_2)
+/** @brief 滤波后的外部触发输入 (ETRF) */
+#define TIM_TS_ETRF          (TIM_SMCR_TS_0 | TIM_SMCR_TS_1 | TIM_SMCR_TS_2)
+/** @brief 未选择触发源 */
+#define TIM_TS_NONE          0x0000FFFFU
+/**
+  * @}
+  */
+
+/** @defgroup TIM_Trigger_Polarity TIM 触发极性
+  * @{
+  */
+/** @brief ETRx 触发源反相极性 */
+#define TIM_TRIGGERPOLARITY_INVERTED           TIM_ETRPOLARITY_INVERTED
+/** @brief ETRx 触发源不反相极性 */
+#define TIM_TRIGGERPOLARITY_NONINVERTED        TIM_ETRPOLARITY_NONINVERTED
+/** @brief TIxFPx 或 TI1_ED 触发源上升沿极性 */
+#define TIM_TRIGGERPOLARITY_RISING             TIM_INPUTCHANNELPOLARITY_RISING
+/** @brief TIxFPx 或 TI1_ED 触发源下降沿极性 */
+#define TIM_TRIGGERPOLARITY_FALLING            TIM_INPUTCHANNELPOLARITY_FALLING
+/** @brief TIxFPx 或 TI1_ED 触发源双边沿极性 */
+#define TIM_TRIGGERPOLARITY_BOTHEDGE           TIM_INPUTCHANNELPOLARITY_BOTHEDGE
+/**
+  * @}
+  */
+
+/** @defgroup TIM_Trigger_Prescaler TIM 触发预分频器
+  * @{
+  */
+/** @brief 不使用预分频器（1 分频） */
+#define TIM_TRIGGERPRESCALER_DIV1             TIM_ETRPRESCALER_DIV1
+/** @brief 外部 ETR 触发预分频器：每 2 个事件执行一次捕获 */
+#define TIM_TRIGGERPRESCALER_DIV2             TIM_ETRPRESCALER_DIV2
+/** @brief 外部 ETR 触发预分频器：每 4 个事件执行一次捕获 */
+#define TIM_TRIGGERPRESCALER_DIV4             TIM_ETRPRESCALER_DIV4
+/** @brief 外部 ETR 触发预分频器：每 8 个事件执行一次捕获 */
+#define TIM_TRIGGERPRESCALER_DIV8             TIM_ETRPRESCALER_DIV8
 /**
   * @}
   */
@@ -1085,7 +1183,7 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< 指向 TIM
   * @}
   */
 
-/** @defgroup Channel_CC_State TIM Capture/Compare Channel State
+/** @defgroup Channel_CC_State TIM 捕获/比较通道状态
   * @{
   */
 #define TIM_CCx_ENABLE                   0x00000001U                            /*!< 输入或输出通道已使能 */
@@ -2137,7 +2235,7 @@ void HAL_TIM_IRQHandler(TIM_HandleTypeDef *htim);
   * @}
   */
 
-/** @defgroup TIM_Exported_Functions_Group8 TIM Peripheral Control functions
+/** @defgroup TIM_Exported_Functions_Group8 TIM 外设控制函数
   *  @brief   外设控制功能函数
   * @{
   */

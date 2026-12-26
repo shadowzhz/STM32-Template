@@ -2,13 +2,18 @@
   ******************************************************************************
   * @file    stm32f1xx_hal_rtc_ex.c
   * @author  MCD Application Team
-  * @brief   Extended RTC HAL module driver.
-  *          This file provides firmware functions to manage the following
-  *          functionalities of the Real Time Clock (RTC) Extension peripheral:
-  *           + RTC Tamper functions
-  *           + Extension Control functions
-  *           + Extension RTC features functions
+  * @brief   RTC 扩展 HAL 模块驱动。
+  *          本文件提供用于管理实时时钟（RTC）扩展外设以下功能的固件函数：
+  *           + RTC 侵入检测（Tamper）功能函数
+  *           + RTC 秒中断功能函数
+  *           + 扩展控制功能函数（备份寄存器 BKP 读写与平滑校准）
   *
+  * @note    【F103 RTC 与 BKP 避坑提示】
+  *          1. 访问任何 RTC 或 BKP 寄存器前，必须先开启 PWR 与 BKP 时钟
+  *             （__HAL_RCC_PWR_CLK_ENABLE()、__HAL_RCC_BKP_CLK_ENABLE()），
+  *             并调用 HAL_PWR_EnableBkUpAccess() 解锁备份域写保护。
+  *          2. F103 RTC 硬件本质为 32 位秒计数器，日期由 HAL 库在 SRAM 的 DateToUpdate 中软件维护；
+  *             主电源断电（仅靠 VBAT 维持）后若未将日期存入 BKP 备份寄存器，重启会丢失日期。
   ******************************************************************************
   * @attention
   *
@@ -22,7 +27,7 @@
   ******************************************************************************
   */
 
-/* Includes ------------------------------------------------------------------*/
+/* 包含头文件 ----------------------------------------------------------------*/
 #include "stm32f1xx_hal.h"
 
 /** @addtogroup STM32F1xx_HAL_Driver
@@ -32,64 +37,65 @@
 #ifdef HAL_RTC_MODULE_ENABLED
 
 /** @defgroup RTCEx RTCEx
-  * @brief RTC Extended HAL module driver
+  * @brief RTC 扩展 HAL 模块驱动
   * @{
   */
 
-/* Private typedef -----------------------------------------------------------*/
-/* Private define ------------------------------------------------------------*/
-/* Private macro -------------------------------------------------------------*/
-/** @defgroup RTCEx_Private_Macros RTCEx Private Macros
+/* 私有类型定义 --------------------------------------------------------------*/
+/* 私有常量定义 --------------------------------------------------------------*/
+/* 私有宏 --------------------------------------------------------------------*/
+/** @defgroup RTCEx_Private_Macros RTCEx 私有宏
   * @{
   */
 /**
   * @}
   */
 
-/* Private variables ---------------------------------------------------------*/
-/* Private function prototypes -----------------------------------------------*/
-/* Private functions ---------------------------------------------------------*/
+/* 私有变量 ------------------------------------------------------------------*/
+/* 私有函数原型 --------------------------------------------------------------*/
+/* 私有函数 ------------------------------------------------------------------*/
 
-/** @defgroup RTCEx_Exported_Functions RTCEx Exported Functions
+/** @defgroup RTCEx_Exported_Functions RTCEx 导出函数
   * @{
   */
 
-/** @defgroup RTCEx_Exported_Functions_Group1 RTC Tamper functions
-  * @brief    RTC Tamper functions
+/** @defgroup RTCEx_Exported_Functions_Group1 RTC 侵入检测函数
+  * @brief    RTC 侵入检测功能函数
   *
 @verbatim
  ===============================================================================
-                 ##### RTC Tamper functions #####
+                 ##### RTC 侵入检测功能函数 #####
  ===============================================================================
 
- [..] This section provides functions allowing to configure Tamper feature
+ [..] 本节提供用于配置侵入检测（Tamper）功能的函数。
 
 @endverbatim
   * @{
   */
 
 /**
-  * @brief  Sets Tamper
-  * @note   By calling this API we disable the tamper interrupt for all tampers.
-  * @param  hrtc: pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @param  sTamper: Pointer to Tamper Structure.
-  * @note   Tamper can be enabled only if ASOE and CCO bit are reset
-  * @retval HAL status
+  * @brief  配置侵入检测功能（轮询模式）。
+  * @note   调用本接口前需确保已开启 PWR/BKP 时钟并解锁备份域。
+  *         注意：ST 原注释提示本 API 会禁用全部侵入检测中断，但下方代码并未清除 BKP_CSR_TPIE，
+  *         如先前已开启中断请先显式调用 __HAL_RTC_TAMPER_DISABLE_IT() 或 DeactivateTamper()。
+  * @param  hrtc: 指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @param  sTamper: 指向侵入检测配置结构体的指针。
+  * @note   仅当 BKP_RTCCR 中的 ASOE 和 CCO 位均为 0 时才能使能侵入检测。
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTCEx_SetTamper(RTC_HandleTypeDef *hrtc, RTC_TamperTypeDef *sTamper)
 {
-  /* Check input parameters */
+  /* 检查输入参数 */
   if ((hrtc == NULL) || (sTamper == NULL))
   {
     return HAL_ERROR;
   }
 
-  /* Check the parameters */
+  /* 断言检查参数合法性 */
   assert_param(IS_RTC_TAMPER(sTamper->Tamper));
   assert_param(IS_RTC_TAMPER_TRIGGER(sTamper->Trigger));
 
-  /* Process Locked */
+  /* 流程加锁 */
   __HAL_LOCK(hrtc);
 
   hrtc->State = HAL_RTC_STATE_BUSY;
@@ -98,7 +104,7 @@ HAL_StatusTypeDef HAL_RTCEx_SetTamper(RTC_HandleTypeDef *hrtc, RTC_TamperTypeDef
   {
     hrtc->State = HAL_RTC_STATE_ERROR;
 
-    /* Process Unlocked */
+    /* 流程解锁 */
     __HAL_UNLOCK(hrtc);
 
     return HAL_ERROR;
@@ -108,34 +114,33 @@ HAL_StatusTypeDef HAL_RTCEx_SetTamper(RTC_HandleTypeDef *hrtc, RTC_TamperTypeDef
 
   hrtc->State = HAL_RTC_STATE_READY;
 
-  /* Process Unlocked */
+  /* 流程解锁 */
   __HAL_UNLOCK(hrtc);
 
   return HAL_OK;
 }
 
 /**
-  * @brief  Sets Tamper with interrupt.
-  * @note   By calling this API we force the tamper interrupt for all tampers.
-  * @param  hrtc: pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @param  sTamper: Pointer to RTC Tamper.
-  * @note   Tamper can be enabled only if ASOE and CCO bit are reset
-  * @retval HAL status
+  * @brief  配置侵入检测功能并使能中断。
+  * @note   调用本接口会强制使能侵入检测 1 中断（BKP_CSR_TPIE）。
+  * @param  hrtc: 指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @param  sTamper: 指向侵入检测配置结构体的指针。
+  * @note   仅当 BKP_RTCCR 中的 ASOE 和 CCO 位均为 0 时才能使能侵入检测。
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTCEx_SetTamper_IT(RTC_HandleTypeDef *hrtc, RTC_TamperTypeDef *sTamper)
 {
-  /* Check input parameters */
+  /* 检查输入参数 */
   if ((hrtc == NULL) || (sTamper == NULL))
   {
     return HAL_ERROR;
   }
 
-  /* Check the parameters */
+  /* 断言检查参数合法性 */
   assert_param(IS_RTC_TAMPER(sTamper->Tamper));
   assert_param(IS_RTC_TAMPER_TRIGGER(sTamper->Trigger));
 
-  /* Process Locked */
+  /* 流程加锁 */
   __HAL_LOCK(hrtc);
 
   hrtc->State = HAL_RTC_STATE_BUSY;
@@ -144,7 +149,7 @@ HAL_StatusTypeDef HAL_RTCEx_SetTamper_IT(RTC_HandleTypeDef *hrtc, RTC_TamperType
   {
     hrtc->State = HAL_RTC_STATE_ERROR;
 
-    /* Process Unlocked */
+    /* 流程解锁 */
     __HAL_UNLOCK(hrtc);
 
     return HAL_ERROR;
@@ -152,124 +157,119 @@ HAL_StatusTypeDef HAL_RTCEx_SetTamper_IT(RTC_HandleTypeDef *hrtc, RTC_TamperType
 
   MODIFY_REG(BKP->CR, (BKP_CR_TPE | BKP_CR_TPAL), (sTamper->Tamper | (sTamper->Trigger)));
 
-  /* Configure the Tamper Interrupt in the BKP->CSR */
+  /* 在 BKP->CSR 中使能侵入检测中断 */
   __HAL_RTC_TAMPER_ENABLE_IT(hrtc, RTC_IT_TAMP1);
 
   hrtc->State = HAL_RTC_STATE_READY;
 
-  /* Process Unlocked */
+  /* 流程解锁 */
   __HAL_UNLOCK(hrtc);
 
   return HAL_OK;
 }
 
 /**
-  * @brief  Deactivates Tamper.
-  * @param  hrtc: pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @param  Tamper: Selected tamper pin.
-  *          This parameter can be a value of @ref RTCEx_Tamper_Pins_Definitions
-  * @retval HAL status
+  * @brief  禁用指定的侵入检测功能。
+  * @param  hrtc: 指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @param  Tamper: 待禁用的侵入检测引脚。
+  *          取值范围：@ref RTCEx_Tamper_Pins_Definitions
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTCEx_DeactivateTamper(RTC_HandleTypeDef *hrtc, uint32_t Tamper)
 {
-  /* Check input parameters */
+  /* 检查输入参数 */
   if (hrtc == NULL)
   {
     return HAL_ERROR;
   }
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译告警 */
   UNUSED(Tamper);
 
   assert_param(IS_RTC_TAMPER(Tamper));
 
-  /* Process Locked */
+  /* 流程加锁 */
   __HAL_LOCK(hrtc);
 
   hrtc->State = HAL_RTC_STATE_BUSY;
 
-  /* Disable the selected Tamper pin */
+  /* 关闭选中的侵入检测引脚 */
   CLEAR_BIT(BKP->CR, BKP_CR_TPE);
 
-  /* Disable the Tamper Interrupt in the BKP->CSR */
-  /* Configure the Tamper Interrupt in the BKP->CSR */
+  /* 在 BKP->CSR 中禁用侵入检测中断 */
   __HAL_RTC_TAMPER_DISABLE_IT(hrtc, RTC_IT_TAMP1);
 
-  /* Clear the Tamper interrupt pending bit */
+  /* 清除侵入检测中断挂起位与事件标志 */
   __HAL_RTC_TAMPER_CLEAR_FLAG(hrtc, RTC_FLAG_TAMP1F);
   SET_BIT(BKP->CSR, BKP_CSR_CTE);
 
   hrtc->State = HAL_RTC_STATE_READY;
 
-  /* Process Unlocked */
+  /* 流程解锁 */
   __HAL_UNLOCK(hrtc);
 
   return HAL_OK;
 }
 
 /**
-  * @brief  This function handles Tamper interrupt request.
-  * @param  hrtc: pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @retval None
+  * @brief  处理侵入检测中断请求。
+  * @param  hrtc: 指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @retval 无
   */
 void HAL_RTCEx_TamperIRQHandler(RTC_HandleTypeDef *hrtc)
 {
-  /* Get the status of the Interrupt */
+  /* 检查侵入检测中断源是否已使能 */
   if (__HAL_RTC_TAMPER_GET_IT_SOURCE(hrtc, RTC_IT_TAMP1))
   {
-    /* Get the TAMPER Interrupt enable bit and pending bit */
+    /* 检查侵入检测事件标志是否已置位 */
     if (__HAL_RTC_TAMPER_GET_FLAG(hrtc, RTC_FLAG_TAMP1F) != (uint32_t)RESET)
     {
-      /* Tamper callback */
+      /* 调用侵入检测回调 */
 #if (USE_HAL_RTC_REGISTER_CALLBACKS == 1)
       hrtc->Tamper1EventCallback(hrtc);
 #else
       HAL_RTCEx_Tamper1EventCallback(hrtc);
 #endif /* USE_HAL_RTC_REGISTER_CALLBACKS */
 
-      /* Clear the Tamper interrupt pending bit */
+      /* 清除侵入检测中断挂起位 */
       __HAL_RTC_TAMPER_CLEAR_FLAG(hrtc, RTC_FLAG_TAMP1F);
     }
   }
 
-  /* Change RTC state */
+  /* 恢复 RTC 状态为就绪 */
   hrtc->State = HAL_RTC_STATE_READY;
 }
 
 /**
-  * @brief  Tamper 1 callback.
-  * @param  hrtc: pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @retval None
+  * @brief  侵入检测 1 事件回调函数。
+  * @param  hrtc: 指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @retval 无
   */
 __weak void HAL_RTCEx_Tamper1EventCallback(RTC_HandleTypeDef *hrtc)
 {
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译告警 */
   UNUSED(hrtc);
-  /* NOTE : This function Should not be modified, when the callback is needed,
-            the HAL_RTCEx_Tamper1EventCallback could be implemented in the user file
+  /* 注意：请勿直接修改本弱函数；如需使用回调，
+           请在用户代码中重新实现 HAL_RTCEx_Tamper1EventCallback。
    */
 }
 
 /**
-  * @brief  This function handles Tamper1 Polling.
-  * @param  hrtc: pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @param  Timeout: Timeout duration
-  * @retval HAL status
+  * @brief  轮询等待侵入检测 1 事件发生。
+  * @param  hrtc: 指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @param  Timeout: 超时时长（单位：ms；传 HAL_MAX_DELAY 表示永久等待）。
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTCEx_PollForTamper1Event(RTC_HandleTypeDef *hrtc, uint32_t Timeout)
 {
   uint32_t tickstart = HAL_GetTick();
 
-  /* Check input parameters */
+  /* 检查输入参数 */
   if (hrtc == NULL)
   {
     return HAL_ERROR;
   }
 
-  /* Get the status of the Interrupt */
+  /* 轮询侵入检测事件标志位 */
   while (__HAL_RTC_TAMPER_GET_FLAG(hrtc, RTC_FLAG_TAMP1F) == RESET)
   {
     if (Timeout != HAL_MAX_DELAY)
@@ -282,10 +282,10 @@ HAL_StatusTypeDef HAL_RTCEx_PollForTamper1Event(RTC_HandleTypeDef *hrtc, uint32_
     }
   }
 
-  /* Clear the Tamper Flag */
+  /* 清除侵入检测标志位 */
   __HAL_RTC_TAMPER_CLEAR_FLAG(hrtc, RTC_FLAG_TAMP1F);
 
-  /* Change RTC state */
+  /* 恢复 RTC 状态为就绪 */
   hrtc->State = HAL_RTC_STATE_READY;
 
   return HAL_OK;
@@ -295,147 +295,142 @@ HAL_StatusTypeDef HAL_RTCEx_PollForTamper1Event(RTC_HandleTypeDef *hrtc, uint32_
   * @}
   */
 
-/** @defgroup RTCEx_Exported_Functions_Group2 RTC Second functions
-  * @brief    RTC Second functions
+/** @defgroup RTCEx_Exported_Functions_Group2 RTC 秒中断函数
+  * @brief    RTC 秒中断功能函数
   *
 @verbatim
  ===============================================================================
-                 ##### RTC Second functions #####
+                 ##### RTC 秒中断功能函数 #####
  ===============================================================================
 
- [..] This section provides functions implementing second interrupt handlers
+ [..] 本节提供用于使能、关闭与处理 RTC 秒中断的函数。
 
 @endverbatim
   * @{
   */
 
 /**
-  * @brief  Sets Interrupt for second
-  * @param  hrtc: pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @retval HAL status
+  * @brief  使能 RTC 秒中断。
+  * @param  hrtc: 指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTCEx_SetSecond_IT(RTC_HandleTypeDef *hrtc)
 {
-  /* Check input parameters */
+  /* 检查输入参数 */
   if (hrtc == NULL)
   {
     return HAL_ERROR;
   }
 
-  /* Process Locked */
+  /* 流程加锁 */
   __HAL_LOCK(hrtc);
 
   hrtc->State = HAL_RTC_STATE_BUSY;
 
-  /* Enable Second interruption */
+  /* 使能秒中断 */
   __HAL_RTC_SECOND_ENABLE_IT(hrtc, RTC_IT_SEC);
 
   hrtc->State = HAL_RTC_STATE_READY;
 
-  /* Process Unlocked */
+  /* 流程解锁 */
   __HAL_UNLOCK(hrtc);
 
   return HAL_OK;
 }
 
 /**
-  * @brief  Deactivates Second.
-  * @param  hrtc: pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @retval HAL status
+  * @brief  禁用 RTC 秒中断。
+  * @param  hrtc: 指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTCEx_DeactivateSecond(RTC_HandleTypeDef *hrtc)
 {
-  /* Check input parameters */
+  /* 检查输入参数 */
   if (hrtc == NULL)
   {
     return HAL_ERROR;
   }
 
-  /* Process Locked */
+  /* 流程加锁 */
   __HAL_LOCK(hrtc);
 
   hrtc->State = HAL_RTC_STATE_BUSY;
 
-  /* Deactivate Second interruption*/
+  /* 关闭秒中断 */
   __HAL_RTC_SECOND_DISABLE_IT(hrtc, RTC_IT_SEC);
 
   hrtc->State = HAL_RTC_STATE_READY;
 
-  /* Process Unlocked */
+  /* 流程解锁 */
   __HAL_UNLOCK(hrtc);
 
   return HAL_OK;
 }
 
 /**
-  * @brief  This function handles second interrupt request.
-  * @param  hrtc: pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @retval None
+  * @brief  处理 RTC 秒中断请求。
+  * @param  hrtc: 指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @retval 无
   */
 void HAL_RTCEx_RTCIRQHandler(RTC_HandleTypeDef *hrtc)
 {
   if (__HAL_RTC_SECOND_GET_IT_SOURCE(hrtc, RTC_IT_SEC))
   {
-    /* Get the status of the Interrupt */
+    /* 检查秒中断标志位状态 */
     if (__HAL_RTC_SECOND_GET_FLAG(hrtc, RTC_FLAG_SEC))
     {
-      /* Check if Overrun occurred */
+      /* 检查 32 位秒计数器是否发生溢出 */
       if (__HAL_RTC_SECOND_GET_FLAG(hrtc, RTC_FLAG_OW))
       {
-        /* Second error callback */
+        /* 调用秒事件错误回调 */
         HAL_RTCEx_RTCEventErrorCallback(hrtc);
 
-        /* Clear flag Second */
+        /* 清除溢出标志位 */
         __HAL_RTC_OVERFLOW_CLEAR_FLAG(hrtc, RTC_FLAG_OW);
 
-        /* Change RTC state */
+        /* 将 RTC 状态设为错误 */
         hrtc->State = HAL_RTC_STATE_ERROR;
       }
       else
       {
-        /* Second callback */
+        /* 调用秒事件回调 */
         HAL_RTCEx_RTCEventCallback(hrtc);
 
-        /* Change RTC state */
+        /* 将 RTC 状态设为就绪 */
         hrtc->State = HAL_RTC_STATE_READY;
       }
 
-      /* Clear flag Second */
+      /* 清除秒中断标志位 */
       __HAL_RTC_SECOND_CLEAR_FLAG(hrtc, RTC_FLAG_SEC);
     }
   }
 }
 
 /**
-  * @brief  Second event callback.
-  * @param  hrtc: pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @retval None
+  * @brief  秒事件回调函数。
+  * @param  hrtc: 指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @retval 无
   */
 __weak void HAL_RTCEx_RTCEventCallback(RTC_HandleTypeDef *hrtc)
 {
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译告警 */
   UNUSED(hrtc);
-  /* NOTE : This function Should not be modified, when the callback is needed,
-            the HAL_RTCEx_RTCEventCallback could be implemented in the user file
+  /* 注意：请勿直接修改本弱函数；如需使用回调，
+           请在用户代码中重新实现 HAL_RTCEx_RTCEventCallback。
    */
 }
 
 /**
-  * @brief  Second event error callback.
-  * @param  hrtc: pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @retval None
+  * @brief  秒事件错误（计数器溢出）回调函数。
+  * @param  hrtc: 指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @retval 无
   */
 __weak void HAL_RTCEx_RTCEventErrorCallback(RTC_HandleTypeDef *hrtc)
 {
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译告警 */
   UNUSED(hrtc);
-  /* NOTE : This function Should not be modified, when the callback is needed,
-            the HAL_RTCEx_RTCEventErrorCallback could be implemented in the user file
+  /* 注意：请勿直接修改本弱函数；如需使用回调，
+           请在用户代码中重新实现 HAL_RTCEx_RTCEventErrorCallback。
    */
 }
 
@@ -443,41 +438,42 @@ __weak void HAL_RTCEx_RTCEventErrorCallback(RTC_HandleTypeDef *hrtc)
   * @}
   */
 
-/** @defgroup RTCEx_Exported_Functions_Group3 Extended Peripheral Control functions
-  * @brief    Extended Peripheral Control functions
+/** @defgroup RTCEx_Exported_Functions_Group3 扩展外设控制函数
+  * @brief    扩展外设控制函数
   *
 @verbatim
  ===============================================================================
-              ##### Extension Peripheral Control functions #####
+              ##### 扩展外设控制函数 #####
  ===============================================================================
     [..]
-    This subsection provides functions allowing to
-      (+) Writes a data in a specified RTC Backup data register
-      (+) Read a data in a specified RTC Backup data register
-      (+) Sets the Smooth calibration parameters.
+    本小节提供以下功能函数：
+      (+) 向指定的 RTC 备份数据寄存器写入数据（需先开启 PWR/BKP 时钟并解锁备份域）
+      (+) 从指定的 RTC 备份数据寄存器读取数据
+      (+) 设置 RTC 平滑校准参数
 
 @endverbatim
   * @{
   */
 
 /**
-  * @brief  Writes a data in a specified RTC Backup data register.
-  * @param  hrtc: pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @param  BackupRegister: RTC Backup data Register number.
-  *          This parameter can be: RTC_BKP_DRx where x can be from 1 to 10 (or 42) to
-  *                                 specify the register (depending devices).
-  * @param  Data: Data to be written in the specified RTC Backup data register.
-  * @retval None
+  * @brief  向指定的 RTC 备份数据寄存器写入数据。
+  * @note   写入前必须已开启 PWR/BKP 时钟并调用 HAL_PWR_EnableBkUpAccess() 解锁备份域；
+  *         此外 F103 每个备份寄存器仅低 16 位有效（写入值会被 BKP_DR1_D 掩码截断）。
+  *         建议用 BKP 寄存器保存校验魔数与软件日期（DateToUpdate），以便主电源断电重启后恢复。
+  * @param  hrtc: 指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @param  BackupRegister: RTC 备份数据寄存器编号。
+  *          取值范围：RTC_BKP_DRx（x 为 1~10，大容量型号可扩展至 42，取决于具体芯片型号）。
+  * @param  Data: 待写入备份数据寄存器的数据（仅低 16 位有效）。
+  * @retval 无
   */
 void HAL_RTCEx_BKUPWrite(RTC_HandleTypeDef *hrtc, uint32_t BackupRegister, uint32_t Data)
 {
   uint32_t tmp = 0U;
 
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译告警 */
   UNUSED(hrtc);
 
-  /* Check the parameters */
+  /* 断言检查参数合法性 */
   assert_param(IS_RTC_BKP(BackupRegister));
 
   tmp = (uint32_t)BKP_BASE;
@@ -487,23 +483,22 @@ void HAL_RTCEx_BKUPWrite(RTC_HandleTypeDef *hrtc, uint32_t BackupRegister, uint3
 }
 
 /**
-  * @brief  Reads data from the specified RTC Backup data Register.
-  * @param  hrtc: pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @param  BackupRegister: RTC Backup data Register number.
-  *          This parameter can be: RTC_BKP_DRx where x can be from 1 to 10 (or 42) to
-  *                                 specify the register (depending devices).
-  * @retval Read value
+  * @brief  从指定的 RTC 备份数据寄存器读取数据。
+  * @note   访问前必须先开启 PWR 与 BKP 时钟（__HAL_RCC_PWR_CLK_ENABLE()、__HAL_RCC_BKP_CLK_ENABLE()）。
+  * @param  hrtc: 指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @param  BackupRegister: RTC 备份数据寄存器编号。
+  *          取值范围：RTC_BKP_DRx（x 为 1~10，大容量型号可扩展至 42，取决于具体芯片型号）。
+  * @retval 读取到的 16 位备份寄存器值
   */
 uint32_t HAL_RTCEx_BKUPRead(RTC_HandleTypeDef *hrtc, uint32_t BackupRegister)
 {
   uint32_t backupregister = 0U;
   uint32_t pvalue = 0U;
 
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译告警 */
   UNUSED(hrtc);
 
-  /* Check the parameters */
+  /* 断言检查参数合法性 */
   assert_param(IS_RTC_BKP(BackupRegister));
 
   backupregister = (uint32_t)BKP_BASE;
@@ -511,46 +506,46 @@ uint32_t HAL_RTCEx_BKUPRead(RTC_HandleTypeDef *hrtc, uint32_t BackupRegister)
 
   pvalue = (*(__IO uint32_t *)(backupregister)) & BKP_DR1_D;
 
-  /* Read the specified register */
+  /* 返回指定备份寄存器的值 */
   return pvalue;
 }
 
 
 /**
-  * @brief  Sets the Smooth calibration parameters.
-  * @param  hrtc: RTC handle
-  * @param  SmoothCalibPeriod: Not used (only present for compatibility with another families)
-  * @param  SmoothCalibPlusPulses: Not used (only present for compatibility with another families)
-  * @param  SmouthCalibMinusPulsesValue: specifies the RTC Clock Calibration value.
-  *          This parameter must be a number between 0 and 0x7F.
-  * @retval HAL status
+  * @brief  设置 RTC 时钟平滑校准参数。
+  * @param  hrtc: RTC 句柄指针
+  * @param  SmoothCalibPeriod: 未使用（仅为兼容其他 STM32 系列保留）
+  * @param  SmoothCalibPlusPulses: 未使用（仅为兼容其他 STM32 系列保留）
+  * @param  SmouthCalibMinusPulsesValue: 指定 RTC 时钟校准值（写入 BKP_RTCCR_CAL）。
+  *          取值范围：0 ~ 0x7F。
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTCEx_SetSmoothCalib(RTC_HandleTypeDef *hrtc, uint32_t SmoothCalibPeriod, uint32_t SmoothCalibPlusPulses, uint32_t SmouthCalibMinusPulsesValue)
 {
-  /* Check input parameters */
+  /* 检查输入参数 */
   if (hrtc == NULL)
   {
     return HAL_ERROR;
   }
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译告警 */
   UNUSED(SmoothCalibPeriod);
   UNUSED(SmoothCalibPlusPulses);
 
-  /* Check the parameters */
+  /* 断言检查参数合法性 */
   assert_param(IS_RTC_SMOOTH_CALIB_MINUS(SmouthCalibMinusPulsesValue));
 
-  /* Process Locked */
+  /* 流程加锁 */
   __HAL_LOCK(hrtc);
 
   hrtc->State = HAL_RTC_STATE_BUSY;
 
-  /* Sets RTC Clock Calibration value.*/
+  /* 写入 RTC 时钟校准值 */
   MODIFY_REG(BKP->RTCCR, BKP_RTCCR_CAL, SmouthCalibMinusPulsesValue);
 
-  /* Change RTC state */
+  /* 恢复 RTC 状态为就绪 */
   hrtc->State = HAL_RTC_STATE_READY;
 
-  /* Process Unlocked */
+  /* 流程解锁 */
   __HAL_UNLOCK(hrtc);
 
   return HAL_OK;

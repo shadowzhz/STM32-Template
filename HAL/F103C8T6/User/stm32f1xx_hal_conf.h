@@ -1,8 +1,8 @@
 /**
   ******************************************************************************
   * @file    stm32f1xx_hal_conf.h
-  * @brief   HAL configuration file (hand-maintained, no CubeMX).
-  *          Based on Libraries/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_conf_template.h
+  * @brief   HAL 库配置文件（手工维护，不使用 CubeMX）。
+  *          基于 Libraries/STM32F1xx_HAL_Driver/Inc/stm32f1xx_hal_conf_template.h
   *
   *          启用某个外设模块: 取消对应 HAL_XXX_MODULE_ENABLED 的注释即可,
   *          源文件已经在 Makefile 里全量编译, 不需要改动 Makefile。
@@ -59,11 +59,10 @@ extern "C" {
 /* #define HAL_WWDG_MODULE_ENABLED*/ /* 窗口看门狗 */
 /* #define HAL_MMC_MODULE_ENABLED */
 
-/* ########################## Oscillator Values adaptation ####################*/
+/* ########################## 晶振参数适配 ####################*/
 /**
-  * @brief Adjust the value of External High Speed oscillator (HSE) used in your application.
-  *        This value is used by the RCC HAL module to compute the system frequency
-  *        (when HSE is used as system clock source, directly or through the PLL).
+  * @brief 配置应用程序使用的外部高速晶振 (HSE) 频率。
+  *        当 HSE 直接或通过 PLL 作为系统时钟源时，RCC HAL 模块用此值计算系统频率。
   */
 #if !defined  (HSE_VALUE)
 #define HSE_VALUE    8000000U /*!< 外部高速晶振频率(Hz)。淘宝常见 BluePill 核心板固定为 8MHz (8000000U) */
@@ -74,85 +73,81 @@ extern "C" {
 #endif /* HSE_STARTUP_TIMEOUT */
 
 /**
-  * @brief Internal High Speed oscillator (HSI) value.
-  *        This value is used by the RCC HAL module to compute the system frequency
-  *        (when HSI is used as system clock source, directly or through the PLL).
+  * @brief 内部高速振荡器 (HSI) 频率值。
+  *        当 HSI 直接或通过 PLL 作为系统时钟源时，RCC HAL 模块用此值计算系统频率。
   */
 #if !defined  (HSI_VALUE)
-#define HSI_VALUE              8000000U  /*!< Value of the Internal oscillator in Hz */
+#define HSI_VALUE              8000000U  /*!< 内部高速振荡器频率 (Hz) */
 #endif /* HSI_VALUE */
 
 /**
-  * @brief Internal Low Speed oscillator (LSI) value.
+  * @brief 内部低速振荡器 (LSI) 典型频率值。
   */
 #if !defined  (LSI_VALUE)
-#define LSI_VALUE               40000U     /*!< LSI Typical Value in Hz */
-#endif /* LSI_VALUE */                     /*!< Value of the Internal Low Speed oscillator in Hz
-                                                The real value may vary depending on the variations
-                                                in voltage and temperature. */
+#define LSI_VALUE               40000U     /*!< LSI 典型频率 (Hz) */
+#endif /* LSI_VALUE */                     /*!< 内部低速振荡器频率 (Hz)，实际值可能随电压和温度变化而波动。 */
 /**
-  * @brief External Low Speed oscillator (LSE) value.
-  *        This value is used by the UART, RTC HAL module to compute the system frequency
+  * @brief 外部低速晶振 (LSE) 频率值。
+  *        UART、RTC HAL 模块用此值计算相关时钟频率。
   */
 #if !defined  (LSE_VALUE)
-#define LSE_VALUE               32768U    /*!< Value of the External Low Speed oscillator in Hz */
+#define LSE_VALUE               32768U    /*!< 外部低速晶振频率 (Hz) */
 #endif /* LSE_VALUE */
 
 #if !defined  (LSE_STARTUP_TIMEOUT)
-#define LSE_STARTUP_TIMEOUT    5000U     /*!< Time out for LSE start up, in ms */
+#define LSE_STARTUP_TIMEOUT    5000U     /*!< LSE 外部低速晶振起振超时时限（毫秒） */
 #endif /* LSE_STARTUP_TIMEOUT */
 
-/* ########################### System Configuration ######################### */
+/* ########################### 系统基础配置 ######################### */
 /**
-  * @brief This is the HAL system configuration section
+  * @brief HAL 系统级配置项
   */
 #define  VDD_VALUE                    3300U /*!< 芯片供电电压（mV） */
 #define  TICK_INT_PRIORITY            0x0FU /*!< SysTick 滴答时基中断优先级（固定设为 15，即最低优先级）。注意：严禁在其他中断中调用 HAL_Delay()！ */
-#define  USE_RTOS                     0U
-#define  PREFETCH_ENABLE              1U
+#define  USE_RTOS                     0U    /*!< 是否使用 RTOS（0：裸机，1：启用 RTOS 支持） */
+#define  PREFETCH_ENABLE              1U    /*!< 使能 Flash 预取缓冲区（72MHz 主频下建议开启以提升取指效率） */
 
-#define  USE_HAL_ADC_REGISTER_CALLBACKS         0U /* ADC register callback disabled       */
-#define  USE_HAL_CAN_REGISTER_CALLBACKS         0U /* CAN register callback disabled       */
-#define  USE_HAL_CEC_REGISTER_CALLBACKS         0U /* CEC register callback disabled       */
-#define  USE_HAL_DAC_REGISTER_CALLBACKS         0U /* DAC register callback disabled       */
-#define  USE_HAL_HCD_REGISTER_CALLBACKS         0U /* HCD register callback disabled       */
-#define  USE_HAL_I2C_REGISTER_CALLBACKS         0U /* I2C register callback disabled       */
-#define  USE_HAL_I2S_REGISTER_CALLBACKS         0U /* I2S register callback disabled       */
-#define  USE_HAL_MMC_REGISTER_CALLBACKS         0U /* MMC register callback disabled       */
-#define  USE_HAL_NAND_REGISTER_CALLBACKS        0U /* NAND register callback disabled      */
-#define  USE_HAL_NOR_REGISTER_CALLBACKS         0U /* NOR register callback disabled       */
-#define  USE_HAL_PCCARD_REGISTER_CALLBACKS      0U /* PCCARD register callback disabled    */
-#define  USE_HAL_PCD_REGISTER_CALLBACKS         0U /* PCD register callback disabled       */
-#define  USE_HAL_RTC_REGISTER_CALLBACKS         0U /* RTC register callback disabled       */
-#define  USE_HAL_SD_REGISTER_CALLBACKS          0U /* SD register callback disabled        */
-#define  USE_HAL_SMARTCARD_REGISTER_CALLBACKS   0U /* SMARTCARD register callback disabled */
-#define  USE_HAL_IRDA_REGISTER_CALLBACKS        0U /* IRDA register callback disabled      */
-#define  USE_HAL_SRAM_REGISTER_CALLBACKS        0U /* SRAM register callback disabled      */
-#define  USE_HAL_SPI_REGISTER_CALLBACKS         0U /* SPI register callback disabled       */
-#define  USE_HAL_TIM_REGISTER_CALLBACKS         0U /* TIM register callback disabled       */
-#define  USE_HAL_UART_REGISTER_CALLBACKS        0U /* UART register callback disabled      */
-#define  USE_HAL_USART_REGISTER_CALLBACKS       0U /* USART register callback disabled     */
-#define  USE_HAL_WWDG_REGISTER_CALLBACKS        0U /* WWDG register callback disabled      */
+#define  USE_HAL_ADC_REGISTER_CALLBACKS         0U /* ADC 动态回调注册禁用       */
+#define  USE_HAL_CAN_REGISTER_CALLBACKS         0U /* CAN 动态回调注册禁用       */
+#define  USE_HAL_CEC_REGISTER_CALLBACKS         0U /* CEC 动态回调注册禁用       */
+#define  USE_HAL_DAC_REGISTER_CALLBACKS         0U /* DAC 动态回调注册禁用       */
+#define  USE_HAL_HCD_REGISTER_CALLBACKS         0U /* HCD 动态回调注册禁用       */
+#define  USE_HAL_I2C_REGISTER_CALLBACKS         0U /* I2C 动态回调注册禁用       */
+#define  USE_HAL_I2S_REGISTER_CALLBACKS         0U /* I2S 动态回调注册禁用       */
+#define  USE_HAL_MMC_REGISTER_CALLBACKS         0U /* MMC 动态回调注册禁用       */
+#define  USE_HAL_NAND_REGISTER_CALLBACKS        0U /* NAND 动态回调注册禁用      */
+#define  USE_HAL_NOR_REGISTER_CALLBACKS         0U /* NOR 动态回调注册禁用       */
+#define  USE_HAL_PCCARD_REGISTER_CALLBACKS      0U /* PCCARD 动态回调注册禁用    */
+#define  USE_HAL_PCD_REGISTER_CALLBACKS         0U /* PCD 动态回调注册禁用       */
+#define  USE_HAL_RTC_REGISTER_CALLBACKS         0U /* RTC 动态回调注册禁用       */
+#define  USE_HAL_SD_REGISTER_CALLBACKS          0U /* SD 动态回调注册禁用        */
+#define  USE_HAL_SMARTCARD_REGISTER_CALLBACKS   0U /* SMARTCARD 动态回调注册禁用 */
+#define  USE_HAL_IRDA_REGISTER_CALLBACKS        0U /* IRDA 动态回调注册禁用      */
+#define  USE_HAL_SRAM_REGISTER_CALLBACKS        0U /* SRAM 动态回调注册禁用      */
+#define  USE_HAL_SPI_REGISTER_CALLBACKS         0U /* SPI 动态回调注册禁用       */
+#define  USE_HAL_TIM_REGISTER_CALLBACKS         0U /* TIM 动态回调注册禁用       */
+#define  USE_HAL_UART_REGISTER_CALLBACKS        0U /* UART 动态回调注册禁用      */
+#define  USE_HAL_USART_REGISTER_CALLBACKS       0U /* USART 动态回调注册禁用     */
+#define  USE_HAL_WWDG_REGISTER_CALLBACKS        0U /* WWDG 动态回调注册禁用      */
 
-/* ########################## Assert Selection ############################## */
+/* ########################## 断言开关选择 ############################## */
 /**
-  * @brief Uncomment the line below to expanse the "assert_param" macro in the
-  *        HAL drivers code
+  * @brief 取消下面这行注释即可展开 HAL 驱动代码中的 "assert_param" 参数检查宏
   */
 /* #define USE_FULL_ASSERT    1U */
 
-/* ################## SPI peripheral configuration ########################## */
+/* ################## SPI 外设配置 ########################## */
 
-/* CRC FEATURE: Use to activate CRC feature inside HAL SPI Driver
-* Activated: CRC code is present inside driver
-* Deactivated: CRC code cleaned from driver
-*/
+/* CRC 特性开关：用于在 HAL SPI 驱动内部启用或关闭 CRC 校验代码
+ * 设为 1：驱动中包含 CRC 相关代码
+ * 设为 0：从驱动中裁剪移除 CRC 相关代码
+ */
 
 #define USE_SPI_CRC                     1U
 
 /* Includes ------------------------------------------------------------------*/
 /**
-  * @brief Include module's header file
+  * @brief 按模块开关自动包含对应外设头文件
   */
 
 #ifdef HAL_RCC_MODULE_ENABLED
@@ -286,11 +281,9 @@ extern "C" {
 /* Exported macro ------------------------------------------------------------*/
 #ifdef  USE_FULL_ASSERT
 /**
-  * @brief  The assert_param macro is used for function's parameters check.
-  * @param  expr If expr is false, it calls assert_failed function
-  *         which reports the name of the source file and the source
-  *         line number of the call that failed.
-  *         If expr is true, it returns no value.
+  * @brief  assert_param 宏用于函数参数合法性检查。
+  * @param  expr 若 expr 为假，则调用 assert_failed 函数报告出错源文件名及行号；
+  *         若 expr 为真，则无返回值且继续执行。
   * @retval None
   */
 #define assert_param(expr) ((expr) ? (void)0U : assert_failed((uint8_t *)__FILE__, __LINE__))

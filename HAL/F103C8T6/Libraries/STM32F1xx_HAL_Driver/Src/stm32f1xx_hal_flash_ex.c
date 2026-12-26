@@ -2,27 +2,24 @@
   ******************************************************************************
   * @file    stm32f1xx_hal_flash_ex.c
   * @author  MCD Application Team
-  * @brief   Extended FLASH HAL module driver.
+  * @brief   FLASH HAL 扩展模块驱动源文件（擦除与选项字节管理）。
   *
-  *          This file provides firmware functions to manage the following
-  *          functionalities of the FLASH peripheral:
-  *           + Extended Initialization/de-initialization functions
-  *           + Extended I/O operation functions
-  *           + Extended Peripheral Control functions
+  *          本文件提供用于管理 FLASH 外设以下扩展功能的固件函数：
+  *           + 扩展 I/O 擦除操作函数（按页擦除 / 整片擦除）
+  *           + 扩展选项字节控制函数（写保护、读保护、用户选项与用户数据）
   *
   @verbatim
   ==============================================================================
-               ##### Flash peripheral extended features  #####
+               ##### Flash 外设扩展功能 #####
   ==============================================================================
 
-                      ##### How to use this driver #####
+                      ##### 驱动使用指南 #####
   ==============================================================================
-  [..] This driver provides functions to configure and program the FLASH memory
-       of all STM32F1xxx devices. It includes
+  [..] 本驱动提供适用于所有 STM32F1xxx 型号的 FLASH 擦除与选项字节配置函数，包含：
 
-        (++) Set/Reset the write protection
-        (++) Program the user Option Bytes
-        (++) Get the Read protection Level
+        (++) 开启/解除指定 Flash 页的写保护（WRP）
+        (++) 编程用户选项字节（USER / DATA）
+        (++) 设置与读取读保护等级（RDP）
 
   @endverbatim
   ******************************************************************************
@@ -37,7 +34,7 @@
   ******************************************************************************
   */
 
-/* Includes ------------------------------------------------------------------*/
+/* 包含文件 ------------------------------------------------------------------*/
 #include "stm32f1xx_hal.h"
 
 /** @addtogroup STM32F1xx_HAL_Driver
@@ -51,7 +48,7 @@
 /** @addtogroup FLASH_Private_Variables
  * @{
  */
-/* Variables used for Erase pages under interruption*/
+/* 中断模式下擦除页所使用的外部上下文变量 */
 extern FLASH_ProcessTypeDef pFlash;
 /**
   * @}
@@ -62,13 +59,13 @@ extern FLASH_ProcessTypeDef pFlash;
   */
 
 /** @defgroup FLASHEx FLASHEx
-  * @brief FLASH HAL Extension module driver
+  * @brief FLASH HAL 扩展模块驱动
   * @{
   */
 
-/* Private typedef -----------------------------------------------------------*/
-/* Private define ------------------------------------------------------------*/
-/** @defgroup FLASHEx_Private_Constants FLASHEx Private Constants
+/* 私有类型 ------------------------------------------------------------------*/
+/* 私有常量 ------------------------------------------------------------------*/
+/** @defgroup FLASHEx_Private_Constants FLASHEx 私有常量
  * @{
  */
 #define FLASH_POSITION_IWDGSW_BIT        FLASH_OBR_IWDG_SW_Pos
@@ -78,24 +75,24 @@ extern FLASH_ProcessTypeDef pFlash;
   * @}
   */
 
-/* Private macro -------------------------------------------------------------*/
-/** @defgroup FLASHEx_Private_Macros FLASHEx Private Macros
+/* 私有宏 --------------------------------------------------------------------*/
+/** @defgroup FLASHEx_Private_Macros FLASHEx 私有宏
   * @{
   */
 /**
   * @}
   */
 
-/* Private variables ---------------------------------------------------------*/
-/* Private function prototypes -----------------------------------------------*/
-/** @defgroup FLASHEx_Private_Functions FLASHEx Private Functions
+/* 私有变量 ------------------------------------------------------------------*/
+/* 私有函数声明 --------------------------------------------------------------*/
+/** @defgroup FLASHEx_Private_Functions FLASHEx 私有函数
  * @{
  */
-/* Erase operations */
+/* 擦除操作 */
 static void              FLASH_MassErase(uint32_t Banks);
 void    FLASH_PageErase(uint32_t PageAddress);
 
-/* Option bytes control */
+/* 选项字节控制 */
 static HAL_StatusTypeDef FLASH_OB_EnableWRP(uint32_t WriteProtectPage);
 static HAL_StatusTypeDef FLASH_OB_DisableWRP(uint32_t WriteProtectPage);
 static HAL_StatusTypeDef FLASH_OB_RDP_LevelConfig(uint8_t ReadProtectLevel);
@@ -109,30 +106,28 @@ static uint8_t           FLASH_OB_GetUser(void);
   * @}
   */
 
-/* Exported functions ---------------------------------------------------------*/
-/** @defgroup FLASHEx_Exported_Functions FLASHEx Exported Functions
+/* 导出函数 ------------------------------------------------------------------*/
+/** @defgroup FLASHEx_Exported_Functions FLASHEx 导出函数
   * @{
   */
 
-/** @defgroup FLASHEx_Exported_Functions_Group1 FLASHEx Memory Erasing functions
- *  @brief   FLASH Memory Erasing functions
+/** @defgroup FLASHEx_Exported_Functions_Group1 FLASHEx 存储器擦除函数
+ *  @brief   FLASH 存储器擦除函数
   *
 @verbatim
   ==============================================================================
-                ##### FLASH Erasing Programming functions #####
+                ##### FLASH 擦除操作函数 #####
   ==============================================================================
 
-    [..] The FLASH Memory Erasing functions, includes the following functions:
-    (+) HAL_FLASHEx_Erase: return only when erase has been done
-    (+) HAL_FLASHEx_Erase_IT: end of erase is done when HAL_FLASH_EndOfOperationCallback
-        is called with parameter 0xFFFFFFFF
+    [..] FLASH 存储器擦除接口包含以下两个函数：
+    (+) HAL_FLASHEx_Erase：阻塞式擦除，仅当擦除完成或失败后返回
+    (+) HAL_FLASHEx_Erase_IT：中断式擦除，全部完成时触发
+        HAL_FLASH_EndOfOperationCallback(0xFFFFFFFF)
 
-    [..] Any operation of erase should follow these steps:
-    (#) Call the HAL_FLASH_Unlock() function to enable the flash control register and
-        program memory access.
-    (#) Call the desired function to erase page.
-    (#) Call the HAL_FLASH_Lock() to disable the flash program memory access
-       (recommended to protect the FLASH memory against possible unwanted operation).
+    [..] 任何擦除操作都必须遵循以下标准步骤：
+    (#) 调用 HAL_FLASH_Unlock() 解锁 Flash 控制寄存器。
+    (#) 调用擦除函数擦除目标页（或整片）。
+    (#) 调用 HAL_FLASH_Lock() 重新上锁（强烈建议，以防意外改写固件）。
 
 @endverbatim
   * @{
@@ -140,29 +135,26 @@ static uint8_t           FLASH_OB_GetUser(void);
 
 
 /**
-  * @brief  Perform a mass erase or erase the specified FLASH memory pages
-  * @note   To correctly run this function, the @ref HAL_FLASH_Unlock() function
-  *         must be called before.
-  *         Call the @ref HAL_FLASH_Lock() to disable the flash memory access
-  *         (recommended to protect the FLASH memory against possible unwanted operation)
-  * @param[in]  pEraseInit pointer to an FLASH_EraseInitTypeDef structure that
-  *         contains the configuration information for the erasing.
+  * @brief  阻塞式执行整片擦除或擦除指定的连续 FLASH 页
+  * @note   调用前必须先调用 @ref HAL_FLASH_Unlock() 解锁；
+  *         完成后应调用 @ref HAL_FLASH_Lock() 锁定 Flash 访问权限（防止误操作破坏代码）。
+  * @param[in]  pEraseInit 指向 FLASH_EraseInitTypeDef 配置结构体的指针。
   *
-  * @param[out]  PageError pointer to variable  that
-  *         contains the configuration information on faulty page in case of error
-  *         (0xFFFFFFFF means that all the pages have been correctly erased)
+  * @param[out]  PageError 指向错误页地址变量的指针；出错时填入故障页地址
+  *              （若为 0xFFFFFFFF 表示全部目标页均已成功擦除）。
+  *              @warning 按页擦除模式下 PageError 不可传 NULL。
   *
-  * @retval HAL_StatusTypeDef HAL Status
+  * @retval HAL_StatusTypeDef HAL 状态
   */
 HAL_StatusTypeDef HAL_FLASHEx_Erase(FLASH_EraseInitTypeDef *pEraseInit, uint32_t *PageError)
 {
   HAL_StatusTypeDef status = HAL_ERROR;
   uint32_t address = 0U;
 
-  /* Process Locked */
+  /* 句柄加锁 */
   __HAL_LOCK(&pFlash);
 
-  /* Check the parameters */
+  /* 参数合法性检查 */
   assert_param(IS_FLASH_TYPEERASE(pEraseInit->TypeErase));
 
   if (pEraseInit->TypeErase == FLASH_TYPEERASE_MASSERASE)
@@ -170,93 +162,93 @@ HAL_StatusTypeDef HAL_FLASHEx_Erase(FLASH_EraseInitTypeDef *pEraseInit, uint32_t
 #if defined(FLASH_BANK2_END)
     if (pEraseInit->Banks == FLASH_BANK_BOTH)
     {
-      /* Mass Erase requested for Bank1 and Bank2 */
-      /* Wait for last operation to be completed */
+      /* 请求同时整片擦除 Bank1 与 Bank2 */
+      /* 等待两个 Bank 上一次操作均完成 */
       if ((FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE) == HAL_OK) && \
           (FLASH_WaitForLastOperationBank2((uint32_t)FLASH_TIMEOUT_VALUE) == HAL_OK))
       {
-        /*Mass erase to be done*/
+        /* 执行双 Bank 整片擦除 */
         FLASH_MassErase(FLASH_BANK_BOTH);
 
-        /* Wait for last operation to be completed */
+        /* 等待双 Bank 擦除完成 */
         if ((FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE) == HAL_OK) && \
             (FLASH_WaitForLastOperationBank2((uint32_t)FLASH_TIMEOUT_VALUE) == HAL_OK))
         {
           status = HAL_OK;
         }
 
-        /* If the erase operation is completed, disable the MER Bit */
+        /* 擦除完成后清除 MER 整片擦除使能位 */
         CLEAR_BIT(FLASH->CR, FLASH_CR_MER);
         CLEAR_BIT(FLASH->CR2, FLASH_CR2_MER);
       }
     }
     else if (pEraseInit->Banks == FLASH_BANK_2)
     {
-      /* Mass Erase requested for Bank2 */
-      /* Wait for last operation to be completed */
+      /* 请求整片擦除 Bank2 */
+      /* 等待 Bank2 上一次操作完成 */
       if (FLASH_WaitForLastOperationBank2((uint32_t)FLASH_TIMEOUT_VALUE) == HAL_OK)
       {
-        /*Mass erase to be done*/
+        /* 执行 Bank2 整片擦除 */
         FLASH_MassErase(FLASH_BANK_2);
 
-        /* Wait for last operation to be completed */
+        /* 等待 Bank2 擦除完成 */
         status = FLASH_WaitForLastOperationBank2((uint32_t)FLASH_TIMEOUT_VALUE);
 
-        /* If the erase operation is completed, disable the MER Bit */
+        /* 擦除完成后清除 Bank2 MER 位 */
         CLEAR_BIT(FLASH->CR2, FLASH_CR2_MER);
       }
     }
     else
 #endif /* FLASH_BANK2_END */
     {
-      /* Mass Erase requested for Bank1 */
-      /* Wait for last operation to be completed */
+      /* 请求整片擦除 Bank1 */
+      /* 等待 Bank1 上一次操作完成 */
       if (FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE) == HAL_OK)
       {
-        /*Mass erase to be done*/
+        /* 执行 Bank1 整片擦除 */
         FLASH_MassErase(FLASH_BANK_1);
 
-        /* Wait for last operation to be completed */
+        /* 等待 Bank1 擦除完成 */
         status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
 
-        /* If the erase operation is completed, disable the MER Bit */
+        /* 擦除完成后清除 MER 位 */
         CLEAR_BIT(FLASH->CR, FLASH_CR_MER);
       }
     }
   }
   else
   {
-    /* Page Erase is requested */
-    /* Check the parameters */
+    /* 请求按页擦除 */
+    /* 参数合法性检查 */
     assert_param(IS_FLASH_PROGRAM_ADDRESS(pEraseInit->PageAddress));
     assert_param(IS_FLASH_NB_PAGES(pEraseInit->PageAddress, pEraseInit->NbPages));
 
 #if defined(FLASH_BANK2_END)
-    /* Page Erase requested on address located on bank2 */
+    /* 目标页地址位于 Bank2 */
     if(pEraseInit->PageAddress > FLASH_BANK1_END)
     {
-      /* Wait for last operation to be completed */
+      /* 等待 Bank2 上一次操作完成 */
       if (FLASH_WaitForLastOperationBank2((uint32_t)FLASH_TIMEOUT_VALUE) == HAL_OK)
       {
-        /*Initialization of PageError variable*/
+        /* 初始化 PageError 为全部成功标志 */
         *PageError = 0xFFFFFFFFU;
 
-        /* Erase by page by page to be done*/
+        /* 逐页循环擦除 */
         for(address = pEraseInit->PageAddress;
             address < (pEraseInit->PageAddress + (pEraseInit->NbPages)*FLASH_PAGE_SIZE);
             address += FLASH_PAGE_SIZE)
         {
           FLASH_PageErase(address);
 
-          /* Wait for last operation to be completed */
+          /* 等待当前页擦除完成 */
           status = FLASH_WaitForLastOperationBank2((uint32_t)FLASH_TIMEOUT_VALUE);
 
-          /* If the erase operation is completed, disable the PER Bit */
+          /* 单页擦除完成后清除 Bank2 PER 位 */
           CLEAR_BIT(FLASH->CR2, FLASH_CR2_PER);
 
           if (status != HAL_OK)
           {
-            /* In case of error, stop erase procedure and return the faulty address */
+            /* 发生错误时终止擦除并返回出错页地址 */
             *PageError = address;
             break;
           }
@@ -266,29 +258,29 @@ HAL_StatusTypeDef HAL_FLASHEx_Erase(FLASH_EraseInitTypeDef *pEraseInit, uint32_t
     else
 #endif /* FLASH_BANK2_END */
    {
-      /* Page Erase requested on address located on bank1 */
-      /* Wait for last operation to be completed */
+      /* 目标页地址位于 Bank1 */
+      /* 等待 Bank1 上一次操作完成 */
       if (FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE) == HAL_OK)
       {
-        /*Initialization of PageError variable*/
+        /* 初始化 PageError 为全部成功标志 */
         *PageError = 0xFFFFFFFFU;
 
-        /* Erase page by page to be done*/
+        /* 逐页循环擦除 */
         for(address = pEraseInit->PageAddress;
             address < ((pEraseInit->NbPages * FLASH_PAGE_SIZE) + pEraseInit->PageAddress);
             address += FLASH_PAGE_SIZE)
         {
           FLASH_PageErase(address);
 
-          /* Wait for last operation to be completed */
+          /* 等待当前页擦除完成 */
           status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
 
-          /* If the erase operation is completed, disable the PER Bit */
+          /* 单页擦除完成后清除 PER 位 */
           CLEAR_BIT(FLASH->CR, FLASH_CR_PER);
 
           if (status != HAL_OK)
           {
-            /* In case of error, stop erase procedure and return the faulty address */
+            /* 发生错误时终止擦除并返回出错页地址 */
             *PageError = address;
             break;
           }
@@ -297,55 +289,52 @@ HAL_StatusTypeDef HAL_FLASHEx_Erase(FLASH_EraseInitTypeDef *pEraseInit, uint32_t
     }
   }
 
-  /* Process Unlocked */
+  /* 句柄解锁 */
   __HAL_UNLOCK(&pFlash);
 
   return status;
 }
 
 /**
-  * @brief  Perform a mass erase or erase the specified FLASH memory pages with interrupt enabled
-  * @note   To correctly run this function, the @ref HAL_FLASH_Unlock() function
-  *         must be called before.
-  *         Call the @ref HAL_FLASH_Lock() to disable the flash memory access
-  *         (recommended to protect the FLASH memory against possible unwanted operation)
-  * @param  pEraseInit pointer to an FLASH_EraseInitTypeDef structure that
-  *         contains the configuration information for the erasing.
+  * @brief  使能中断以非阻塞方式执行整片擦除或按页擦除
+  * @note   调用前必须先调用 @ref HAL_FLASH_Unlock() 解锁；
+  *         全部擦除完成后应在回调中调用 @ref HAL_FLASH_Lock() 重新上锁。
+  * @param  pEraseInit 指向 FLASH_EraseInitTypeDef 配置结构体的指针。
   *
-  * @retval HAL_StatusTypeDef HAL Status
+  * @retval HAL_StatusTypeDef HAL 状态
   */
 HAL_StatusTypeDef HAL_FLASHEx_Erase_IT(FLASH_EraseInitTypeDef *pEraseInit)
 {
   HAL_StatusTypeDef status = HAL_OK;
 
-  /* If procedure already ongoing, reject the next one */
+  /* 若已有异步流程正在执行，拒绝本次新请求 */
   if (pFlash.ProcedureOnGoing != FLASH_PROC_NONE)
   {
     return HAL_ERROR;
   }
 
-  /* Check the parameters */
+  /* 参数合法性检查 */
   assert_param(IS_FLASH_TYPEERASE(pEraseInit->TypeErase));
 
-  /* Enable End of FLASH Operation and Error source interrupts */
+  /* 使能 Bank1 操作结束与错误中断 */
   __HAL_FLASH_ENABLE_IT(FLASH_IT_EOP | FLASH_IT_ERR);
 
 #if defined(FLASH_BANK2_END)
-  /* Enable End of FLASH Operation and Error source interrupts */
+  /* 使能 Bank2 操作结束与错误中断 */
   __HAL_FLASH_ENABLE_IT(FLASH_IT_EOP_BANK2 | FLASH_IT_ERR_BANK2);
 
 #endif
   if (pEraseInit->TypeErase == FLASH_TYPEERASE_MASSERASE)
   {
-    /*Mass erase to be done*/
+    /* 启动整片擦除流程 */
     pFlash.ProcedureOnGoing = FLASH_PROC_MASSERASE;
         FLASH_MassErase(pEraseInit->Banks);
   }
   else
   {
-    /* Erase by page to be done*/
+    /* 按页擦除流程 */
 
-    /* Check the parameters */
+    /* 参数合法性检查 */
     assert_param(IS_FLASH_PROGRAM_ADDRESS(pEraseInit->PageAddress));
     assert_param(IS_FLASH_NB_PAGES(pEraseInit->PageAddress, pEraseInit->NbPages));
 
@@ -353,7 +342,7 @@ HAL_StatusTypeDef HAL_FLASHEx_Erase_IT(FLASH_EraseInitTypeDef *pEraseInit)
     pFlash.DataRemaining = pEraseInit->NbPages;
     pFlash.Address = pEraseInit->PageAddress;
 
-    /*Erase 1st page and wait for IT*/
+    /* 启动第 1 页擦除，后续页在中断服务程序中依次推进 */
     FLASH_PageErase(pEraseInit->PageAddress);
   }
 
@@ -364,29 +353,27 @@ HAL_StatusTypeDef HAL_FLASHEx_Erase_IT(FLASH_EraseInitTypeDef *pEraseInit)
   * @}
   */
 
-/** @defgroup FLASHEx_Exported_Functions_Group2 Option Bytes Programming functions
- *  @brief   Option Bytes Programming functions
+/** @defgroup FLASHEx_Exported_Functions_Group2 选项字节编程函数
+ *  @brief   选项字节编程函数
   *
 @verbatim
   ==============================================================================
-                ##### Option Bytes Programming functions #####
+                ##### 选项字节编程函数 #####
   ==============================================================================
     [..]
-    This subsection provides a set of functions allowing to control the FLASH
-    option bytes operations.
+    本子组函数用于擦除、编程与读取 FLASH 选项字节（Option Bytes）。
 
 @endverbatim
   * @{
   */
 
 /**
-  * @brief  Erases the FLASH option bytes.
-  * @note   This functions erases all option bytes except the Read protection (RDP).
-  *         The function @ref HAL_FLASH_Unlock() should be called before to unlock the FLASH interface
-  *         The function @ref HAL_FLASH_OB_Unlock() should be called before to unlock the options bytes
-  *         The function @ref HAL_FLASH_OB_Launch() should be called after to force the reload of the options bytes
-  *         (system reset will occur)
-  * @retval HAL status
+  * @brief  擦除 FLASH 选项字节。
+  * @note   本函数会擦除除读保护（RDP）以外的所有选项字节（执行后自动恢复原 RDP 值）。
+  *         调用前必须先调用 @ref HAL_FLASH_Unlock() 解锁主 Flash 接口，
+  *         再调用 @ref HAL_FLASH_OB_Unlock() 解锁选项字节接口；
+  *         操作结束后必须调用 @ref HAL_FLASH_OB_Launch() 触发系统复位以重新加载选项字节。
+  * @retval HAL 状态
   */
 
 HAL_StatusTypeDef HAL_FLASHEx_OBErase(void)
@@ -394,152 +381,148 @@ HAL_StatusTypeDef HAL_FLASHEx_OBErase(void)
   uint8_t rdptmp = OB_RDP_LEVEL_0;
   HAL_StatusTypeDef status = HAL_ERROR;
 
-  /* Get the actual read protection Option Byte value */
+  /* 备份当前读保护选项字节值 */
   rdptmp = FLASH_OB_GetRDP();
 
-  /* Wait for last operation to be completed */
+  /* 等待上一次操作完成 */
   status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
 
   if(status == HAL_OK)
   {
-    /* Clean the error context */
+    /* 清除错误上下文 */
     pFlash.ErrorCode = HAL_FLASH_ERROR_NONE;
 
-    /* If the previous operation is completed, proceed to erase the option bytes */
+    /* 置位 OPTER 与 STRT，启动选项字节擦除 */
     SET_BIT(FLASH->CR, FLASH_CR_OPTER);
     SET_BIT(FLASH->CR, FLASH_CR_STRT);
 
-    /* Wait for last operation to be completed */
+    /* 等待选项字节擦除完成 */
     status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
 
-    /* If the erase operation is completed, disable the OPTER Bit */
+    /* 擦除完成后清除 OPTER 位 */
     CLEAR_BIT(FLASH->CR, FLASH_CR_OPTER);
 
     if(status == HAL_OK)
     {
-      /* Restore the last read protection Option Byte value */
+      /* 恢复此前备份的读保护等级 */
       status = FLASH_OB_RDP_LevelConfig(rdptmp);
     }
   }
 
-  /* Return the erase status */
+  /* 返回擦除结果状态 */
   return status;
 }
 
 /**
-  * @brief  Program option bytes
-  * @note   The function @ref HAL_FLASH_Unlock() should be called before to unlock the FLASH interface
-  *         The function @ref HAL_FLASH_OB_Unlock() should be called before to unlock the options bytes
-  *         The function @ref HAL_FLASH_OB_Launch() should be called after to force the reload of the options bytes
-  *         (system reset will occur)
+  * @brief  编程 FLASH 选项字节
+  * @note   调用前必须先调用 @ref HAL_FLASH_Unlock() 解锁主 Flash 接口，
+  *         再调用 @ref HAL_FLASH_OB_Unlock() 解锁选项字节接口；
+  *         操作结束后必须调用 @ref HAL_FLASH_OB_Launch() 触发系统复位以使配置生效。
   *
-  * @param  pOBInit pointer to an FLASH_OBInitStruct structure that
-  *         contains the configuration information for the programming.
+  * @param  pOBInit 指向 FLASH_OBProgramInitTypeDef 配置结构体的指针。
   *
-  * @retval HAL_StatusTypeDef HAL Status
+  * @retval HAL_StatusTypeDef HAL 状态
   */
 HAL_StatusTypeDef HAL_FLASHEx_OBProgram(FLASH_OBProgramInitTypeDef *pOBInit)
 {
   HAL_StatusTypeDef status = HAL_ERROR;
 
-  /* Process Locked */
+  /* 句柄加锁 */
   __HAL_LOCK(&pFlash);
 
-  /* Check the parameters */
+  /* 参数合法性检查 */
   assert_param(IS_OPTIONBYTE(pOBInit->OptionType));
 
-  /* Write protection configuration */
+  /* 写保护（WRP）配置 */
   if((pOBInit->OptionType & OPTIONBYTE_WRP) == OPTIONBYTE_WRP)
   {
     assert_param(IS_WRPSTATE(pOBInit->WRPState));
     if (pOBInit->WRPState == OB_WRPSTATE_ENABLE)
     {
-      /* Enable of Write protection on the selected page */
+      /* 使能所选页的写保护 */
       status = FLASH_OB_EnableWRP(pOBInit->WRPPage);
     }
     else
     {
-      /* Disable of Write protection on the selected page */
+      /* 禁用所选页的写保护 */
       status = FLASH_OB_DisableWRP(pOBInit->WRPPage);
     }
     if (status != HAL_OK)
     {
-      /* Process Unlocked */
+      /* 句柄解锁 */
       __HAL_UNLOCK(&pFlash);
       return status;
     }
   }
 
-  /* Read protection configuration */
+  /* 读保护（RDP）配置 */
   if((pOBInit->OptionType & OPTIONBYTE_RDP) == OPTIONBYTE_RDP)
   {
     status = FLASH_OB_RDP_LevelConfig(pOBInit->RDPLevel);
     if (status != HAL_OK)
     {
-      /* Process Unlocked */
+      /* 句柄解锁 */
       __HAL_UNLOCK(&pFlash);
       return status;
     }
   }
 
-  /* USER configuration */
+  /* 用户选项字节（USER）配置 */
   if((pOBInit->OptionType & OPTIONBYTE_USER) == OPTIONBYTE_USER)
   {
     status = FLASH_OB_UserConfig(pOBInit->USERConfig);
     if (status != HAL_OK)
     {
-      /* Process Unlocked */
+      /* 句柄解锁 */
       __HAL_UNLOCK(&pFlash);
       return status;
     }
   }
 
-  /* DATA configuration*/
+  /* 用户数据选项字节（DATA0/DATA1）配置 */
   if((pOBInit->OptionType & OPTIONBYTE_DATA) == OPTIONBYTE_DATA)
   {
     status = FLASH_OB_ProgramData(pOBInit->DATAAddress, pOBInit->DATAData);
     if (status != HAL_OK)
     {
-      /* Process Unlocked */
+      /* 句柄解锁 */
       __HAL_UNLOCK(&pFlash);
       return status;
     }
   }
 
-  /* Process Unlocked */
+  /* 句柄解锁 */
   __HAL_UNLOCK(&pFlash);
 
   return status;
 }
 
 /**
-  * @brief  Get the Option byte configuration
-  * @param  pOBInit pointer to an FLASH_OBInitStruct structure that
-  *         contains the configuration information for the programming.
+  * @brief  读取当前选项字节配置（WRP、RDP 与 USER）
+  * @param  pOBInit 指向用于接收当前选项字节配置的结构体指针。
   *
-  * @retval None
+  * @retval 无
   */
 void HAL_FLASHEx_OBGetConfig(FLASH_OBProgramInitTypeDef *pOBInit)
 {
   pOBInit->OptionType = OPTIONBYTE_WRP | OPTIONBYTE_RDP | OPTIONBYTE_USER;
 
-  /*Get WRP*/
+  /* 读取写保护寄存器 WRPR */
   pOBInit->WRPPage = FLASH_OB_GetWRP();
 
-  /*Get RDP Level*/
+  /* 读取读保护等级 RDP */
   pOBInit->RDPLevel = FLASH_OB_GetRDP();
 
-  /*Get USER*/
+  /* 读取用户选项字节 USER */
   pOBInit->USERConfig = FLASH_OB_GetUser();
 }
 
 /**
-  * @brief  Get the Option byte user data
-  * @param  DATAAdress Address of the option byte DATA
-  *          This parameter can be one of the following values:
+  * @brief  读取选项字节中的用户自定义数据（DATA0 或 DATA1）
+  * @param  DATAAdress 数据选项字节地址，可为以下值之一：
   *            @arg @ref OB_DATA_ADDRESS_DATA0
   *            @arg @ref OB_DATA_ADDRESS_DATA1
-  * @retval Value programmed in USER data
+  * @retval 对应的 8 位用户数据值
   */
 uint32_t HAL_FLASHEx_OBGetUserData(uint32_t DATAAdress)
 {
@@ -547,12 +530,12 @@ uint32_t HAL_FLASHEx_OBGetUserData(uint32_t DATAAdress)
 
   if (DATAAdress == OB_DATA_ADDRESS_DATA0)
   {
-    /* Get value programmed in OB USER Data0 */
+    /* 读取选项字节用户数据 DATA0 */
     value = READ_BIT(FLASH->OBR, FLASH_OBR_DATA0) >> FLASH_POSITION_OB_USERDATA0_BIT;
   }
   else
   {
-    /* Get value programmed in OB USER Data1 */
+    /* 读取选项字节用户数据 DATA1 */
     value = READ_BIT(FLASH->OBR, FLASH_OBR_DATA1) >> FLASH_POSITION_OB_USERDATA1_BIT;
   }
 
@@ -572,33 +555,32 @@ uint32_t HAL_FLASHEx_OBGetUserData(uint32_t DATAAdress)
  */
 
 /**
-  * @brief  Full erase of FLASH memory Bank
-  * @param  Banks Banks to be erased
-  *          This parameter can be one of the following values:
-  *            @arg @ref FLASH_BANK_1 Bank1 to be erased
+  * @brief  执行指定 FLASH Bank 的整片擦除
+  * @param  Banks 指定待擦除的 Bank，取值可为以下之一：
+  *            @arg @ref FLASH_BANK_1    擦除 Bank1
   @if STM32F101xG
-  *            @arg @ref FLASH_BANK_2 Bank2 to be erased
-  *            @arg @ref FLASH_BANK_BOTH Bank1 and Bank2 to be erased
+  *            @arg @ref FLASH_BANK_2    擦除 Bank2
+  *            @arg @ref FLASH_BANK_BOTH 同时擦除 Bank1 与 Bank2
   @endif
   @if STM32F103xG
-  *            @arg @ref FLASH_BANK_2 Bank2 to be erased
-  *            @arg @ref FLASH_BANK_BOTH Bank1 and Bank2 to be erased
+  *            @arg @ref FLASH_BANK_2    擦除 Bank2
+  *            @arg @ref FLASH_BANK_BOTH 同时擦除 Bank1 与 Bank2
   @endif
   *
-  * @retval None
+  * @retval 无
   */
 static void FLASH_MassErase(uint32_t Banks)
 {
-  /* Check the parameters */
+  /* 参数合法性检查 */
   assert_param(IS_FLASH_BANK(Banks));
 
-  /* Clean the error context */
+  /* 清除错误上下文 */
   pFlash.ErrorCode = HAL_FLASH_ERROR_NONE;
 
 #if defined(FLASH_BANK2_END)
   if(Banks == FLASH_BANK_BOTH)
   {
-    /* bank1 & bank2 will be erased*/
+    /* 同时擦除 Bank1 与 Bank2 */
     SET_BIT(FLASH->CR, FLASH_CR_MER);
     SET_BIT(FLASH->CR2, FLASH_CR2_MER);
     SET_BIT(FLASH->CR, FLASH_CR_STRT);
@@ -606,7 +588,7 @@ static void FLASH_MassErase(uint32_t Banks)
   }
   else if(Banks == FLASH_BANK_2)
   {
-    /*Only bank2 will be erased*/
+    /* 仅擦除 Bank2 */
     SET_BIT(FLASH->CR2, FLASH_CR2_MER);
     SET_BIT(FLASH->CR2, FLASH_CR2_STRT);
   }
@@ -614,10 +596,10 @@ static void FLASH_MassErase(uint32_t Banks)
   {
 #endif /* FLASH_BANK2_END */
 #if !defined(FLASH_BANK2_END)
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译警告 */
   UNUSED(Banks);
 #endif /* FLASH_BANK2_END */
-    /* Only bank1 will be erased*/
+    /* 仅擦除 Bank1 */
     SET_BIT(FLASH->CR, FLASH_CR_MER);
     SET_BIT(FLASH->CR, FLASH_CR_STRT);
 #if defined(FLASH_BANK2_END)
@@ -626,15 +608,13 @@ static void FLASH_MassErase(uint32_t Banks)
 }
 
 /**
-  * @brief  Enable the write protection of the desired pages
-  * @note   An option byte erase is done automatically in this function.
-  * @note   When the memory read protection level is selected (RDP level = 1),
-  *         it is not possible to program or erase the flash page i if
-  *         debug features are connected or boot code is executed in RAM, even if nWRPi = 1
+  * @brief  使能指定 Flash 页的写保护
+  * @note   本函数内部会自动先执行一次选项字节擦除。
+  * @note   当开启读保护（RDP level = 1）时，若调试器处于连接状态或代码从 RAM 启动运行，
+  *         即使对应页的 nWRPi = 1，也无法对 Flash 页执行编程或擦除。
   *
-  * @param  WriteProtectPage specifies the page(s) to be write protected.
-  *         The value of this parameter depend on device used within the same series
-  * @retval HAL status
+  * @param  WriteProtectPage 指定要开启写保护的页位掩码（具体宏取决于芯片容量型号）
+  * @retval HAL 状态
   */
 static HAL_StatusTypeDef FLASH_OB_EnableWRP(uint32_t WriteProtectPage)
 {
@@ -650,10 +630,10 @@ static HAL_StatusTypeDef FLASH_OB_EnableWRP(uint32_t WriteProtectPage)
   uint16_t WRP3_Data = 0xFFFF;
 #endif /* FLASH_WRP3_WRP3 */
 
-  /* Check the parameters */
+  /* 参数合法性检查 */
   assert_param(IS_OB_WRP(WriteProtectPage));
 
-  /* Get current write protected pages and the new pages to be protected ******/
+  /* 合并当前已写保护页与新增待保护页（WRPR 寄存器低电平 0 表示开启写保护） */
   WriteProtectPage = (uint32_t)(~((~FLASH_OB_GetWRP()) | WriteProtectPage));
 
 #if defined(OB_WRP_PAGES0TO15MASK)
@@ -685,19 +665,19 @@ static HAL_StatusTypeDef FLASH_OB_EnableWRP(uint32_t WriteProtectPage)
   WRP3_Data = (uint16_t)((WriteProtectPage & OB_WRP_PAGES48TO127MASK) >> 24U);
 #endif /* OB_WRP_PAGES96TO127MASK */
 
-  /* Wait for last operation to be completed */
+  /* 等待上一次操作完成 */
   status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
 
   if(status == HAL_OK)
   {
-    /* Clean the error context */
+    /* 清除错误上下文 */
     pFlash.ErrorCode = HAL_FLASH_ERROR_NONE;
 
-    /* To be able to write again option byte, need to perform a option byte erase */
+    /* 重新写入选项字节前必须先擦除选项字节 */
     status = HAL_FLASHEx_OBErase();
     if (status == HAL_OK)
     {
-      /* Enable write protection */
+      /* 使能选项字节编程位 OPTPG */
       SET_BIT(FLASH->CR, FLASH_CR_OPTPG);
 
 #if defined(FLASH_WRP0_WRP0)
@@ -705,7 +685,7 @@ static HAL_StatusTypeDef FLASH_OB_EnableWRP(uint32_t WriteProtectPage)
       {
         OB->WRP0 &= WRP0_Data;
 
-        /* Wait for last operation to be completed */
+        /* 等待写入完成 */
         status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
       }
 #endif /* FLASH_WRP0_WRP0 */
@@ -715,7 +695,7 @@ static HAL_StatusTypeDef FLASH_OB_EnableWRP(uint32_t WriteProtectPage)
       {
         OB->WRP1 &= WRP1_Data;
 
-        /* Wait for last operation to be completed */
+        /* 等待写入完成 */
         status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
       }
 #endif /* FLASH_WRP1_WRP1 */
@@ -725,7 +705,7 @@ static HAL_StatusTypeDef FLASH_OB_EnableWRP(uint32_t WriteProtectPage)
       {
         OB->WRP2 &= WRP2_Data;
 
-        /* Wait for last operation to be completed */
+        /* 等待写入完成 */
         status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
       }
 #endif /* FLASH_WRP2_WRP2 */
@@ -735,12 +715,12 @@ static HAL_StatusTypeDef FLASH_OB_EnableWRP(uint32_t WriteProtectPage)
       {
         OB->WRP3 &= WRP3_Data;
 
-        /* Wait for last operation to be completed */
+        /* 等待写入完成 */
         status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
       }
 #endif /* FLASH_WRP3_WRP3 */
 
-      /* if the program operation is completed, disable the OPTPG Bit */
+      /* 编程完成后清除 OPTPG 位 */
       CLEAR_BIT(FLASH->CR, FLASH_CR_OPTPG);
     }
   }
@@ -749,15 +729,13 @@ static HAL_StatusTypeDef FLASH_OB_EnableWRP(uint32_t WriteProtectPage)
 }
 
 /**
-  * @brief  Disable the write protection of the desired pages
-  * @note   An option byte erase is done automatically in this function.
-  * @note   When the memory read protection level is selected (RDP level = 1),
-  *         it is not possible to program or erase the flash page i if
-  *         debug features are connected or boot code is executed in RAM, even if nWRPi = 1
+  * @brief  禁用指定 Flash 页的写保护
+  * @note   本函数内部会自动先执行一次选项字节擦除。
+  * @note   当开启读保护（RDP level = 1）时，若调试器处于连接状态或代码从 RAM 启动运行，
+  *         即使对应页的 nWRPi = 1，也无法对 Flash 页执行编程或擦除。
   *
-  * @param  WriteProtectPage specifies the page(s) to be write unprotected.
-  *         The value of this parameter depend on device used within the same series
-  * @retval HAL status
+  * @param  WriteProtectPage 指定要解除写保护的页位掩码（具体宏取决于芯片容量型号）
+  * @retval HAL 状态
   */
 static HAL_StatusTypeDef FLASH_OB_DisableWRP(uint32_t WriteProtectPage)
 {
@@ -773,10 +751,10 @@ static HAL_StatusTypeDef FLASH_OB_DisableWRP(uint32_t WriteProtectPage)
   uint16_t WRP3_Data = 0xFFFF;
 #endif /* FLASH_WRP3_WRP3 */
 
-  /* Check the parameters */
+  /* 参数合法性检查 */
   assert_param(IS_OB_WRP(WriteProtectPage));
 
-  /* Get current write protected pages and the new pages to be unprotected ******/
+  /* 将目标页对应位置 1 以解除写保护，同时保留其余页原有保护状态 */
   WriteProtectPage = (FLASH_OB_GetWRP() | WriteProtectPage);
 
 #if defined(OB_WRP_PAGES0TO15MASK)
@@ -809,15 +787,15 @@ static HAL_StatusTypeDef FLASH_OB_DisableWRP(uint32_t WriteProtectPage)
 #endif /* OB_WRP_PAGES96TO127MASK */
 
 
-  /* Wait for last operation to be completed */
+  /* 等待上一次操作完成 */
   status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
 
   if(status == HAL_OK)
   {
-    /* Clean the error context */
+    /* 清除错误上下文 */
     pFlash.ErrorCode = HAL_FLASH_ERROR_NONE;
 
-    /* To be able to write again option byte, need to perform a option byte erase */
+    /* 重新写入选项字节前必须先擦除选项字节 */
     status = HAL_FLASHEx_OBErase();
     if (status == HAL_OK)
     {
@@ -828,7 +806,7 @@ static HAL_StatusTypeDef FLASH_OB_DisableWRP(uint32_t WriteProtectPage)
       {
         OB->WRP0 = WRP0_Data;
 
-        /* Wait for last operation to be completed */
+        /* 等待写入完成 */
         status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
       }
 #endif /* FLASH_WRP0_WRP0 */
@@ -838,7 +816,7 @@ static HAL_StatusTypeDef FLASH_OB_DisableWRP(uint32_t WriteProtectPage)
       {
         OB->WRP1 = WRP1_Data;
 
-        /* Wait for last operation to be completed */
+        /* 等待写入完成 */
         status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
       }
 #endif /* FLASH_WRP1_WRP1 */
@@ -848,7 +826,7 @@ static HAL_StatusTypeDef FLASH_OB_DisableWRP(uint32_t WriteProtectPage)
       {
         OB->WRP2 = WRP2_Data;
 
-        /* Wait for last operation to be completed */
+        /* 等待写入完成 */
         status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
       }
 #endif /* FLASH_WRP2_WRP2 */
@@ -858,12 +836,12 @@ static HAL_StatusTypeDef FLASH_OB_DisableWRP(uint32_t WriteProtectPage)
       {
         OB->WRP3 = WRP3_Data;
 
-        /* Wait for last operation to be completed */
+        /* 等待写入完成 */
         status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
       }
 #endif /* FLASH_WRP3_WRP3 */
 
-      /* if the program operation is completed, disable the OPTPG Bit */
+      /* 编程完成后清除 OPTPG 位 */
       CLEAR_BIT(FLASH->CR, FLASH_CR_OPTPG);
     }
   }
@@ -871,49 +849,48 @@ static HAL_StatusTypeDef FLASH_OB_DisableWRP(uint32_t WriteProtectPage)
 }
 
 /**
-  * @brief  Set the read protection level.
-  * @param  ReadProtectLevel specifies the read protection level.
-  *         This parameter can be one of the following values:
-  *            @arg @ref OB_RDP_LEVEL_0 No protection
-  *            @arg @ref OB_RDP_LEVEL_1 Read protection of the memory
-  * @retval HAL status
+  * @brief  设置读保护等级（RDP）。
+  * @param  ReadProtectLevel 指定读保护等级，可为以下值之一：
+  *            @arg @ref OB_RDP_LEVEL_0 无保护
+  *            @arg @ref OB_RDP_LEVEL_1 开启存储器读保护
+  * @retval HAL 状态
   */
 static HAL_StatusTypeDef FLASH_OB_RDP_LevelConfig(uint8_t ReadProtectLevel)
 {
   HAL_StatusTypeDef status = HAL_OK;
 
-  /* Check the parameters */
+  /* 参数合法性检查 */
   assert_param(IS_OB_RDP_LEVEL(ReadProtectLevel));
 
-  /* Wait for last operation to be completed */
+  /* 等待上一次操作完成 */
   status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
 
   if(status == HAL_OK)
   {
-    /* Clean the error context */
+    /* 清除错误上下文 */
     pFlash.ErrorCode = HAL_FLASH_ERROR_NONE;
 
-    /* If the previous operation is completed, proceed to erase the option bytes */
+    /* 置位 OPTER 与 STRT，启动选项字节擦除 */
     SET_BIT(FLASH->CR, FLASH_CR_OPTER);
     SET_BIT(FLASH->CR, FLASH_CR_STRT);
 
-    /* Wait for last operation to be completed */
+    /* 等待选项字节擦除完成 */
     status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
 
-    /* If the erase operation is completed, disable the OPTER Bit */
+    /* 擦除完成后清除 OPTER 位 */
     CLEAR_BIT(FLASH->CR, FLASH_CR_OPTER);
 
     if(status == HAL_OK)
     {
-      /* Enable the Option Bytes Programming operation */
+      /* 使能选项字节编程位 OPTPG */
       SET_BIT(FLASH->CR, FLASH_CR_OPTPG);
 
       WRITE_REG(OB->RDP, ReadProtectLevel);
 
-      /* Wait for last operation to be completed */
+      /* 等待写入完成 */
       status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
 
-      /* if the program operation is completed, disable the OPTPG Bit */
+      /* 编程完成后清除 OPTPG 位 */
       CLEAR_BIT(FLASH->CR, FLASH_CR_OPTPG);
     }
   }
@@ -922,18 +899,18 @@ static HAL_StatusTypeDef FLASH_OB_RDP_LevelConfig(uint8_t ReadProtectLevel)
 }
 
 /**
-  * @brief  Program the FLASH User Option Byte.
-  * @note   Programming of the OB should be performed only after an erase (otherwise PGERR occurs)
-  * @param  UserConfig The FLASH User Option Bytes values FLASH_OBR_IWDG_SW(Bit2),
-  *         FLASH_OBR_nRST_STOP(Bit3),FLASH_OBR_nRST_STDBY(Bit4).
-  *         And BFBF2(Bit5) for STM32F101xG and STM32F103xG .
-  * @retval HAL status
+  * @brief  编程 FLASH 用户选项字节（USER）。
+  * @note   选项字节必须在擦除后才可编程，否则会触发 PGERR 错误。
+  * @param  UserConfig 用户选项字节组合值：FLASH_OBR_IWDG_SW(Bit2)、
+  *         FLASH_OBR_nRST_STOP(Bit3)、FLASH_OBR_nRST_STDBY(Bit4)；
+  *         以及 STM32F101xG/STM32F103xG 上的 BFB2(Bit5)。
+  * @retval HAL 状态
   */
 static HAL_StatusTypeDef FLASH_OB_UserConfig(uint8_t UserConfig)
 {
   HAL_StatusTypeDef status = HAL_OK;
 
-  /* Check the parameters */
+  /* 参数合法性检查 */
   assert_param(IS_OB_IWDG_SOURCE((UserConfig&OB_IWDG_SW)));
   assert_param(IS_OB_STOP_SOURCE((UserConfig&OB_STOP_NO_RST)));
   assert_param(IS_OB_STDBY_SOURCE((UserConfig&OB_STDBY_NO_RST)));
@@ -941,15 +918,15 @@ static HAL_StatusTypeDef FLASH_OB_UserConfig(uint8_t UserConfig)
   assert_param(IS_OB_BOOT1((UserConfig&OB_BOOT1_SET)));
 #endif /* FLASH_BANK2_END */
 
-  /* Wait for last operation to be completed */
+  /* 等待上一次操作完成 */
   status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
 
   if(status == HAL_OK)
   {
-    /* Clean the error context */
+    /* 清除错误上下文 */
     pFlash.ErrorCode = HAL_FLASH_ERROR_NONE;
 
-    /* Enable the Option Bytes Programming operation */
+    /* 使能选项字节编程位 OPTPG */
     SET_BIT(FLASH->CR, FLASH_CR_OPTPG);
 
 #if defined(FLASH_BANK2_END)
@@ -958,10 +935,10 @@ static HAL_StatusTypeDef FLASH_OB_UserConfig(uint8_t UserConfig)
     OB->USER = (UserConfig | 0x88U);
 #endif /* FLASH_BANK2_END */
 
-    /* Wait for last operation to be completed */
+    /* 等待写入完成 */
     status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
 
-    /* if the program operation is completed, disable the OPTPG Bit */
+    /* 编程完成后清除 OPTPG 位 */
     CLEAR_BIT(FLASH->CR, FLASH_CR_OPTPG);
   }
 
@@ -969,69 +946,66 @@ static HAL_StatusTypeDef FLASH_OB_UserConfig(uint8_t UserConfig)
 }
 
 /**
-  * @brief  Programs a half word at a specified Option Byte Data address.
-  * @note   The function @ref HAL_FLASH_Unlock() should be called before to unlock the FLASH interface
-  *         The function @ref HAL_FLASH_OB_Unlock() should be called before to unlock the options bytes
-  *         The function @ref HAL_FLASH_OB_Launch() should be called after to force the reload of the options bytes
-  *         (system reset will occur)
-  *         Programming of the OB should be performed only after an erase (otherwise PGERR occurs)
-  * @param  Address specifies the address to be programmed.
-  *         This parameter can be 0x1FFFF804 or 0x1FFFF806.
-  * @param  Data specifies the data to be programmed.
-  * @retval HAL status
+  * @brief  在指定的选项字节用户数据地址编程一个半字（低 8 位为数据，硬件自动写入反码）。
+  * @note   调用前必须先调用 @ref HAL_FLASH_Unlock() 解锁主 Flash 接口，
+  *         再调用 @ref HAL_FLASH_OB_Unlock() 解锁选项字节接口；
+  *         操作结束后必须调用 @ref HAL_FLASH_OB_Launch() 复位以重新加载选项字节。
+  *         选项字节必须在擦除后才可编程，否则会触发 PGERR 错误。
+  * @param  Address 指定目标数据选项字节地址，取值为 0x1FFFF804 或 0x1FFFF806。
+  * @param  Data    指定待写入的 8 位用户数据。
+  * @retval HAL 状态
   */
 static HAL_StatusTypeDef FLASH_OB_ProgramData(uint32_t Address, uint8_t Data)
 {
   HAL_StatusTypeDef status = HAL_ERROR;
 
-  /* Check the parameters */
+  /* 参数合法性检查 */
   assert_param(IS_OB_DATA_ADDRESS(Address));
 
-  /* Wait for last operation to be completed */
+  /* 等待上一次操作完成 */
   status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
 
   if(status == HAL_OK)
   {
-    /* Clean the error context */
+    /* 清除错误上下文 */
     pFlash.ErrorCode = HAL_FLASH_ERROR_NONE;
 
-    /* Enables the Option Bytes Programming operation */
+    /* 使能选项字节编程位 OPTPG 并写入目标地址 */
     SET_BIT(FLASH->CR, FLASH_CR_OPTPG);
     *(__IO uint16_t*)Address = Data;
 
-    /* Wait for last operation to be completed */
+    /* 等待写入完成 */
     status = FLASH_WaitForLastOperation((uint32_t)FLASH_TIMEOUT_VALUE);
 
-    /* If the program operation is completed, disable the OPTPG Bit */
+    /* 编程完成后清除 OPTPG 位 */
     CLEAR_BIT(FLASH->CR, FLASH_CR_OPTPG);
   }
-  /* Return the Option Byte Data Program Status */
+  /* 返回数据选项字节编程状态 */
   return status;
 }
 
 /**
-  * @brief  Return the FLASH Write Protection Option Bytes value.
-  * @retval The FLASH Write Protection Option Bytes value
+  * @brief  读取 FLASH 写保护选项字节寄存器值。
+  * @retval FLASH 写保护寄存器 WRPR 当前值（低电平位表示对应页组已开启写保护）
   */
 static uint32_t FLASH_OB_GetWRP(void)
 {
-  /* Return the FLASH write protection Register value */
+  /* 返回 FLASH 写保护寄存器 WRPR 的值 */
   return (uint32_t)(READ_REG(FLASH->WRPR));
 }
 
 /**
-  * @brief  Returns the FLASH Read Protection level.
-  * @retval FLASH RDP level
-  *         This parameter can be one of the following values:
-  *            @arg @ref OB_RDP_LEVEL_0 No protection
-  *            @arg @ref OB_RDP_LEVEL_1 Read protection of the memory
+  * @brief  读取 FLASH 读保护（RDP）等级。
+  * @retval FLASH RDP 等级，可为以下值之一：
+  *            @arg @ref OB_RDP_LEVEL_0 无保护
+  *            @arg @ref OB_RDP_LEVEL_1 开启存储器读保护
   */
 static uint32_t FLASH_OB_GetRDP(void)
 {
   uint32_t readstatus = OB_RDP_LEVEL_0;
   uint32_t tmp_reg = 0U;
 
-  /* Read RDP level bits */
+  /* 读取 OBR 寄存器中的读保护标志位 RDPRT */
   tmp_reg = READ_BIT(FLASH->OBR, FLASH_OBR_RDPRT);
 
   if (tmp_reg == FLASH_OBR_RDPRT)
@@ -1047,14 +1021,14 @@ static uint32_t FLASH_OB_GetRDP(void)
 }
 
 /**
-  * @brief  Return the FLASH User Option Byte value.
-  * @retval The FLASH User Option Bytes values: FLASH_OBR_IWDG_SW(Bit2),
-  *         FLASH_OBR_nRST_STOP(Bit3),FLASH_OBR_nRST_STDBY(Bit4).
-  *         And FLASH_OBR_BFB2(Bit5) for STM32F101xG and STM32F103xG .
+  * @brief  读取 FLASH 用户选项字节（USER）值。
+  * @retval 用户选项字节位：FLASH_OBR_IWDG_SW(Bit2)、
+  *         FLASH_OBR_nRST_STOP(Bit3)、FLASH_OBR_nRST_STDBY(Bit4)；
+  *         以及 STM32F101xG/STM32F103xG 上的 FLASH_OBR_BFB2(Bit5)。
   */
 static uint8_t FLASH_OB_GetUser(void)
 {
-  /* Return the User Option Byte */
+  /* 返回右移对齐后的用户选项字节 */
   return (uint8_t)((READ_REG(FLASH->OBR) & FLASH_OBR_USER) >> FLASH_POSITION_IWDGSW_BIT);
 }
 
@@ -1075,21 +1049,20 @@ static uint8_t FLASH_OB_GetUser(void)
  */
 
 /**
-  * @brief  Erase the specified FLASH memory page
-  * @param  PageAddress FLASH page to erase
-  *         The value of this parameter depend on device used within the same series
+  * @brief  擦除指定的单个 FLASH 存储器页
+  * @param  PageAddress 待擦除的 Flash 页起始地址（必须按 FLASH_PAGE_SIZE 对齐）
   *
-  * @retval None
+  * @retval 无
   */
 void FLASH_PageErase(uint32_t PageAddress)
 {
-  /* Clean the error context */
+  /* 清除错误上下文 */
   pFlash.ErrorCode = HAL_FLASH_ERROR_NONE;
 
 #if defined(FLASH_BANK2_END)
   if(PageAddress > FLASH_BANK1_END)
   {
-    /* Proceed to erase the page */
+    /* 在 Bank2 上置位 PER、写入页地址并置位 STRT 启动擦除 */
     SET_BIT(FLASH->CR2, FLASH_CR2_PER);
     WRITE_REG(FLASH->AR2, PageAddress);
     SET_BIT(FLASH->CR2, FLASH_CR2_STRT);
@@ -1097,7 +1070,7 @@ void FLASH_PageErase(uint32_t PageAddress)
   else
   {
 #endif /* FLASH_BANK2_END */
-    /* Proceed to erase the page */
+    /* 在 Bank1 上置位 PER、写入页地址并置位 STRT 启动擦除 */
     SET_BIT(FLASH->CR, FLASH_CR_PER);
     WRITE_REG(FLASH->AR, PageAddress);
     SET_BIT(FLASH->CR, FLASH_CR_STRT);
@@ -1118,4 +1091,3 @@ void FLASH_PageErase(uint32_t PageAddress)
 /**
   * @}
   */
-

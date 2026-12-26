@@ -213,11 +213,11 @@ static HAL_StatusTypeDef TIM_SlaveTimer_SetConfig(TIM_HandleTypeDef *htim,
   */
 /* Exported functions --------------------------------------------------------*/
 
-/** @defgroup TIM_Exported_Functions TIM Exported Functions
+/** @defgroup TIM_Exported_Functions TIM 导出函数
   * @{
   */
 
-/** @defgroup TIM_Exported_Functions_Group1 TIM Time Base functions
+/** @defgroup TIM_Exported_Functions_Group1 TIM 时基函数
   *  @brief    时基函数
   *
 @verbatim
@@ -1265,7 +1265,7 @@ HAL_StatusTypeDef HAL_TIM_OC_Stop_DMA(TIM_HandleTypeDef *htim, uint32_t Channel)
   * @}
   */
 
-/** @defgroup TIM_Exported_Functions_Group3 TIM PWM functions
+/** @defgroup TIM_Exported_Functions_Group3 TIM PWM 函数
   *  @brief    TIM PWM 功能函数
   *
 @verbatim
@@ -2571,7 +2571,7 @@ HAL_StatusTypeDef HAL_TIM_IC_Stop_DMA(TIM_HandleTypeDef *htim, uint32_t Channel)
   * @}
   */
 
-/** @defgroup TIM_Exported_Functions_Group5 TIM One Pulse functions
+/** @defgroup TIM_Exported_Functions_Group5 TIM 单脉冲函数
   *  @brief    TIM 单脉冲功能函数
   *
 @verbatim
@@ -2963,7 +2963,7 @@ HAL_StatusTypeDef HAL_TIM_OnePulse_Stop_IT(TIM_HandleTypeDef *htim, uint32_t Out
   * @}
   */
 
-/** @defgroup TIM_Exported_Functions_Group6 TIM Encoder functions
+/** @defgroup TIM_Exported_Functions_Group6 TIM 编码器函数
   *  @brief    TIM 编码器功能函数
   *
 @verbatim
@@ -3871,14 +3871,14 @@ void HAL_TIM_IRQHandler(TIM_HandleTypeDef *htim)
       htim->Channel = HAL_TIM_ACTIVE_CHANNEL_CLEARED;
     }
   }
-  /* Capture compare 3 event */
+  /* 捕获/比较 3 事件 */
   if ((itflag & (TIM_FLAG_CC3)) == (TIM_FLAG_CC3))
   {
     if ((itsource & (TIM_IT_CC3)) == (TIM_IT_CC3))
     {
       __HAL_TIM_CLEAR_FLAG(htim, TIM_FLAG_CC3);
       htim->Channel = HAL_TIM_ACTIVE_CHANNEL_3;
-      /* Input capture event */
+      /* 输入捕获事件 */
       if ((htim->Instance->CCMR2 & TIM_CCMR2_CC3S) != 0x00U)
       {
 #if (USE_HAL_TIM_REGISTER_CALLBACKS == 1)
@@ -3887,7 +3887,7 @@ void HAL_TIM_IRQHandler(TIM_HandleTypeDef *htim)
         HAL_TIM_IC_CaptureCallback(htim);
 #endif /* USE_HAL_TIM_REGISTER_CALLBACKS */
       }
-      /* Output compare event */
+      /* 输出比较事件 */
       else
       {
 #if (USE_HAL_TIM_REGISTER_CALLBACKS == 1)
@@ -3901,14 +3901,14 @@ void HAL_TIM_IRQHandler(TIM_HandleTypeDef *htim)
       htim->Channel = HAL_TIM_ACTIVE_CHANNEL_CLEARED;
     }
   }
-  /* Capture compare 4 event */
+  /* 捕获/比较 4 事件 */
   if ((itflag & (TIM_FLAG_CC4)) == (TIM_FLAG_CC4))
   {
     if ((itsource & (TIM_IT_CC4)) == (TIM_IT_CC4))
     {
       __HAL_TIM_CLEAR_FLAG(htim, TIM_FLAG_CC4);
       htim->Channel = HAL_TIM_ACTIVE_CHANNEL_4;
-      /* Input capture event */
+      /* 输入捕获事件 */
       if ((htim->Instance->CCMR2 & TIM_CCMR2_CC4S) != 0x00U)
       {
 #if (USE_HAL_TIM_REGISTER_CALLBACKS == 1)
@@ -3917,7 +3917,7 @@ void HAL_TIM_IRQHandler(TIM_HandleTypeDef *htim)
         HAL_TIM_IC_CaptureCallback(htim);
 #endif /* USE_HAL_TIM_REGISTER_CALLBACKS */
       }
-      /* Output compare event */
+      /* 输出比较事件 */
       else
       {
 #if (USE_HAL_TIM_REGISTER_CALLBACKS == 1)
@@ -3931,7 +3931,7 @@ void HAL_TIM_IRQHandler(TIM_HandleTypeDef *htim)
       htim->Channel = HAL_TIM_ACTIVE_CHANNEL_CLEARED;
     }
   }
-  /* TIM Update event */
+  /* TIM 更新事件 */
   if ((itflag & (TIM_FLAG_UPDATE)) == (TIM_FLAG_UPDATE))
   {
     if ((itsource & (TIM_IT_UPDATE)) == (TIM_IT_UPDATE))
@@ -3944,7 +3944,7 @@ void HAL_TIM_IRQHandler(TIM_HandleTypeDef *htim)
 #endif /* USE_HAL_TIM_REGISTER_CALLBACKS */
     }
   }
-  /* TIM Break input event */
+  /* TIM 刹车输入事件 */
   if ((itflag & (TIM_FLAG_BREAK)) == (TIM_FLAG_BREAK))
   {
     if ((itsource & (TIM_IT_BREAK)) == (TIM_IT_BREAK))
@@ -3957,7 +3957,7 @@ void HAL_TIM_IRQHandler(TIM_HandleTypeDef *htim)
 #endif /* USE_HAL_TIM_REGISTER_CALLBACKS */
     }
   }
-  /* TIM Trigger detection event */
+  /* TIM 触发检测事件 */
   if ((itflag & (TIM_FLAG_TRIGGER)) == (TIM_FLAG_TRIGGER))
   {
     if ((itsource & (TIM_IT_TRIGGER)) == (TIM_IT_TRIGGER))
@@ -3989,7 +3989,7 @@ void HAL_TIM_IRQHandler(TIM_HandleTypeDef *htim)
   * @}
   */
 
-/** @defgroup TIM_Exported_Functions_Group8 TIM Peripheral Control functions
+/** @defgroup TIM_Exported_Functions_Group8 TIM 外设控制函数
   *  @brief    TIM 外设控制函数
   *
 @verbatim
@@ -5603,7 +5603,7 @@ uint32_t HAL_TIM_ReadCapturedValue(const TIM_HandleTypeDef *htim, uint32_t Chann
   * @}
   */
 
-/** @defgroup TIM_Exported_Functions_Group9 TIM Callbacks functions
+/** @defgroup TIM_Exported_Functions_Group9 TIM 回调函数
   *  @brief    TIM 回调函数
   *
 @verbatim
@@ -6289,7 +6289,7 @@ HAL_StatusTypeDef HAL_TIM_UnRegisterCallback(TIM_HandleTypeDef *htim, HAL_TIM_Ca
   * @}
   */
 
-/** @defgroup TIM_Exported_Functions_Group10 TIM Peripheral State functions
+/** @defgroup TIM_Exported_Functions_Group10 TIM 外设状态函数
   *  @brief   TIM 外设状态函数
   *
 @verbatim
@@ -6766,36 +6766,34 @@ void TIM_Base_SetConfig(TIM_TypeDef *TIMx, const TIM_Base_InitTypeDef *Structure
     tmpcr1 |= (uint32_t)Structure->ClockDivision;
   }
 
-  /* Set the auto-reload preload */
+  /* 设置自动重装载预装载 */
   MODIFY_REG(tmpcr1, TIM_CR1_ARPE, Structure->AutoReloadPreload);
 
-  /* Set the Autoreload value */
+  /* 设置自动重装载值 */
   TIMx->ARR = (uint32_t)Structure->Period ;
 
-  /* Set the Prescaler value */
+  /* 设置预分频器值 */
   TIMx->PSC = Structure->Prescaler;
 
   if (IS_TIM_REPETITION_COUNTER_INSTANCE(TIMx))
   {
-    /* Set the Repetition Counter value */
+    /* 设置重复计数器值 */
     TIMx->RCR = Structure->RepetitionCounter;
   }
 
-  /* Disable Update Event (UEV) with Update Generation (UG)
-     by changing Update Request Source (URS) to avoid Update flag (UIF) */
+  /* 通过修改更新请求源 (URS) 禁用更新生成 (UG) 引起的更新事件 (UEV)，以避免置位更新标志 (UIF) */
   SET_BIT(TIMx->CR1, TIM_CR1_URS);
 
-  /* Generate an update event to reload the Prescaler
-     and the repetition counter (only for advanced timer) value immediately */
+  /* 产生一次更新事件，立即重装载预分频器和重复计数器（仅高级定时器）的值 */
   TIMx->EGR = TIM_EGR_UG;
 
   TIMx->CR1 = tmpcr1;
 }
 
 /**
-  * @brief  Timer Output Compare 1 configuration
-  * @param  TIMx to select the TIM peripheral
-  * @param  OC_Config The output configuration structure
+  * @brief  定时器输出比较通道 1 配置
+  * @param  TIMx 选择 TIM 外设实例
+  * @param  OC_Config 输出比较配置结构体指针
   * @retval None
   */
 static void TIM_OC1_SetConfig(TIM_TypeDef *TIMx, const TIM_OC_InitTypeDef *OC_Config)
@@ -6804,27 +6802,27 @@ static void TIM_OC1_SetConfig(TIM_TypeDef *TIMx, const TIM_OC_InitTypeDef *OC_Co
   uint32_t tmpccer;
   uint32_t tmpcr2;
 
-  /* Get the TIMx CCER register value */
+  /* 获取 TIMx CCER 寄存器值 */
   tmpccer = TIMx->CCER;
 
-  /* Disable the Channel 1: Reset the CC1E Bit */
+  /* 禁用通道 1：复位 CC1E 位 */
   TIMx->CCER &= ~TIM_CCER_CC1E;
 
-  /* Get the TIMx CR2 register value */
+  /* 获取 TIMx CR2 寄存器值 */
   tmpcr2 =  TIMx->CR2;
 
-  /* Get the TIMx CCMR1 register value */
+  /* 获取 TIMx CCMR1 寄存器值 */
   tmpccmrx = TIMx->CCMR1;
 
-  /* Reset the Output Compare Mode Bits */
+  /* 复位输出比较模式位 */
   tmpccmrx &= ~TIM_CCMR1_OC1M;
   tmpccmrx &= ~TIM_CCMR1_CC1S;
-  /* Select the Output Compare Mode */
+  /* 选择输出比较模式 */
   tmpccmrx |= OC_Config->OCMode;
 
-  /* Reset the Output Polarity level */
+  /* 复位输出极性电平 */
   tmpccer &= ~TIM_CCER_CC1P;
-  /* Set the Output Compare Polarity */
+  /* 设置输出比较极性 */
   tmpccer |= OC_Config->OCPolarity;
 
   if (IS_TIM_CCXN_INSTANCE(TIMx, TIM_CHANNEL_1))
@@ -7000,32 +6998,32 @@ static void TIM_OC3_SetConfig(TIM_TypeDef *TIMx, const TIM_OC_InitTypeDef *OC_Co
     assert_param(IS_TIM_OCNIDLE_STATE(OC_Config->OCNIdleState));
     assert_param(IS_TIM_OCIDLE_STATE(OC_Config->OCIdleState));
 
-    /* Reset the Output Compare and Output Compare N IDLE State */
+    /* 复位输出比较及其互补输出的空闲状态 */
     tmpcr2 &= ~TIM_CR2_OIS3;
     tmpcr2 &= ~TIM_CR2_OIS3N;
-    /* Set the Output Idle state */
+    /* 设置输出空闲状态 */
     tmpcr2 |= (OC_Config->OCIdleState << 4U);
-    /* Set the Output N Idle state */
+    /* 设置互补输出空闲状态 */
     tmpcr2 |= (OC_Config->OCNIdleState << 4U);
   }
 
-  /* Write to TIMx CR2 */
+  /* 写入 TIMx CR2 寄存器 */
   TIMx->CR2 = tmpcr2;
 
-  /* Write to TIMx CCMR2 */
+  /* 写入 TIMx CCMR2 寄存器 */
   TIMx->CCMR2 = tmpccmrx;
 
-  /* Set the Capture Compare Register value */
+  /* 设置捕获/比较寄存器值 */
   TIMx->CCR3 = OC_Config->Pulse;
 
-  /* Write to TIMx CCER */
+  /* 写入 TIMx CCER 寄存器 */
   TIMx->CCER = tmpccer;
 }
 
 /**
-  * @brief  Timer Output Compare 4 configuration
-  * @param  TIMx to select the TIM peripheral
-  * @param  OC_Config The output configuration structure
+  * @brief  定时器输出比较通道 4 配置
+  * @param  TIMx 选择 TIM 外设实例
+  * @param  OC_Config 输出比较配置结构体指针
   * @retval None
   */
 static void TIM_OC4_SetConfig(TIM_TypeDef *TIMx, const TIM_OC_InitTypeDef *OC_Config)
@@ -7034,26 +7032,26 @@ static void TIM_OC4_SetConfig(TIM_TypeDef *TIMx, const TIM_OC_InitTypeDef *OC_Co
   uint32_t tmpccer;
   uint32_t tmpcr2;
 
-  /* Get the TIMx CCER register value */
+  /* 获取 TIMx CCER 寄存器值 */
   tmpccer = TIMx->CCER;
 
-  /* Disable the Channel 4: Reset the CC4E Bit */
+  /* 禁用通道 4：复位 CC4E 位 */
   TIMx->CCER &= ~TIM_CCER_CC4E;
 
-  /* Get the TIMx CR2 register value */
+  /* 获取 TIMx CR2 寄存器值 */
   tmpcr2 =  TIMx->CR2;
 
-  /* Get the TIMx CCMR2 register value */
+  /* 获取 TIMx CCMR2 寄存器值 */
   tmpccmrx = TIMx->CCMR2;
 
-  /* Reset the Output Compare mode and Capture/Compare selection Bits */
+  /* 复位输出比较模式和捕获/比较选择位 */
   tmpccmrx &= ~TIM_CCMR2_OC4M;
   tmpccmrx &= ~TIM_CCMR2_CC4S;
 
-  /* Select the Output Compare Mode */
+  /* 选择输出比较模式 */
   tmpccmrx |= (OC_Config->OCMode << 8U);
 
-  /* Reset the Output Polarity level */
+  /* 复位输出极性电平 */
   tmpccer &= ~TIM_CCER_CC4P;
   /* 设置输出比较极性 */
   tmpccer |= (OC_Config->OCPolarity << 12U);
@@ -7604,23 +7602,22 @@ void TIM_CCxChannelCmd(TIM_TypeDef *TIMx, uint32_t Channel, uint32_t ChannelStat
 
   tmp = TIM_CCER_CC1E << (Channel & 0x1FU); /* 0x1FU = 最大位移 31 位 */
 
-  /* Reset the CCxE Bit */
+  /* 复位 CCxE 位 */
   TIMx->CCER &= ~tmp;
 
-  /* Set or reset the CCxE Bit */
-  TIMx->CCER |= (uint32_t)(ChannelState << (Channel & 0x1FU)); /* 0x1FU = 31 bits max shift */
+  /* 置位或复位 CCxE 位 */
+  TIMx->CCER |= (uint32_t)(ChannelState << (Channel & 0x1FU)); /* 0x1FU = 最大位移 31 位 */
 }
 
 #if (USE_HAL_TIM_REGISTER_CALLBACKS == 1)
 /**
-  * @brief  Reset interrupt callbacks to the legacy weak callbacks.
-  * @param  htim pointer to a TIM_HandleTypeDef structure that contains
-  *                the configuration information for TIM module.
+  * @brief  将中断回调函数重置为传统的弱定义回调函数。
+  * @param  htim 指向包含 TIM 模块配置信息的 TIM_HandleTypeDef 结构体指针。
   * @retval None
   */
 void TIM_ResetCallback(TIM_HandleTypeDef *htim)
 {
-  /* Reset the TIM callback to the legacy weak callbacks */
+  /* 将 TIM 回调函数重置为传统的弱定义回调函数 */
   htim->PeriodElapsedCallback             = HAL_TIM_PeriodElapsedCallback;
   htim->PeriodElapsedHalfCpltCallback     = HAL_TIM_PeriodElapsedHalfCpltCallback;
   htim->TriggerCallback                   = HAL_TIM_TriggerCallback;

@@ -2,14 +2,13 @@
   ******************************************************************************
   * @file    stm32f1xx_hal_rtc.c
   * @author  MCD Application Team
-  * @brief   RTC HAL module driver.
-  *          This file provides firmware functions to manage the following
-  *          functionalities of the Real Time Clock (RTC) peripheral:
-  *           + Initialization and de-initialization functions
-  *           + RTC Time and Date functions
-  *           + RTC Alarm functions
-  *           + Peripheral Control functions
-  *           + Peripheral State functions
+  * @brief   RTC HAL 模块驱动。
+  *          本文件提供用于管理实时时钟（RTC）外设以下功能的固件函数：
+  *           + 初始化与反初始化函数
+  *           + RTC 时间与日期操作函数
+  *           + RTC 闹钟功能函数
+  *           + 外设控制函数
+  *           + 外设状态查询函数
   *
   ******************************************************************************
   * @attention
@@ -24,166 +23,134 @@
   ******************************************************************************
   @verbatim
   ==============================================================================
-                  ##### How to use this driver #####
+                  ##### 如何使用本驱动 #####
   ==============================================================================
   [..]
-    (+) Enable the RTC domain access (see description in the section above).
-    (+) Configure the RTC Prescaler (Asynchronous prescaler to generate RTC 1Hz time base)
-        using the HAL_RTC_Init() function.
+    (+) 使能备份域/RTC 访问权限（详见下方“备份域访问”小节）。
+    (+) 调用 HAL_RTC_Init() 配置 RTC 预分频器（异步预分频器，用于产生 1Hz 秒时基）。
 
-  *** Time and Date configuration ***
+  *** 时间与日期配置 ***
   ===================================
   [..]
-    (+) To configure the RTC Calendar (Time and Date) use the HAL_RTC_SetTime()
-        and HAL_RTC_SetDate() functions.
-    (+) To read the RTC Calendar, use the HAL_RTC_GetTime() and HAL_RTC_GetDate() functions.
+    (+) 调用 HAL_RTC_SetTime() 与 HAL_RTC_SetDate() 配置 RTC 时间与日期。
+    (+) 调用 HAL_RTC_GetTime() 与 HAL_RTC_GetDate() 读取 RTC 时间与日期。
 
-  *** Alarm configuration ***
+  *** 闹钟配置 ***
   ===========================
   [..]
-    (+) To configure the RTC Alarm use the HAL_RTC_SetAlarm() function.
-        You can also configure the RTC Alarm with interrupt mode using the HAL_RTC_SetAlarm_IT() function.
-    (+) To read the RTC Alarm, use the HAL_RTC_GetAlarm() function.
+    (+) 调用 HAL_RTC_SetAlarm() 配置轮询模式 RTC 闹钟；
+        也可调用 HAL_RTC_SetAlarm_IT() 配置中断模式 RTC 闹钟。
+    (+) 调用 HAL_RTC_GetAlarm() 读取当前 RTC 闹钟值。
 
-  *** Tamper configuration ***
+  *** 侵入检测配置 ***
   ============================
   [..]
-    (+) Enable the RTC Tamper and configure the Tamper Level using the
-        HAL_RTCEx_SetTamper() function. You can configure RTC Tamper with interrupt
-        mode using HAL_RTCEx_SetTamper_IT() function.
-    (+) The TAMPER1 alternate function can be mapped to PC13
+    (+) 调用 HAL_RTCEx_SetTamper() 使能 RTC 侵入检测并配置触发电平；
+        也可调用 HAL_RTCEx_SetTamper_IT() 开启侵入检测中断。
+    (+) TAMPER1 复用功能映射在 PC13 引脚。
 
-  *** Backup Data Registers configuration ***
+  *** 备份数据寄存器配置 ***
   ===========================================
   [..]
-    (+) To write to the RTC Backup Data registers, use the HAL_RTCEx_BKUPWrite()
-        function.
-    (+) To read the RTC Backup Data registers, use the HAL_RTCEx_BKUPRead()
-        function.
+    (+) 调用 HAL_RTCEx_BKUPWrite() 向 RTC 备份数据寄存器写入数据。
+    (+) 调用 HAL_RTCEx_BKUPRead() 从 RTC 备份数据寄存器读取数据。
 
-                  ##### WARNING: Drivers Restrictions  #####
+                  ##### 警告：F103 RTC 驱动硬件限制与避坑 #####
   ==================================================================
-  [..] RTC version used on STM32F1 families is version V1. All the features supported by V2
-       (other families) will be not supported on F1.
-  [..] As on V2, main RTC features are managed by HW. But on F1, date feature is completely
-       managed by SW.
-  [..] Then, there are some restrictions compared to other families:
-    (+) Only format 24 hours supported in HAL (format 12 hours not supported)
-    (+) Date is saved in SRAM. Then, when MCU is in STOP or STANDBY mode, date will be lost.
-        User should implement a way to save date before entering in low power mode (an
-        example is provided with firmware package based on backup registers)
-    (+) Date is automatically updated each time a HAL_RTC_GetTime or HAL_RTC_GetDate is called.
-    (+) Alarm detection is limited to 1 day. It will expire only 1 time (no alarm repetition, need
-        to program a new alarm)
+  [..] STM32F1 系列内置的 RTC 为 V1 版本，其他系列（如 F4）的 V2 硬件特性在 F1 上不受支持。
+  [..] 与 V2 版本不同，F103 的 RTC 硬件本质只是一个 32 位递增秒计数器（无硬件日历寄存器），
+       年月日与星期完全由 HAL 库通过句柄成员 DateToUpdate 在 SRAM 中用软件维护。
+  [..] 因此与其他系列相比存在以下重要限制：
+    (+) HAL 库仅支持 24 小时制（不支持 12 小时制）。
+    (+) 日期存放在 SRAM 中：主电源 VDD 断电（即使 VBAT 纽扣电池持续维持秒计数器走时）、
+        系统复位或进入 STANDBY 待机模式后，日期都会丢失（ST 原注释提及 STOP/STANDBY）。
+        用户必须在掉电或进入低功耗前自行将日期写入备份寄存器（BKP），重启后再读回恢复。
+    (+) 每次调用 HAL_RTC_GetTime() 或 HAL_RTC_GetDate() 时，若计数器跨天，HAL 会自动累加更新日期。
+    (+) 闹钟检测范围限定在 1 天内，且仅触发一次（无硬件周期重复，需重新编程新闹钟）。
 
-              ##### Backup Domain Operating Condition #####
+              ##### 备份域供电条件 #####
   ==============================================================================
-  [..] The real-time clock (RTC) and the RTC backup registers can be powered
-       from the VBAT voltage when the main VDD supply is powered off.
-       To retain the content of the RTC backup registers and supply the RTC
-       when VDD is turned off, VBAT pin can be connected to an optional
-       standby voltage supplied by a battery or by another source.
+  [..] 主电源 VDD 断电时，实时时钟（RTC）与备份寄存器可由 VBAT 引脚供电维持。
+       为在 VDD 断开期间保留备份寄存器内容并维持 RTC 走时，VBAT 引脚可连接纽扣电池
+       或其他备用电源。
 
-  [..] To allow the RTC operating even when the main digital supply (VDD) is turned
-       off, the VBAT pin powers the following blocks:
-    (#) The RTC
-    (#) The LSE oscillator
-    (#) The backup SRAM when the low power backup regulator is enabled
-    (#) PC13 to PC15 I/Os, plus PI8 I/O (when available)
+  [..] 主数字电源（VDD）关闭时，VBAT 引脚为以下模块供电：
+    (#) RTC 计数器与控制逻辑
+    (#) LSE 低速外部振荡器
+    (#) 备份寄存器区域（注：ST 原注释沿用多系列模板提及“备份 SRAM”，F103 实际为 BKP 寄存器）
+    (#) PC13 ~ PC15 引脚（以及带该引脚封装的 PI8）
 
-  [..] When the backup domain is supplied by VDD (analog switch connected to VDD),
-       the following pins are available:
-    (+) PC13 can be used as a Tamper pin
+  [..] 当备份域由 VDD 供电（模拟开关切换至 VDD）时：
+    (+) PC13 可作为侵入检测（Tamper）引脚使用。
 
-  [..] When the backup domain is supplied by VBAT (analog switch connected to VBAT
-       because VDD is not present), the following pins are available:
-    (+) PC13 can be used as the Tamper pin
+  [..] 当备份域由 VBAT 供电（VDD 掉电，模拟开关切换至 VBAT）时：
+    (+) PC13 可作为侵入检测（Tamper）引脚使用。
 
-                   ##### Backup Domain Reset #####
+                   ##### 备份域复位 #####
   ==================================================================
-  [..] The backup domain reset sets all RTC registers and the RCC_BDCR register
-       to their reset values.
-  [..] A backup domain reset is generated when one of the following events occurs:
-    (#) Software reset, triggered by setting the BDRST bit in the
-        RCC Backup domain control register (RCC_BDCR).
-    (#) VDD or VBAT power on, if both supplies have previously been powered off.
-    (#) Tamper detection event resets all data backup registers.
+  [..] 备份域复位会将所有 RTC 寄存器以及 RCC_BDCR 寄存器恢复为复位值。
+  [..] 以下任一事件会触发备份域复位：
+    (#) 软件复位：置位 RCC 备份域控制寄存器（RCC_BDCR）中的 BDRST 位。
+    (#) VDD 或 VBAT 上电（前提是此前两者均已完全掉电）。
+    (#) 侵入检测事件（会清零所有数据备份寄存器，但不复位 RTC 计数器）。
 
-                   ##### Backup Domain Access #####
+                   ##### 备份域访问（必读！） #####
   ==================================================================
-  [..] After reset, the backup domain (RTC registers, RTC backup data
-       registers and backup SRAM) is protected against possible unwanted write
-       accesses.
-  [..] To enable access to the RTC Domain and RTC registers, proceed as follows:
-    (+) Call the function HAL_RCCEx_PeriphCLKConfig in using RCC_PERIPHCLK_RTC for
-        PeriphClockSelection and select RTCClockSelection (LSE, LSI or HSE)
-    (+) Enable the BKP clock in using __HAL_RCC_BKP_CLK_ENABLE()
+  [..] 复位后，备份域（RTC 寄存器与 BKP 备份数据寄存器）默认处于写保护状态，防止误写。
+  [..] 在访问 RTC 寄存器、配置时钟源或读写 BKP 寄存器前，必须依次执行：
+    (+) 开启 PWR 与 BKP 时钟：__HAL_RCC_PWR_CLK_ENABLE() 与 __HAL_RCC_BKP_CLK_ENABLE()
+    (+) 解锁备份域写保护：HAL_PWR_EnableBkUpAccess()
+    (+) 调用 HAL_RCCEx_PeriphCLKConfig()，选择 RCC_PERIPHCLK_RTC 并指定 RTC 时钟源（LSE、LSI 或 HSE 分频）
 
-                  ##### RTC and low power modes #####
+                  ##### RTC 与低功耗模式 #####
   ==================================================================
-  [..] The MCU can be woken up from a low power mode by an RTC alternate
-       function.
-  [..] The RTC alternate functions are the RTC alarms (Alarm A),
-       and RTC tamper event detection.
-       These RTC alternate functions can wake up the system from the Stop and
-       Standby low power modes.
-  [..] The system can also wake up from low power modes without depending
-       on an external interrupt (Auto-wakeup mode), by using the RTC alarm.
+  [..] RTC 复用事件可将 MCU 从低功耗模式唤醒。
+  [..] RTC 复用功能包括 RTC 闹钟（Alarm A）与侵入检测事件，
+       可从停止（Stop）和待机（Standby）低功耗模式唤醒系统。
+  [..] 也可通过 RTC 闹钟在不依赖外部中断引脚的情况下实现系统定时自动唤醒。
 
-  *** Callback registration ***
+  *** 回调注册机制 ***
   =============================================
   [..]
-  The compilation define  USE_HAL_RTC_REGISTER_CALLBACKS when set to 1
-  allows the user to configure dynamically the driver callbacks.
-  Use Function HAL_RTC_RegisterCallback() to register an interrupt callback.
-  
+  当编译宏 USE_HAL_RTC_REGISTER_CALLBACKS 设为 1 时，
+  允许用户在运行期动态注册驱动回调函数，通过 HAL_RTC_RegisterCallback() 完成注册。
+
   [..]
-  Function HAL_RTC_RegisterCallback() allows to register following callbacks:
-    (+) AlarmAEventCallback          : RTC Alarm A Event callback.
-    (+) Tamper1EventCallback         : RTC Tamper 1 Event callback.
-    (+) MspInitCallback              : RTC MspInit callback.
-    (+) MspDeInitCallback            : RTC MspDeInit callback.
-  [..]	  
-  This function takes as parameters the HAL peripheral handle, the Callback ID
-  and a pointer to the user callback function.
-  
+  HAL_RTC_RegisterCallback() 支持注册以下回调：
+    (+) AlarmAEventCallback          : RTC 闹钟 A 事件回调。
+    (+) Tamper1EventCallback         : RTC 侵入检测 1 事件回调。
+    (+) MspInitCallback              : RTC MspInit 回调。
+    (+) MspDeInitCallback            : RTC MspDeInit 回调。
   [..]
-  Use function HAL_RTC_UnRegisterCallback() to reset a callback to the default
-  weak function.
-  HAL_RTC_UnRegisterCallback() takes as parameters the HAL peripheral handle,
-  and the Callback ID.
-  This function allows to reset following callbacks:
-    (+) AlarmAEventCallback          : RTC Alarm A Event callback.
-    (+) Tamper1EventCallback         : RTC Tamper 1 Event callback.
-    (+) MspInitCallback              : RTC MspInit callback.
-    (+) MspDeInitCallback            : RTC MspDeInit callback.
+  该函数接收 HAL 外设句柄、回调 ID 以及用户回调函数指针作为参数。
+
   [..]
-  By default, after the HAL_RTC_Init() and when the state is HAL_RTC_STATE_RESET,
-  all callbacks are set to the corresponding weak functions :
-  example AlarmAEventCallback().
-  Exception done for MspInit and MspDeInit callbacks that are reset to the legacy weak function
-  in the HAL_RTC_Init()/HAL_RTC_DeInit() only when these callbacks are null
-  (not registered beforehand).
-  If not, MspInit or MspDeInit are not null, HAL_RTC_Init()/HAL_RTC_DeInit()
-  keep and use the user MspInit/MspDeInit callbacks (registered beforehand)
+  调用 HAL_RTC_UnRegisterCallback() 可将回调重置为默认的弱定义（weak）函数。
+  HAL_RTC_UnRegisterCallback() 接收 HAL 外设句柄与回调 ID 作为参数。
+  支持注销以下回调：
+    (+) AlarmAEventCallback          : RTC 闹钟 A 事件回调。
+    (+) Tamper1EventCallback         : RTC 侵入检测 1 事件回调。
+    (+) MspInitCallback              : RTC MspInit 回调。
+    (+) MspDeInitCallback            : RTC MspDeInit 回调。
   [..]
-  Callbacks can be registered/unregistered in HAL_RTC_STATE_READY state only.
-  Exception done MspInit/MspDeInit that can be registered/unregistered
-  in HAL_RTC_STATE_READY or HAL_RTC_STATE_RESET state,
-  thus registered (user) MspInit/DeInit callbacks can be used during the Init/DeInit.
-  In that case first register the MspInit/MspDeInit user callbacks
-  using HAL_RTC_RegisterCallback() before calling HAL_RTC_DeInit()
-  or HAL_RTC_Init() function.
+  默认情况下，在 HAL_RTC_Init() 且句柄状态为 HAL_RTC_STATE_RESET 时，
+  所有回调均会被绑定为对应的弱函数（如 AlarmAEventCallback()）。
+  例外是 MspInit 和 MspDeInit 回调：仅当它们为空（未提前注册）时，
+  HAL_RTC_Init()/HAL_RTC_DeInit() 才会将其设置为默认弱函数；
+  若已提前注册了用户 MspInit/MspDeInit 回调，则会保留并使用用户回调。
   [..]
-  When The compilation define USE_HAL_RTC_REGISTER_CALLBACKS is set to 0 or
-  not defined, the callback registration feature is not available and all callbacks
-  are set to the corresponding weak functions.
+  仅在 HAL_RTC_STATE_READY 状态下允许注册/注销回调；
+  例外是 MspInit/MspDeInit 在 HAL_RTC_STATE_READY 或 HAL_RTC_STATE_RESET 状态下均可注册/注销，
+  以便在调用 HAL_RTC_DeInit()/HAL_RTC_Init() 之前预先挂载自定义 MSP 回调。
+  [..]
+  当 USE_HAL_RTC_REGISTER_CALLBACKS 设为 0 或未定义时，
+  回调注册功能不可用，所有回调固定使用默认弱函数。
 
   @endverbatim
   ******************************************************************************
   */
 
-/* Includes ------------------------------------------------------------------*/
+/* 包含头文件 ----------------------------------------------------------------*/
 #include "stm32f1xx_hal.h"
 
 /** @addtogroup STM32F1xx_HAL_Driver
@@ -191,15 +158,15 @@
   */
 
 /** @defgroup RTC RTC
-  * @brief RTC HAL module driver
+  * @brief RTC HAL 模块驱动
   * @{
   */
 
 #ifdef HAL_RTC_MODULE_ENABLED
 
-/* Private typedef -----------------------------------------------------------*/
-/* Private define ------------------------------------------------------------*/
-/** @defgroup RTC_Private_Constants RTC Private Constants
+/* 私有类型定义 --------------------------------------------------------------*/
+/* 私有常量定义 --------------------------------------------------------------*/
+/** @defgroup RTC_Private_Constants RTC 私有常量
   * @{
   */
 #define RTC_ALARM_RESETVALUE_REGISTER    (uint16_t)0xFFFF
@@ -209,17 +176,17 @@
   * @}
   */
 
-/* Private macro -------------------------------------------------------------*/
-/** @defgroup RTC_Private_Macros RTC Private Macros
+/* 私有宏 --------------------------------------------------------------------*/
+/** @defgroup RTC_Private_Macros RTC 私有宏
   * @{
   */
 /**
   * @}
   */
 
-/* Private variables ---------------------------------------------------------*/
-/* Private function prototypes -----------------------------------------------*/
-/** @defgroup RTC_Private_Functions RTC Private Functions
+/* 私有变量 ------------------------------------------------------------------*/
+/* 私有函数原型 --------------------------------------------------------------*/
+/** @defgroup RTC_Private_Functions RTC 私有函数
   * @{
   */
 static uint32_t           RTC_ReadTimeCounter(RTC_HandleTypeDef *hrtc);
@@ -238,51 +205,48 @@ static uint8_t            RTC_WeekDayNum(uint32_t nYear, uint8_t nMonth, uint8_t
   * @}
   */
 
-/* Private functions ---------------------------------------------------------*/
-/** @defgroup RTC_Exported_Functions RTC Exported Functions
+/* 导出函数实现 --------------------------------------------------------------*/
+/** @defgroup RTC_Exported_Functions RTC 导出函数
   * @{
   */
 
-/** @defgroup RTC_Exported_Functions_Group1 Initialization and de-initialization functions
- *  @brief    Initialization and Configuration functions
+/** @defgroup RTC_Exported_Functions_Group1 初始化与反初始化函数
+ *  @brief    初始化与配置函数
  *
 @verbatim
  ===============================================================================
-              ##### Initialization and de-initialization functions #####
+              ##### 初始化与反初始化函数 #####
  ===============================================================================
-   [..] This section provides functions allowing to initialize and configure the
-         RTC Prescaler (Asynchronous), disable RTC registers Write protection,
-         enter and exit the RTC initialization mode,
-         RTC registers synchronization check and reference clock detection enable.
-         (#) The RTC Prescaler should be programmed to generate the RTC 1Hz time base.
-         (#) All RTC registers are Write protected. Writing to the RTC registers
-             is enabled by setting the CNF bit in the RTC_CRL register.
-         (#) To read the calendar after wakeup from low power modes (Standby or Stop)
-             the software must first wait for the RSF bit (Register Synchronized Flag)
-             in the RTC_CRL register to be set by hardware.
-             The HAL_RTC_WaitForSynchro() function implements the above software
-             sequence (RSF clear and RSF check).
+   [..] 本节提供用于初始化并配置 RTC 异步预分频器、关闭 RTC 寄存器写保护、
+        进入/退出 RTC 配置模式以及检测 RTC 寄存器同步状态的函数。
+         (#) RTC 预分频器应配置为产生 1Hz 秒计数时基。
+         (#) 所有 RTC 寄存器默认写保护；置位 RTC_CRL 的 CNF 位方可进入配置模式写入。
+         (#) 从低功耗模式（待机或停止）唤醒后读取日历前，软件必须先等待 RTC_CRL 的
+             RSF（寄存器同步标志）由硬件置位。HAL_RTC_WaitForSynchro() 已封装该流程。
 
 @endverbatim
   * @{
   */
 
 /**
-  * @brief  Initializes the RTC peripheral
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @retval HAL status
+  * @brief  初始化 RTC 外设。
+  * @note   调用前请确保在 HAL_RTC_MspInit() 或初始化前已开启 PWR/BKP 时钟、
+  *         调用 HAL_PWR_EnableBkUpAccess() 解锁备份域并选通 RTC 时钟源（LSE/LSI/HSE 分频）。
+  *         本函数会将软件维护的 DateToUpdate 重置为 2000-01-01，
+  *         若系统为掉电重启且 VBAT 维持了 RTC 走时，请结合 BKP 校验魔数跳过重复初始化并恢复日期。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTC_Init(RTC_HandleTypeDef *hrtc)
 {
   uint32_t prescaler = 0U;
-  /* Check input parameters */
+  /* 检查输入参数 */
   if (hrtc == NULL)
   {
     return HAL_ERROR;
   }
 
-  /* Check the parameters */
+  /* 断言检查参数合法性 */
   assert_param(IS_RTC_ALL_INSTANCE(hrtc->Instance));
   assert_param(IS_RTC_CALIB_OUTPUT(hrtc->Init.OutPut));
   assert_param(IS_RTC_ASYNCH_PREDIV(hrtc->Init.AsynchPrediv));
@@ -290,17 +254,17 @@ HAL_StatusTypeDef HAL_RTC_Init(RTC_HandleTypeDef *hrtc)
 #if (USE_HAL_RTC_REGISTER_CALLBACKS == 1)
   if (hrtc->State == HAL_RTC_STATE_RESET)
   {
-    /* Allocate lock resource and initialize it */
+    /* 分配锁资源并初始化 */
     hrtc->Lock = HAL_UNLOCKED;
 
-    hrtc->AlarmAEventCallback          =  HAL_RTC_AlarmAEventCallback;        /* Legacy weak AlarmAEventCallback      */
-    hrtc->Tamper1EventCallback         =  HAL_RTCEx_Tamper1EventCallback;     /* Legacy weak Tamper1EventCallback     */
+    hrtc->AlarmAEventCallback          =  HAL_RTC_AlarmAEventCallback;        /* 默认弱定义 AlarmAEventCallback 回调 */
+    hrtc->Tamper1EventCallback         =  HAL_RTCEx_Tamper1EventCallback;     /* 默认弱定义 Tamper1EventCallback 回调 */
 
     if (hrtc->MspInitCallback == NULL)
     {
       hrtc->MspInitCallback = HAL_RTC_MspInit;
     }
-    /* Init the low level hardware */
+    /* 初始化底层硬件 */
     hrtc->MspInitCallback(hrtc);
 
     if (hrtc->MspDeInitCallback == NULL)
@@ -311,78 +275,78 @@ HAL_StatusTypeDef HAL_RTC_Init(RTC_HandleTypeDef *hrtc)
 #else
   if (hrtc->State == HAL_RTC_STATE_RESET)
   {
-    /* Allocate lock resource and initialize it */
+    /* 分配锁资源并初始化 */
     hrtc->Lock = HAL_UNLOCKED;
 
-    /* Initialize RTC MSP */
+    /* 初始化 RTC MSP 底层硬件 */
     HAL_RTC_MspInit(hrtc);
   }
 #endif /* (USE_HAL_RTC_REGISTER_CALLBACKS) */
 
-  /* Set RTC state */
+  /* 更新 RTC 状态 */
   hrtc->State = HAL_RTC_STATE_BUSY;
 
-  /* Waiting for synchro */
+  /* 等待寄存器同步 */
   if (HAL_RTC_WaitForSynchro(hrtc) != HAL_OK)
   {
-    /* Set RTC state */
+    /* 更新 RTC 状态 */
     hrtc->State = HAL_RTC_STATE_ERROR;
 
     return HAL_ERROR;
   }
 
-  /* Set Initialization mode */
+  /* 进入配置模式 */
   if (RTC_EnterInitMode(hrtc) != HAL_OK)
   {
-    /* Set RTC state */
+    /* 更新 RTC 状态 */
     hrtc->State = HAL_RTC_STATE_ERROR;
 
     return HAL_ERROR;
   }
   else
   {
-    /* Clear Flags Bits */
+    /* 清除标志位 */
     CLEAR_BIT(hrtc->Instance->CRL, (RTC_FLAG_OW | RTC_FLAG_ALRAF | RTC_FLAG_SEC));
 
     if (hrtc->Init.OutPut != RTC_OUTPUTSOURCE_NONE)
     {
-      /* Disable the selected Tamper pin */
+      /* 关闭所选的侵入检测引脚 */
       CLEAR_BIT(BKP->CR, BKP_CR_TPE);
     }
 
-    /* Set the signal which will be routed to RTC Tamper pin*/
+    /* 设置输出到 RTC TAMPER 引脚的信号源 */
     MODIFY_REG(BKP->RTCCR, (BKP_RTCCR_CCO | BKP_RTCCR_ASOE | BKP_RTCCR_ASOS), hrtc->Init.OutPut);
 
     if (hrtc->Init.AsynchPrediv != RTC_AUTO_1_SECOND)
     {
-      /* RTC Prescaler provided directly by end-user*/
+      /* 使用用户直接指定的预分频值 */
       prescaler = hrtc->Init.AsynchPrediv;
     }
     else
     {
-      /* RTC Prescaler will be automatically calculated to get 1 second timebase */
-      /* Get the RTCCLK frequency */
+      /* 自动计算预分频值以生成 1 秒时基 */
+      /* 获取 RTCCLK 时钟频率 */
       prescaler = HAL_RCCEx_GetPeriphCLKFreq(RCC_PERIPHCLK_RTC);
 
-      /* Check that RTC clock is enabled*/
+      /* 检查 RTC 时钟是否已使能 */
       if (prescaler == 0U)
       {
-        /* Should not happen. Frequency is not available*/
+        /* 异常：RTC 时钟频率不可用 */
         hrtc->State = HAL_RTC_STATE_ERROR;
         return HAL_ERROR;
       }
       else
       {
-        /* RTC period = RTCCLK/(RTC_PR + 1) */
+        /* RTC 计数周期 = RTCCLK / (RTC_PR + 1) */
         prescaler = prescaler - 1U;
       }
     }
 
-    /* Configure the RTC_PRLH / RTC_PRLL */
+    /* 配置预分频寄存器 RTC_PRLH / RTC_PRLL */
     WRITE_REG(hrtc->Instance->PRLH, ((prescaler >> 16U) & RTC_PRLH_PRL));
     WRITE_REG(hrtc->Instance->PRLL, (prescaler & RTC_PRLL_PRL));
 
-    /* Wait for synchro */
+    /* 等待退出配置模式并同步 */
     if (RTC_ExitInitMode(hrtc) != HAL_OK)
     {
       hrtc->State = HAL_RTC_STATE_ERROR;
@@ -390,12 +354,12 @@ HAL_StatusTypeDef HAL_RTC_Init(RTC_HandleTypeDef *hrtc)
       return HAL_ERROR;
     }
 
-    /* Initialize date to 1st of January 2000 */
+    /* 将软件维护的日期初始化为 2000 年 1 月 1 日 */
     hrtc->DateToUpdate.Year = 0x00U;
     hrtc->DateToUpdate.Month = RTC_MONTH_JANUARY;
     hrtc->DateToUpdate.Date = 0x01U;
 
-    /* Set RTC state */
+    /* 更新 RTC 状态 */
     hrtc->State = HAL_RTC_STATE_READY;
 
     return HAL_OK;
@@ -403,33 +367,32 @@ HAL_StatusTypeDef HAL_RTC_Init(RTC_HandleTypeDef *hrtc)
 }
 
 /**
-  * @brief  DeInitializes the RTC peripheral
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @note   This function does not reset the RTC Backup Data registers.
-  * @retval HAL status
+  * @brief  反初始化 RTC 外设。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @note   本函数不会复位 BKP 备份数据寄存器。
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTC_DeInit(RTC_HandleTypeDef *hrtc)
 {
-  /* Check input parameters */
+  /* 检查输入参数 */
   if (hrtc == NULL)
   {
     return HAL_ERROR;
   }
 
-  /* Check the parameters */
+  /* 断言检查参数合法性 */
   assert_param(IS_RTC_ALL_INSTANCE(hrtc->Instance));
 
-  /* Set RTC state */
+  /* 更新 RTC 状态 */
   hrtc->State = HAL_RTC_STATE_BUSY;
 
-  /* Set Initialization mode */
+  /* 进入配置模式 */
   if (RTC_EnterInitMode(hrtc) != HAL_OK)
   {
-    /* Set RTC state */
+    /* 更新 RTC 状态 */
     hrtc->State = HAL_RTC_STATE_ERROR;
 
-    /* Release Lock */
+    /* 释放锁 */
     __HAL_UNLOCK(hrtc);
 
     return HAL_ERROR;
@@ -441,7 +404,7 @@ HAL_StatusTypeDef HAL_RTC_DeInit(RTC_HandleTypeDef *hrtc)
     WRITE_REG(hrtc->Instance->PRLL, 0x00008000U);
     CLEAR_REG(hrtc->Instance->PRLH);
 
-    /* Reset All CRH/CRL bits */
+    /* 复位所有 CRH/CRL 控制位 */
     CLEAR_REG(hrtc->Instance->CRH);
     CLEAR_REG(hrtc->Instance->CRL);
 
@@ -449,17 +412,17 @@ HAL_StatusTypeDef HAL_RTC_DeInit(RTC_HandleTypeDef *hrtc)
     {
       hrtc->State = HAL_RTC_STATE_ERROR;
 
-      /* Process Unlocked */
+      /* 流程解锁 */
       __HAL_UNLOCK(hrtc);
 
       return HAL_ERROR;
     }
   }
 
-  /* Wait for synchro*/
+  /* 等待寄存器同步 */
   HAL_RTC_WaitForSynchro(hrtc);
 
-  /* Clear RSF flag */
+  /* 清除 RSF 同步标志 */
   CLEAR_BIT(hrtc->Instance->CRL, RTC_FLAG_RSF);
 
 #if (USE_HAL_RTC_REGISTER_CALLBACKS == 1)
@@ -468,17 +431,17 @@ HAL_StatusTypeDef HAL_RTC_DeInit(RTC_HandleTypeDef *hrtc)
     hrtc->MspDeInitCallback = HAL_RTC_MspDeInit;
   }
 
-  /* DeInit the low level hardware: CLOCK, NVIC.*/
+  /* 反初始化底层硬件：时钟、NVIC */
   hrtc->MspDeInitCallback(hrtc);
 
 #else
-  /* De-Initialize RTC MSP */
+  /* 反初始化 RTC MSP */
   HAL_RTC_MspDeInit(hrtc);
 #endif /* (USE_HAL_RTC_REGISTER_CALLBACKS) */
 
   hrtc->State = HAL_RTC_STATE_RESET;
 
-  /* Release Lock */
+  /* 释放锁 */
   __HAL_UNLOCK(hrtc);
 
   return HAL_OK;
@@ -486,17 +449,15 @@ HAL_StatusTypeDef HAL_RTC_DeInit(RTC_HandleTypeDef *hrtc)
 
 #if (USE_HAL_RTC_REGISTER_CALLBACKS == 1)
 /**
-  * @brief  Register a User RTC Callback
-  *         To be used instead of the weak predefined callback
-  * @param  hrtc RTC handle
-  * @param  CallbackID ID of the callback to be registered
-  *         This parameter can be one of the following values:
-  *          @arg @ref HAL_RTC_ALARM_A_EVENT_CB_ID          Alarm A Event Callback ID
-  *          @arg @ref HAL_RTC_TAMPER1_EVENT_CB_ID          Tamper 1 Callback ID
-  *          @arg @ref HAL_RTC_MSPINIT_CB_ID                Msp Init callback ID
-  *          @arg @ref HAL_RTC_MSPDEINIT_CB_ID              Msp DeInit callback ID
-  * @param  pCallback pointer to the Callback function
-  * @retval HAL status
+  * @brief  注册用户自定义 RTC 回调函数，替代默认弱定义回调。
+  * @param  hrtc RTC 句柄指针
+  * @param  CallbackID 待注册的回调 ID，可取以下值之一：
+  *          @arg @ref HAL_RTC_ALARM_A_EVENT_CB_ID          闹钟 A 事件回调 ID
+  *          @arg @ref HAL_RTC_TAMPER1_EVENT_CB_ID          侵入检测 1 事件回调 ID
+  *          @arg @ref HAL_RTC_MSPINIT_CB_ID                MSP 初始化回调 ID
+  *          @arg @ref HAL_RTC_MSPDEINIT_CB_ID              MSP 反初始化回调 ID
+  * @param  pCallback 用户回调函数指针
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTC_RegisterCallback(RTC_HandleTypeDef *hrtc, HAL_RTC_CallbackIDTypeDef CallbackID, pRTC_CallbackTypeDef pCallback)
 {
@@ -507,7 +468,7 @@ HAL_StatusTypeDef HAL_RTC_RegisterCallback(RTC_HandleTypeDef *hrtc, HAL_RTC_Call
     return HAL_ERROR;
   }
 
-  /* Process locked */
+  /* 流程加锁 */
   __HAL_LOCK(hrtc);
 
   if (HAL_RTC_STATE_READY == hrtc->State)
@@ -531,7 +492,7 @@ HAL_StatusTypeDef HAL_RTC_RegisterCallback(RTC_HandleTypeDef *hrtc, HAL_RTC_Call
         break;
 
       default :
-        /* Return error status */
+        /* 返回错误状态 */
         status =  HAL_ERROR;
         break;
     }
@@ -549,40 +510,38 @@ HAL_StatusTypeDef HAL_RTC_RegisterCallback(RTC_HandleTypeDef *hrtc, HAL_RTC_Call
         break;
 
       default :
-        /* Return error status */
+        /* 返回错误状态 */
         status =  HAL_ERROR;
         break;
     }
   }
   else
   {
-    /* Return error status */
+    /* 返回错误状态 */
     status =  HAL_ERROR;
   }
 
-  /* Release Lock */
+  /* 释放锁 */
   __HAL_UNLOCK(hrtc);
 
   return status;
 }
 
 /**
-  * @brief  Unregister an RTC Callback
-  *         RTC callback is redirected to the weak predefined callback
-  * @param  hrtc RTC handle
-  * @param  CallbackID ID of the callback to be unregistered
-  *         This parameter can be one of the following values:
-  *          @arg @ref HAL_RTC_ALARM_A_EVENT_CB_ID          Alarm A Event Callback ID
-  *          @arg @ref HAL_RTC_TAMPER1_EVENT_CB_ID          Tamper 1 Callback ID
-  *          @arg @ref HAL_RTC_MSPINIT_CB_ID Msp Init callback ID
-  *          @arg @ref HAL_RTC_MSPDEINIT_CB_ID Msp DeInit callback ID
-  * @retval HAL status
+  * @brief  注销用户 RTC 回调，恢复为默认弱定义回调函数。
+  * @param  hrtc RTC 句柄指针
+  * @param  CallbackID 待注销的回调 ID，可取以下值之一：
+  *          @arg @ref HAL_RTC_ALARM_A_EVENT_CB_ID          闹钟 A 事件回调 ID
+  *          @arg @ref HAL_RTC_TAMPER1_EVENT_CB_ID          侵入检测 1 事件回调 ID
+  *          @arg @ref HAL_RTC_MSPINIT_CB_ID                MSP 初始化回调 ID
+  *          @arg @ref HAL_RTC_MSPDEINIT_CB_ID              MSP 反初始化回调 ID
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTC_UnRegisterCallback(RTC_HandleTypeDef *hrtc, HAL_RTC_CallbackIDTypeDef CallbackID)
 {
   HAL_StatusTypeDef status = HAL_OK;
 
-  /* Process locked */
+  /* 流程加锁 */
   __HAL_LOCK(hrtc);
 
   if (HAL_RTC_STATE_READY == hrtc->State)
@@ -590,11 +549,11 @@ HAL_StatusTypeDef HAL_RTC_UnRegisterCallback(RTC_HandleTypeDef *hrtc, HAL_RTC_Ca
     switch (CallbackID)
     {
       case HAL_RTC_ALARM_A_EVENT_CB_ID :
-        hrtc->AlarmAEventCallback = HAL_RTC_AlarmAEventCallback;         /* Legacy weak AlarmAEventCallback    */
+        hrtc->AlarmAEventCallback = HAL_RTC_AlarmAEventCallback;         /* 默认弱定义 AlarmAEventCallback 回调 */
         break;
 
       case HAL_RTC_TAMPER1_EVENT_CB_ID :
-        hrtc->Tamper1EventCallback = HAL_RTCEx_Tamper1EventCallback;         /* Legacy weak Tamper1EventCallback   */
+        hrtc->Tamper1EventCallback = HAL_RTCEx_Tamper1EventCallback;         /* 默认弱定义 Tamper1EventCallback 回调 */
         break;
 
       case HAL_RTC_MSPINIT_CB_ID :
@@ -606,7 +565,7 @@ HAL_StatusTypeDef HAL_RTC_UnRegisterCallback(RTC_HandleTypeDef *hrtc, HAL_RTC_Ca
         break;
 
       default :
-        /* Return error status */
+        /* 返回错误状态 */
         status =  HAL_ERROR;
         break;
     }
@@ -624,18 +583,18 @@ HAL_StatusTypeDef HAL_RTC_UnRegisterCallback(RTC_HandleTypeDef *hrtc, HAL_RTC_Ca
         break;
 
       default :
-        /* Return error status */
+        /* 返回错误状态 */
         status =  HAL_ERROR;
         break;
     }
   }
   else
   {
-    /* Return error status */
+    /* 返回错误状态 */
     status =  HAL_ERROR;
   }
 
-  /* Release Lock */
+  /* 释放锁 */
   __HAL_UNLOCK(hrtc);
 
   return status;
@@ -643,32 +602,30 @@ HAL_StatusTypeDef HAL_RTC_UnRegisterCallback(RTC_HandleTypeDef *hrtc, HAL_RTC_Ca
 #endif /* USE_HAL_RTC_REGISTER_CALLBACKS */
 
 /**
-  * @brief  Initializes the RTC MSP.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @retval None
+  * @brief  初始化 RTC 底层硬件支持（MSP）。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @retval 无
   */
 __weak void HAL_RTC_MspInit(RTC_HandleTypeDef *hrtc)
 {
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译告警 */
   UNUSED(hrtc);
-  /* NOTE : This function Should not be modified, when the callback is needed,
-            the HAL_RTC_MspInit could be implemented in the user file
+  /* 注意：请勿直接修改本弱函数；如需配置 PWR/BKP 时钟、备份域解锁及 NVIC 中断，
+           请在用户代码中重新实现 HAL_RTC_MspInit。
    */
 }
 
 /**
-  * @brief  DeInitializes the RTC MSP.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @retval None
+  * @brief  反初始化 RTC 底层硬件支持（MSP）。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @retval 无
   */
 __weak void HAL_RTC_MspDeInit(RTC_HandleTypeDef *hrtc)
 {
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译告警 */
   UNUSED(hrtc);
-  /* NOTE : This function Should not be modified, when the callback is needed,
-            the HAL_RTC_MspDeInit could be implemented in the user file
+  /* 注意：请勿直接修改本弱函数；如需释放底层时钟与中断资源，
+           请在用户代码中重新实现 HAL_RTC_MspDeInit。
    */
 }
 
@@ -676,45 +633,43 @@ __weak void HAL_RTC_MspDeInit(RTC_HandleTypeDef *hrtc)
   * @}
   */
 
-/** @defgroup RTC_Exported_Functions_Group2 Time and Date functions
- *  @brief   RTC Time and Date functions
+/** @defgroup RTC_Exported_Functions_Group2 时间与日期操作函数
+ *  @brief   RTC 时间与日期操作函数
  *
 @verbatim
  ===============================================================================
-                 ##### RTC Time and Date functions #####
+                 ##### RTC 时间与日期操作函数 #####
  ===============================================================================
 
- [..] This section provides functions allowing to configure Time and Date features
+ [..] 本节提供用于读写 RTC 时间与软件维护日期的函数。
 
 @endverbatim
   * @{
   */
 
 /**
-  * @brief  Sets RTC current time.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @param  sTime: Pointer to Time structure
-  * @param  Format: Specifies the format of the entered parameters.
-  *          This parameter can be one of the following values:
-  *            @arg RTC_FORMAT_BIN: Binary data format
-  *            @arg RTC_FORMAT_BCD: BCD data format
-  * @retval HAL status
+  * @brief  设置 RTC 当前时间（写入 32 位秒计数器，并自动对齐已启用的闹钟）。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @param  sTime: 指向时间结构体的指针（仅支持 24 小时制）
+  * @param  Format: 指定输入参数的编码格式，可取以下值之一：
+  *            @arg RTC_FORMAT_BIN: 二进制（十进制数值）格式
+  *            @arg RTC_FORMAT_BCD: BCD 编码格式
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTC_SetTime(RTC_HandleTypeDef *hrtc, RTC_TimeTypeDef *sTime, uint32_t Format)
 {
   uint32_t counter_time = 0U, counter_alarm = 0U;
 
-  /* Check input parameters */
+  /* 检查输入参数 */
   if ((hrtc == NULL) || (sTime == NULL))
   {
     return HAL_ERROR;
   }
 
-  /* Check the parameters */
+  /* 断言检查参数合法性 */
   assert_param(IS_RTC_FORMAT(Format));
 
-  /* Process Locked */
+  /* 流程加锁 */
   __HAL_LOCK(hrtc);
 
   hrtc->State = HAL_RTC_STATE_BUSY;
@@ -740,40 +695,40 @@ HAL_StatusTypeDef HAL_RTC_SetTime(RTC_HandleTypeDef *hrtc, RTC_TimeTypeDef *sTim
                     ((uint32_t)(RTC_Bcd2ToByte(sTime->Seconds))));
   }
 
-  /* Write time counter in RTC registers */
+  /* 向 RTC 寄存器写入时间计数值 */
   if (RTC_WriteTimeCounter(hrtc, counter_time) != HAL_OK)
   {
-    /* Set RTC state */
+    /* 更新 RTC 状态 */
     hrtc->State = HAL_RTC_STATE_ERROR;
 
-    /* Process Unlocked */
+    /* 流程解锁 */
     __HAL_UNLOCK(hrtc);
 
     return HAL_ERROR;
   }
   else
   {
-    /* Clear Second and overflow flags */
+    /* 清除秒标志与溢出标志 */
     CLEAR_BIT(hrtc->Instance->CRL, (RTC_FLAG_SEC | RTC_FLAG_OW));
 
-    /* Read current Alarm counter in RTC registers */
+    /* 读取 RTC 寄存器中的当前闹钟计数值 */
     counter_alarm = RTC_ReadAlarmCounter(hrtc);
 
-    /* Set again alarm to match with new time if enabled */
+    /* 若闹钟已使能，重新对齐新时间 */
     if (counter_alarm != RTC_ALARM_RESETVALUE)
     {
       if (counter_alarm < counter_time)
       {
-        /* Add 1 day to alarm counter*/
+        /* 闹钟计数器顺延 1 天 */
         counter_alarm += (uint32_t)(24U * 3600U);
 
-        /* Write new Alarm counter in RTC registers */
+        /* 向 RTC 寄存器写入新的闹钟计数值 */
         if (RTC_WriteAlarmCounter(hrtc, counter_alarm) != HAL_OK)
         {
-          /* Set RTC state */
+          /* 更新 RTC 状态 */
           hrtc->State = HAL_RTC_STATE_ERROR;
 
-          /* Process Unlocked */
+          /* 流程解锁 */
           __HAL_UNLOCK(hrtc);
 
           return HAL_ERROR;
@@ -790,81 +745,79 @@ HAL_StatusTypeDef HAL_RTC_SetTime(RTC_HandleTypeDef *hrtc, RTC_TimeTypeDef *sTim
 }
 
 /**
-  * @brief  Gets RTC current time.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @param  sTime: Pointer to Time structure
-  * @param  Format: Specifies the format of the entered parameters.
-  *          This parameter can be one of the following values:
-  *            @arg RTC_FORMAT_BIN: Binary data format
-  *            @arg RTC_FORMAT_BCD: BCD data format
-  * @retval HAL status
+  * @brief  获取 RTC 当前时间（若秒计数器已超过 24 小时，会自动扣减整天数并累加更新 DateToUpdate）。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @param  sTime: 指向用于接收时间结果的结构体指针
+  * @param  Format: 指定输出参数的编码格式，可取以下值之一：
+  *            @arg RTC_FORMAT_BIN: 二进制（十进制数值）格式
+  *            @arg RTC_FORMAT_BCD: BCD 编码格式
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTC_GetTime(RTC_HandleTypeDef *hrtc, RTC_TimeTypeDef *sTime, uint32_t Format)
 {
   uint32_t counter_time = 0U, counter_alarm = 0U, days_elapsed = 0U, hours = 0U;
 
-  /* Check input parameters */
+  /* 检查输入参数 */
   if ((hrtc == NULL) || (sTime == NULL))
   {
     return HAL_ERROR;
   }
 
-  /* Check the parameters */
+  /* 断言检查参数合法性 */
   assert_param(IS_RTC_FORMAT(Format));
 
-  /* Check if counter overflow occurred */
+  /* 检查计数器是否发生溢出 */
   if (__HAL_RTC_OVERFLOW_GET_FLAG(hrtc, RTC_FLAG_OW))
   {
     return HAL_ERROR;
   }
 
-  /* Read the time counter*/
+  /* 读取时间计数值 */
   counter_time = RTC_ReadTimeCounter(hrtc);
 
-  /* Fill the structure fields with the read parameters */
+  /* 使用读取结果填充时间结构体成员 */
   hours = counter_time / 3600U;
   sTime->Minutes  = (uint8_t)((counter_time % 3600U) / 60U);
   sTime->Seconds  = (uint8_t)((counter_time % 3600U) % 60U);
 
   if (hours >= 24U)
   {
-    /* Get number of days elapsed from last calculation */
+    /* 计算自上次更新以来经过的天数 */
     days_elapsed = (hours / 24U);
 
-    /* Set Hours in RTC_TimeTypeDef structure*/
+    /* 填充 RTC_TimeTypeDef 结构体中的小时字段 */
     sTime->Hours = (hours % 24U);
 
-    /* Read Alarm counter in RTC registers */
+    /* 读取 RTC 寄存器中的闹钟计数值 */
     counter_alarm = RTC_ReadAlarmCounter(hrtc);
 
-    /* Calculate remaining time to reach alarm (only if set and not yet expired)*/
+    /* 计算距离闹钟触发的剩余秒数（仅在已设置且尚未过期时） */
     if ((counter_alarm != RTC_ALARM_RESETVALUE) && (counter_alarm > counter_time))
     {
       counter_alarm -= counter_time;
     }
     else
     {
-      /* In case of counter_alarm < counter_time */
-      /* Alarm expiration already occurred but alarm not deactivated */
+      /* 若 counter_alarm < counter_time */
+      /* 闹钟已到期但尚未停用 */
       counter_alarm = RTC_ALARM_RESETVALUE;
     }
 
-    /* Set updated time in decreasing counter by number of days elapsed */
+    /* 按经过的整天数扣减计数器，得到当日时间 */
     counter_time -= (days_elapsed * 24U * 3600U);
 
-    /* Write time counter in RTC registers */
+    /* 向 RTC 寄存器写入时间计数值 */
     if (RTC_WriteTimeCounter(hrtc, counter_time) != HAL_OK)
     {
       return HAL_ERROR;
     }
 
-    /* Set updated alarm to be set */
+    /* 设置更新后的闹钟值 */
     if (counter_alarm != RTC_ALARM_RESETVALUE)
     {
       counter_alarm += counter_time;
 
-      /* Write time counter in RTC registers */
+      /* 向 RTC 寄存器写入时间计数值 */
       if (RTC_WriteAlarmCounter(hrtc, counter_alarm) != HAL_OK)
       {
         return HAL_ERROR;
@@ -872,14 +825,14 @@ HAL_StatusTypeDef HAL_RTC_GetTime(RTC_HandleTypeDef *hrtc, RTC_TimeTypeDef *sTim
     }
     else
     {
-      /* Alarm already occurred. Set it to reset values to avoid unexpected expiration */
+      /* 闹钟已触发，恢复为复位值以防意外再次触发 */
       if (RTC_WriteAlarmCounter(hrtc, counter_alarm) != HAL_OK)
       {
         return HAL_ERROR;
       }
     }
 
-    /* Update date */
+    /* 软件累加更新日期 */
     RTC_DateUpdate(hrtc, days_elapsed);
   }
   else
@@ -887,10 +840,10 @@ HAL_StatusTypeDef HAL_RTC_GetTime(RTC_HandleTypeDef *hrtc, RTC_TimeTypeDef *sTim
     sTime->Hours = hours;
   }
 
-  /* Check the input parameters format */
+  /* 检查参数格式 */
   if (Format != RTC_FORMAT_BIN)
   {
-    /* Convert the time structure parameters to BCD format */
+    /* 将时间结构体参数转换为 BCD 格式 */
     sTime->Hours    = (uint8_t)RTC_ByteToBcd2(sTime->Hours);
     sTime->Minutes  = (uint8_t)RTC_ByteToBcd2(sTime->Minutes);
     sTime->Seconds  = (uint8_t)RTC_ByteToBcd2(sTime->Seconds);
@@ -901,30 +854,30 @@ HAL_StatusTypeDef HAL_RTC_GetTime(RTC_HandleTypeDef *hrtc, RTC_TimeTypeDef *sTim
 
 
 /**
-  * @brief  Sets RTC current date.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @param  sDate: Pointer to date structure
-  * @param  Format: specifies the format of the entered parameters.
-  *          This parameter can be one of the following values:
-  *            @arg RTC_FORMAT_BIN: Binary data format
-  *            @arg RTC_FORMAT_BCD: BCD data format
-  * @retval HAL status
+  * @brief  设置 RTC 当前日期（仅更新句柄 SRAM 中的 DateToUpdate，并自动计算星期）。
+  * @note   由于 F103 无硬件日历寄存器，断电或系统复位后 DateToUpdate 会丢失；
+  *         若需掉电保存日期，请在设置后同步写入 BKP 备份寄存器。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @param  sDate: 指向日期结构体的指针
+  * @param  Format: 指定输入参数的编码格式，可取以下值之一：
+  *            @arg RTC_FORMAT_BIN: 二进制（十进制数值）格式
+  *            @arg RTC_FORMAT_BCD: BCD 编码格式
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTC_SetDate(RTC_HandleTypeDef *hrtc, RTC_DateTypeDef *sDate, uint32_t Format)
 {
   uint32_t counter_time = 0U, counter_alarm = 0U, hours = 0U;
 
-  /* Check input parameters */
+  /* 检查输入参数 */
   if ((hrtc == NULL) || (sDate == NULL))
   {
     return HAL_ERROR;
   }
 
-  /* Check the parameters */
+  /* 断言检查参数合法性 */
   assert_param(IS_RTC_FORMAT(Format));
 
-  /* Process Locked */
+  /* 流程加锁 */
   __HAL_LOCK(hrtc);
 
   hrtc->State = HAL_RTC_STATE_BUSY;
@@ -935,7 +888,7 @@ HAL_StatusTypeDef HAL_RTC_SetDate(RTC_HandleTypeDef *hrtc, RTC_DateTypeDef *sDat
     assert_param(IS_RTC_MONTH(sDate->Month));
     assert_param(IS_RTC_DATE(sDate->Date));
 
-    /* Change the current date */
+    /* 更新当前日期 */
     hrtc->DateToUpdate.Year  = sDate->Year;
     hrtc->DateToUpdate.Month = sDate->Month;
     hrtc->DateToUpdate.Date  = sDate->Date;
@@ -946,56 +899,56 @@ HAL_StatusTypeDef HAL_RTC_SetDate(RTC_HandleTypeDef *hrtc, RTC_DateTypeDef *sDat
     assert_param(IS_RTC_MONTH(RTC_Bcd2ToByte(sDate->Month)));
     assert_param(IS_RTC_DATE(RTC_Bcd2ToByte(sDate->Date)));
 
-    /* Change the current date */
+    /* 更新当前日期 */
     hrtc->DateToUpdate.Year  = RTC_Bcd2ToByte(sDate->Year);
     hrtc->DateToUpdate.Month = RTC_Bcd2ToByte(sDate->Month);
     hrtc->DateToUpdate.Date  = RTC_Bcd2ToByte(sDate->Date);
   }
 
-  /* WeekDay set by user can be ignored because automatically calculated */
+  /* 用户传入的星期会被自动计算结果覆盖，可忽略不填 */
   hrtc->DateToUpdate.WeekDay = RTC_WeekDayNum(hrtc->DateToUpdate.Year, hrtc->DateToUpdate.Month, hrtc->DateToUpdate.Date);
   sDate->WeekDay = hrtc->DateToUpdate.WeekDay;
 
-  /* Reset time to be aligned on the same day */
-  /* Read the time counter*/
+  /* 归一化时间计数器以对齐到当天 */
+  /* 读取时间计数值 */
   counter_time = RTC_ReadTimeCounter(hrtc);
 
-  /* Fill the structure fields with the read parameters */
+  /* 使用读取结果填充时间结构体成员 */
   hours = counter_time / 3600U;
   if (hours > 24U)
   {
-    /* Set updated time in decreasing counter by number of days elapsed */
+    /* 按经过的整天数扣减计数器，得到当日时间 */
     counter_time -= ((hours / 24U) * 24U * 3600U);
-    /* Write time counter in RTC registers */
+    /* 向 RTC 寄存器写入时间计数值 */
     if (RTC_WriteTimeCounter(hrtc, counter_time) != HAL_OK)
     {
-      /* Set RTC state */
+      /* 更新 RTC 状态 */
       hrtc->State = HAL_RTC_STATE_ERROR;
 
-      /* Process Unlocked */
+      /* 流程解锁 */
       __HAL_UNLOCK(hrtc);
 
       return HAL_ERROR;
     }
 
-    /* Read current Alarm counter in RTC registers */
+    /* 读取 RTC 寄存器中的当前闹钟计数值 */
     counter_alarm = RTC_ReadAlarmCounter(hrtc);
 
-    /* Set again alarm to match with new time if enabled */
+    /* 若闹钟已使能，重新对齐新时间 */
     if (counter_alarm != RTC_ALARM_RESETVALUE)
     {
       if (counter_alarm < counter_time)
       {
-        /* Add 1 day to alarm counter*/
+        /* 闹钟计数器顺延 1 天 */
         counter_alarm += (uint32_t)(24U * 3600U);
 
-        /* Write new Alarm counter in RTC registers */
+        /* 向 RTC 寄存器写入新的闹钟计数值 */
         if (RTC_WriteAlarmCounter(hrtc, counter_alarm) != HAL_OK)
         {
-          /* Set RTC state */
+          /* 更新 RTC 状态 */
           hrtc->State = HAL_RTC_STATE_ERROR;
 
-          /* Process Unlocked */
+          /* 流程解锁 */
           __HAL_UNLOCK(hrtc);
 
           return HAL_ERROR;
@@ -1008,52 +961,50 @@ HAL_StatusTypeDef HAL_RTC_SetDate(RTC_HandleTypeDef *hrtc, RTC_DateTypeDef *sDat
 
   hrtc->State = HAL_RTC_STATE_READY ;
 
-  /* Process Unlocked */
+  /* 流程解锁 */
   __HAL_UNLOCK(hrtc);
 
   return HAL_OK;
 }
 
 /**
-  * @brief  Gets RTC current date.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @param  sDate: Pointer to Date structure
-  * @param  Format: Specifies the format of the entered parameters.
-  *          This parameter can be one of the following values:
-  *            @arg RTC_FORMAT_BIN:  Binary data format
-  *            @arg RTC_FORMAT_BCD:  BCD data format
-  * @retval HAL status
+  * @brief  获取 RTC 当前日期（内部先调用 HAL_RTC_GetTime() 处理跨天进位，再返回 DateToUpdate）。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @param  sDate: 指向用于接收日期结果的结构体指针
+  * @param  Format: 指定输出参数的编码格式，可取以下值之一：
+  *            @arg RTC_FORMAT_BIN: 二进制（十进制数值）格式
+  *            @arg RTC_FORMAT_BCD: BCD 编码格式
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTC_GetDate(RTC_HandleTypeDef *hrtc, RTC_DateTypeDef *sDate, uint32_t Format)
 {
   RTC_TimeTypeDef stime = {0U};
 
-  /* Check input parameters */
+  /* 检查输入参数 */
   if ((hrtc == NULL) || (sDate == NULL))
   {
     return HAL_ERROR;
   }
 
-  /* Check the parameters */
+  /* 断言检查参数合法性 */
   assert_param(IS_RTC_FORMAT(Format));
 
-  /* Call HAL_RTC_GetTime function to update date if counter higher than 24 hours */
+  /* 调用 HAL_RTC_GetTime()，若计数器超过 24 小时则自动更新日期 */
   if (HAL_RTC_GetTime(hrtc, &stime, RTC_FORMAT_BIN) != HAL_OK)
   {
     return HAL_ERROR;
   }
 
-  /* Fill the structure fields with the read parameters */
+  /* 使用读取结果填充时间结构体成员 */
   sDate->WeekDay  = hrtc->DateToUpdate.WeekDay;
   sDate->Year     = hrtc->DateToUpdate.Year;
   sDate->Month    = hrtc->DateToUpdate.Month;
   sDate->Date     = hrtc->DateToUpdate.Date;
 
-  /* Check the input parameters format */
+  /* 检查参数格式 */
   if (Format != RTC_FORMAT_BIN)
   {
-    /* Convert the date structure parameters to BCD format */
+    /* 将日期结构体参数转换为 BCD 格式 */
     sDate->Year   = (uint8_t)RTC_ByteToBcd2(sDate->Year);
     sDate->Month  = (uint8_t)RTC_ByteToBcd2(sDate->Month);
     sDate->Date   = (uint8_t)RTC_ByteToBcd2(sDate->Date);
@@ -1065,58 +1016,57 @@ HAL_StatusTypeDef HAL_RTC_GetDate(RTC_HandleTypeDef *hrtc, RTC_DateTypeDef *sDat
   * @}
   */
 
-/** @defgroup RTC_Exported_Functions_Group3 Alarm functions
- *  @brief   RTC Alarm functions
+/** @defgroup RTC_Exported_Functions_Group3 闹钟功能函数
+ *  @brief   RTC 闹钟功能函数
  *
 @verbatim
  ===============================================================================
-                 ##### RTC Alarm functions #####
+                 ##### RTC 闹钟功能函数 #####
  ===============================================================================
 
- [..] This section provides functions allowing to configure Alarm feature
+ [..] 本节提供用于配置、读取、停用及响应 RTC 闹钟的函数。
 
 @endverbatim
   * @{
   */
 
 /**
-  * @brief  Sets the specified RTC Alarm.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @param  sAlarm: Pointer to Alarm structure
-  * @param  Format: Specifies the format of the entered parameters.
-  *          This parameter can be one of the following values:
-  *             @arg RTC_FORMAT_BIN: Binary data format
-  *             @arg RTC_FORMAT_BCD: BCD data format
-  * @retval HAL status
+  * @brief  设置指定的 RTC 闹钟（轮询模式）。
+  * @note   若设定时间小于当前时间，则自动顺延 1 天（+86400 秒）；仅单次触发。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @param  sAlarm: 指向闹钟配置结构体的指针
+  * @param  Format: 指定输入参数的编码格式，可取以下值之一：
+  *             @arg RTC_FORMAT_BIN: 二进制（十进制数值）格式
+  *             @arg RTC_FORMAT_BCD: BCD 编码格式
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTC_SetAlarm(RTC_HandleTypeDef *hrtc, RTC_AlarmTypeDef *sAlarm, uint32_t Format)
 {
   uint32_t counter_alarm = 0U, counter_time;
   RTC_TimeTypeDef stime = {0U};
 
-  /* Check input parameters */
+  /* 检查输入参数 */
   if ((hrtc == NULL) || (sAlarm == NULL))
   {
     return HAL_ERROR;
   }
 
-  /* Check the parameters */
+  /* 断言检查参数合法性 */
   assert_param(IS_RTC_FORMAT(Format));
   assert_param(IS_RTC_ALARM(sAlarm->Alarm));
 
-  /* Process Locked */
+  /* 流程加锁 */
   __HAL_LOCK(hrtc);
 
   hrtc->State = HAL_RTC_STATE_BUSY;
 
-  /* Call HAL_RTC_GetTime function to update date if counter higher than 24 hours */
+  /* 调用 HAL_RTC_GetTime()，若计数器超过 24 小时则自动更新日期 */
   if (HAL_RTC_GetTime(hrtc, &stime, RTC_FORMAT_BIN) != HAL_OK)
   {
     return HAL_ERROR;
   }
 
-  /* Convert time in seconds */
+  /* 将时间转换为当日秒数 */
   counter_time = (uint32_t)(((uint32_t)stime.Hours * 3600U) + \
                             ((uint32_t)stime.Minutes * 60U) + \
                             ((uint32_t)stime.Seconds));
@@ -1142,20 +1092,20 @@ HAL_StatusTypeDef HAL_RTC_SetAlarm(RTC_HandleTypeDef *hrtc, RTC_AlarmTypeDef *sA
                      ((uint32_t)RTC_Bcd2ToByte(sAlarm->AlarmTime.Seconds)));
   }
 
-  /* Check that requested alarm should expire in the same day (otherwise add 1 day) */
+  /* 确保闹钟在当天内到期，否则顺延 1 天 */
   if (counter_alarm < counter_time)
   {
-    /* Add 1 day to alarm counter*/
+    /* 闹钟计数器顺延 1 天 */
     counter_alarm += (uint32_t)(24U * 3600U);
   }
 
-  /* Write Alarm counter in RTC registers */
+  /* 向 RTC 寄存器写入闹钟计数值 */
   if (RTC_WriteAlarmCounter(hrtc, counter_alarm) != HAL_OK)
   {
-    /* Set RTC state */
+    /* 更新 RTC 状态 */
     hrtc->State = HAL_RTC_STATE_ERROR;
 
-    /* Process Unlocked */
+    /* 流程解锁 */
     __HAL_UNLOCK(hrtc);
 
     return HAL_ERROR;
@@ -1171,44 +1121,42 @@ HAL_StatusTypeDef HAL_RTC_SetAlarm(RTC_HandleTypeDef *hrtc, RTC_AlarmTypeDef *sA
 }
 
 /**
-  * @brief  Sets the specified RTC Alarm with Interrupt
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @param  sAlarm: Pointer to Alarm structure
-  * @param  Format: Specifies the format of the entered parameters.
-  *          This parameter can be one of the following values:
-  *             @arg RTC_FORMAT_BIN: Binary data format
-  *             @arg RTC_FORMAT_BCD: BCD data format
-  * @note   The HAL_RTC_SetTime() must be called before enabling the Alarm feature.
-  * @retval HAL status
+  * @brief  设置指定的 RTC 闹钟并使能中断（含 EXTI 17 上升沿触发配置）。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @param  sAlarm: 指向闹钟配置结构体的指针
+  * @param  Format: 指定输入参数的编码格式，可取以下值之一：
+  *             @arg RTC_FORMAT_BIN: 二进制（十进制数值）格式
+  *             @arg RTC_FORMAT_BCD: BCD 编码格式
+  * @note   使能闹钟功能前必须先调用 HAL_RTC_SetTime() 设置基准时间。
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTC_SetAlarm_IT(RTC_HandleTypeDef *hrtc, RTC_AlarmTypeDef *sAlarm, uint32_t Format)
 {
   uint32_t counter_alarm = 0U, counter_time;
   RTC_TimeTypeDef stime = {0U};
 
-  /* Check input parameters */
+  /* 检查输入参数 */
   if ((hrtc == NULL) || (sAlarm == NULL))
   {
     return HAL_ERROR;
   }
 
-  /* Check the parameters */
+  /* 断言检查参数合法性 */
   assert_param(IS_RTC_FORMAT(Format));
   assert_param(IS_RTC_ALARM(sAlarm->Alarm));
 
-  /* Process Locked */
+  /* 流程加锁 */
   __HAL_LOCK(hrtc);
 
   hrtc->State = HAL_RTC_STATE_BUSY;
 
-  /* Call HAL_RTC_GetTime function to update date if counter higher than 24 hours */
+  /* 调用 HAL_RTC_GetTime()，若计数器超过 24 小时则自动更新日期 */
   if (HAL_RTC_GetTime(hrtc, &stime, RTC_FORMAT_BIN) != HAL_OK)
   {
     return HAL_ERROR;
   }
 
-  /* Convert time in seconds */
+  /* 将时间转换为当日秒数 */
   counter_time = (uint32_t)(((uint32_t)stime.Hours * 3600U) + \
                             ((uint32_t)stime.Minutes * 60U) + \
                             ((uint32_t)stime.Seconds));
@@ -1234,33 +1182,33 @@ HAL_StatusTypeDef HAL_RTC_SetAlarm_IT(RTC_HandleTypeDef *hrtc, RTC_AlarmTypeDef 
                      ((uint32_t)RTC_Bcd2ToByte(sAlarm->AlarmTime.Seconds)));
   }
 
-  /* Check that requested alarm should expire in the same day (otherwise add 1 day) */
+  /* 确保闹钟在当天内到期，否则顺延 1 天 */
   if (counter_alarm < counter_time)
   {
-    /* Add 1 day to alarm counter*/
+    /* 闹钟计数器顺延 1 天 */
     counter_alarm += (uint32_t)(24U * 3600U);
   }
 
-  /* Write alarm counter in RTC registers */
+  /* 向 RTC 寄存器写入闹钟计数值 */
   if (RTC_WriteAlarmCounter(hrtc, counter_alarm) != HAL_OK)
   {
-    /* Set RTC state */
+    /* 更新 RTC 状态 */
     hrtc->State = HAL_RTC_STATE_ERROR;
 
-    /* Process Unlocked */
+    /* 流程解锁 */
     __HAL_UNLOCK(hrtc);
 
     return HAL_ERROR;
   }
   else
   {
-    /* Clear flag alarm A */
+    /* 清除闹钟 A 标志位 */
     __HAL_RTC_ALARM_CLEAR_FLAG(hrtc, RTC_FLAG_ALRAF);
 
-    /* Configure the Alarm interrupt */
+    /* 使能闹钟中断 */
     __HAL_RTC_ALARM_ENABLE_IT(hrtc, RTC_IT_ALRA);
 
-    /* RTC Alarm Interrupt Configuration: EXTI configuration */
+    /* 配置 RTC 闹钟对应的 EXTI 17 中断线 */
     __HAL_RTC_ALARM_EXTI_ENABLE_IT();
 
     __HAL_RTC_ALARM_EXTI_ENABLE_RISING_EDGE();
@@ -1274,41 +1222,38 @@ HAL_StatusTypeDef HAL_RTC_SetAlarm_IT(RTC_HandleTypeDef *hrtc, RTC_AlarmTypeDef 
 }
 
 /**
-  * @brief  Gets the RTC Alarm value and masks.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @param  sAlarm: Pointer to Date structure
-  * @param  Alarm: Specifies the Alarm.
-  *          This parameter can be one of the following values:
-  *             @arg RTC_ALARM_A: Alarm
-  * @param  Format: Specifies the format of the entered parameters.
-  *          This parameter can be one of the following values:
-  *             @arg RTC_FORMAT_BIN: Binary data format
-  *             @arg RTC_FORMAT_BCD: BCD data format
-  * @retval HAL status
+  * @brief  获取当前设置的 RTC 闹钟时间。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @param  sAlarm: 指向用于接收闹钟时间的结构体指针
+  * @param  Alarm: 指定闹钟编号，可取：
+  *             @arg RTC_ALARM_A: 闹钟 A
+  * @param  Format: 指定输出参数的编码格式，可取以下值之一：
+  *             @arg RTC_FORMAT_BIN: 二进制（十进制数值）格式
+  *             @arg RTC_FORMAT_BCD: BCD 编码格式
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTC_GetAlarm(RTC_HandleTypeDef *hrtc, RTC_AlarmTypeDef *sAlarm, uint32_t Alarm, uint32_t Format)
 {
   uint32_t counter_alarm = 0U;
 
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译告警 */
   UNUSED(Alarm);
 
-  /* Check input parameters */
+  /* 检查输入参数 */
   if ((hrtc == NULL) || (sAlarm == NULL))
   {
     return HAL_ERROR;
   }
 
-  /* Check the parameters */
+  /* 断言检查参数合法性 */
   assert_param(IS_RTC_FORMAT(Format));
   assert_param(IS_RTC_ALARM(Alarm));
 
-  /* Read Alarm counter in RTC registers */
+  /* 读取 RTC 寄存器中的闹钟计数值 */
   counter_alarm = RTC_ReadAlarmCounter(hrtc);
 
-  /* Fill the structure with the read parameters */
-  /* Set hours in a day range (between 0 to 24)*/
+  /* 使用读取结果填充结构体 */
+  /* 将小时限制在一天范围内（0~23） */
   sAlarm->AlarmTime.Hours   = (uint32_t)((counter_alarm / 3600U) % 24U);
   sAlarm->AlarmTime.Minutes = (uint32_t)((counter_alarm % 3600U) / 60U);
   sAlarm->AlarmTime.Seconds = (uint32_t)((counter_alarm % 3600U) % 60U);
@@ -1324,65 +1269,63 @@ HAL_StatusTypeDef HAL_RTC_GetAlarm(RTC_HandleTypeDef *hrtc, RTC_AlarmTypeDef *sA
 }
 
 /**
-  * @brief  Deactivate the specified RTC Alarm
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @param  Alarm: Specifies the Alarm.
-  *          This parameter can be one of the following values:
-  *            @arg RTC_ALARM_A:  AlarmA
-  * @retval HAL status
+  * @brief  停用指定的 RTC 闹钟（关闭中断并恢复 ALRH/ALRL 为复位值 0xFFFF）。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @param  Alarm: 指定闹钟编号，可取：
+  *            @arg RTC_ALARM_A: 闹钟 A
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTC_DeactivateAlarm(RTC_HandleTypeDef *hrtc, uint32_t Alarm)
 {
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译告警 */
   UNUSED(Alarm);
 
-  /* Check the parameters */
+  /* 断言检查参数合法性 */
   assert_param(IS_RTC_ALARM(Alarm));
 
-  /* Check input parameters */
+  /* 检查输入参数 */
   if (hrtc == NULL)
   {
     return HAL_ERROR;
   }
 
-  /* Process Locked */
+  /* 流程加锁 */
   __HAL_LOCK(hrtc);
 
   hrtc->State = HAL_RTC_STATE_BUSY;
 
-  /* In case of interrupt mode is used, the interrupt source must disabled */
+  /* 若使用中断模式，必须先禁用中断源 */
   __HAL_RTC_ALARM_DISABLE_IT(hrtc, RTC_IT_ALRA);
 
-  /* Set Initialization mode */
+  /* 进入配置模式 */
   if (RTC_EnterInitMode(hrtc) != HAL_OK)
   {
-    /* Set RTC state */
+    /* 更新 RTC 状态 */
     hrtc->State = HAL_RTC_STATE_ERROR;
 
-    /* Process Unlocked */
+    /* 流程解锁 */
     __HAL_UNLOCK(hrtc);
 
     return HAL_ERROR;
   }
   else
   {
-    /* Clear flag alarm A */
+    /* 清除闹钟 A 标志位 */
     __HAL_RTC_ALARM_CLEAR_FLAG(hrtc, RTC_FLAG_ALRAF);
 
-    /* Set to default values ALRH & ALRL registers */
+    /* 将 ALRH 与 ALRL 寄存器恢复为默认复位值 */
     WRITE_REG(hrtc->Instance->ALRH, RTC_ALARM_RESETVALUE_REGISTER);
     WRITE_REG(hrtc->Instance->ALRL, RTC_ALARM_RESETVALUE_REGISTER);
 
-    /* RTC Alarm Interrupt Configuration: Disable EXTI configuration */
+    /* 禁用 RTC 闹钟对应的 EXTI 17 配置 */
     __HAL_RTC_ALARM_EXTI_DISABLE_IT();
 
-    /* Wait for synchro */
+    /* 等待退出配置模式并同步 */
     if (RTC_ExitInitMode(hrtc) != HAL_OK)
     {
       hrtc->State = HAL_RTC_STATE_ERROR;
 
-      /* Process Unlocked */
+      /* 流程解锁 */
       __HAL_UNLOCK(hrtc);
 
       return HAL_ERROR;
@@ -1390,71 +1333,68 @@ HAL_StatusTypeDef HAL_RTC_DeactivateAlarm(RTC_HandleTypeDef *hrtc, uint32_t Alar
   }
   hrtc->State = HAL_RTC_STATE_READY;
 
-  /* Process Unlocked */
+  /* 流程解锁 */
   __HAL_UNLOCK(hrtc);
 
   return HAL_OK;
 }
 
 /**
-  * @brief  This function handles Alarm interrupt request.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @retval None
+  * @brief  处理 RTC 闹钟中断请求。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @retval 无
   */
 void HAL_RTC_AlarmIRQHandler(RTC_HandleTypeDef *hrtc)
 {
   if (__HAL_RTC_ALARM_GET_IT_SOURCE(hrtc, RTC_IT_ALRA))
   {
-    /* Get the status of the Interrupt */
+    /* 获取中断标志状态 */
     if (__HAL_RTC_ALARM_GET_FLAG(hrtc, RTC_FLAG_ALRAF) != (uint32_t)RESET)
     {
-      /* AlarmA callback */
+      /* 调用闹钟 A 回调函数 */
 #if (USE_HAL_RTC_REGISTER_CALLBACKS == 1)
       hrtc->AlarmAEventCallback(hrtc);
 #else
       HAL_RTC_AlarmAEventCallback(hrtc);
 #endif /* USE_HAL_RTC_REGISTER_CALLBACKS */
 
-      /* Clear the Alarm interrupt pending bit */
+      /* 清除闹钟中断挂起位 */
       __HAL_RTC_ALARM_CLEAR_FLAG(hrtc, RTC_FLAG_ALRAF);
     }
   }
 
-  /* Clear the EXTI's line Flag for RTC Alarm */
+  /* 清除 RTC 闹钟对应的 EXTI 挂起标志 */
   __HAL_RTC_ALARM_EXTI_CLEAR_FLAG();
 
-  /* Change RTC state */
+  /* 恢复 RTC 状态为就绪 */
   hrtc->State = HAL_RTC_STATE_READY;
 }
 
 /**
-  * @brief  Alarm A callback.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @retval None
+  * @brief  闹钟 A 事件回调函数。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @retval 无
   */
 __weak void HAL_RTC_AlarmAEventCallback(RTC_HandleTypeDef *hrtc)
 {
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译告警 */
   UNUSED(hrtc);
-  /* NOTE : This function Should not be modified, when the callback is needed,
-            the HAL_RTC_AlarmAEventCallback could be implemented in the user file
+  /* 注意：请勿直接修改本弱函数；如需使用回调，
+           请在用户代码中重新实现 HAL_RTC_AlarmAEventCallback。
    */
 }
 
 /**
-  * @brief  This function handles AlarmA Polling request.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @param  Timeout: Timeout duration
-  * @retval HAL status
+  * @brief  轮询等待闹钟 A 事件发生。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @param  Timeout: 超时时长（单位：ms；传 HAL_MAX_DELAY 表示永久等待）
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTC_PollForAlarmAEvent(RTC_HandleTypeDef *hrtc, uint32_t Timeout)
 {
   uint32_t tickstart = HAL_GetTick();
 
-  /* Check input parameters */
+  /* 检查输入参数 */
   if (hrtc == NULL)
   {
     return HAL_ERROR;
@@ -1472,10 +1412,10 @@ HAL_StatusTypeDef HAL_RTC_PollForAlarmAEvent(RTC_HandleTypeDef *hrtc, uint32_t T
     }
   }
 
-  /* Clear the Alarm interrupt pending bit */
+  /* 清除闹钟中断挂起位 */
   __HAL_RTC_ALARM_CLEAR_FLAG(hrtc, RTC_FLAG_ALRAF);
 
-  /* Change RTC state */
+  /* 恢复 RTC 状态为就绪 */
   hrtc->State = HAL_RTC_STATE_READY;
 
   return HAL_OK;
@@ -1485,25 +1425,23 @@ HAL_StatusTypeDef HAL_RTC_PollForAlarmAEvent(RTC_HandleTypeDef *hrtc, uint32_t T
   * @}
   */
 
-/** @defgroup RTC_Exported_Functions_Group4 Peripheral State functions
- *  @brief   Peripheral State functions
+/** @defgroup RTC_Exported_Functions_Group4 外设状态函数
+ *  @brief   外设状态函数
  *
 @verbatim
  ===============================================================================
-                     ##### Peripheral State functions #####
+                     ##### 外设状态函数 #####
  ===============================================================================
     [..]
-    This subsection provides functions allowing to
-      (+) Get RTC state
+    本小节提供用于获取 RTC 当前运行状态的函数。
 
 @endverbatim
   * @{
   */
 /**
-  * @brief  Returns the RTC state.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @retval HAL state
+  * @brief  返回 RTC 当前 HAL 状态。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @retval HAL 状态值
   */
 HAL_RTCStateTypeDef HAL_RTC_GetState(RTC_HandleTypeDef *hrtc)
 {
@@ -1514,46 +1452,42 @@ HAL_RTCStateTypeDef HAL_RTC_GetState(RTC_HandleTypeDef *hrtc)
   * @}
   */
 
-/** @defgroup RTC_Exported_Functions_Group5 Peripheral Control functions
- *  @brief   Peripheral Control functions
+/** @defgroup RTC_Exported_Functions_Group5 外设控制函数
+ *  @brief   外设控制函数
  *
 @verbatim
  ===============================================================================
-                     ##### Peripheral Control functions #####
+                     ##### 外设控制函数 #####
  ===============================================================================
     [..]
-    This subsection provides functions allowing to
-      (+) Wait for RTC Time and Date Synchronization
+    本小节提供用于等待 RTC 寄存器与 APB1 时钟完成同步的函数。
 
 @endverbatim
   * @{
   */
 
 /**
-  * @brief  Waits until the RTC registers (RTC_CNT, RTC_ALR and RTC_PRL)
-  *   are synchronized with RTC APB clock.
-  * @note   This function must be called before any read operation after an APB reset
-  *   or an APB clock stop.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @retval HAL status
+  * @brief  等待 RTC 影子寄存器（RTC_CNT、RTC_ALR、RTC_PRL）与 APB1 时钟完成同步。
+  * @note   在 APB 复位或 APB 时钟停止恢复后的首次读取操作前，必须先调用本函数。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @retval HAL 状态值
   */
 HAL_StatusTypeDef HAL_RTC_WaitForSynchro(RTC_HandleTypeDef *hrtc)
 {
   uint32_t tickstart = 0U;
 
-  /* Check input parameters */
+  /* 检查输入参数 */
   if (hrtc == NULL)
   {
     return HAL_ERROR;
   }
 
-  /* Clear RSF flag */
+  /* 清除 RSF 同步标志 */
   CLEAR_BIT(hrtc->Instance->CRL, RTC_FLAG_RSF);
 
   tickstart = HAL_GetTick();
 
-  /* Wait the registers to be synchronised */
+  /* 等待寄存器与 APB1 时钟完成同步 */
   while ((hrtc->Instance->CRL & RTC_FLAG_RSF) == (uint32_t)RESET)
   {
     if ((HAL_GetTick() - tickstart) >  RTC_TIMEOUT_VALUE)
@@ -1580,10 +1514,9 @@ HAL_StatusTypeDef HAL_RTC_WaitForSynchro(RTC_HandleTypeDef *hrtc)
 
 
 /**
-  * @brief  Read the time counter available in RTC_CNT registers.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @retval Time counter
+  * @brief  读取 RTC_CNT 高/低 16 位寄存器组成的 32 位时间计数器（带跨进位防撕裂重读）。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @retval 32 位时间计数值
   */
 static uint32_t RTC_ReadTimeCounter(RTC_HandleTypeDef *hrtc)
 {
@@ -1596,14 +1529,13 @@ static uint32_t RTC_ReadTimeCounter(RTC_HandleTypeDef *hrtc)
 
   if (high1 != high2)
   {
-    /* In this case the counter roll over during reading of CNTL and CNTH registers,
-       read again CNTL register then return the counter value */
+    /* 读取 CNTL 与 CNTH 期间计数器发生了高 16 位进位，
+       需重新读取 CNTL 并与 high2 组合以防读撕裂 */
     timecounter = (((uint32_t) high2 << 16U) | READ_REG(hrtc->Instance->CNTL & RTC_CNTL_RTC_CNT));
   }
   else
   {
-    /* No counter roll over during reading of CNTL and CNTH registers, counter
-       value is equal to first value of CNTL and CNTH */
+    /* 读取 CNTL 与 CNTH 期间未发生进位，直接使用首次读取值组合 */
     timecounter = (((uint32_t) high1 << 16U) | low);
   }
 
@@ -1611,29 +1543,28 @@ static uint32_t RTC_ReadTimeCounter(RTC_HandleTypeDef *hrtc)
 }
 
 /**
-  * @brief  Write the time counter in RTC_CNT registers.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @param  TimeCounter: Counter to write in RTC_CNT registers
-  * @retval HAL status
+  * @brief  向 RTC_CNT 寄存器写入 32 位时间计数值。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @param  TimeCounter: 待写入 RTC_CNT 寄存器的 32 位计数值
+  * @retval HAL 状态值
   */
 static HAL_StatusTypeDef RTC_WriteTimeCounter(RTC_HandleTypeDef *hrtc, uint32_t TimeCounter)
 {
   HAL_StatusTypeDef status = HAL_OK;
 
-  /* Set Initialization mode */
+  /* 进入配置模式 */
   if (RTC_EnterInitMode(hrtc) != HAL_OK)
   {
     status = HAL_ERROR;
   }
   else
   {
-    /* Set RTC COUNTER MSB word */
+    /* 写入 RTC 计数器高 16 位 */
     WRITE_REG(hrtc->Instance->CNTH, (TimeCounter >> 16U));
-    /* Set RTC COUNTER LSB word */
+    /* 写入 RTC 计数器低 16 位 */
     WRITE_REG(hrtc->Instance->CNTL, (TimeCounter & RTC_CNTL_RTC_CNT));
 
-    /* Wait for synchro */
+    /* 等待退出配置模式并同步 */
     if (RTC_ExitInitMode(hrtc) != HAL_OK)
     {
       status = HAL_ERROR;
@@ -1644,10 +1575,9 @@ static HAL_StatusTypeDef RTC_WriteTimeCounter(RTC_HandleTypeDef *hrtc, uint32_t 
 }
 
 /**
-  * @brief  Read the time counter available in RTC_ALR registers.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @retval Time counter
+  * @brief  读取 RTC_ALR 寄存器中的 32 位闹钟计数值。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @retval 32 位闹钟计数值
   */
 static uint32_t RTC_ReadAlarmCounter(RTC_HandleTypeDef *hrtc)
 {
@@ -1660,29 +1590,28 @@ static uint32_t RTC_ReadAlarmCounter(RTC_HandleTypeDef *hrtc)
 }
 
 /**
-  * @brief  Write the time counter in RTC_ALR registers.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @param  AlarmCounter: Counter to write in RTC_ALR registers
-  * @retval HAL status
+  * @brief  向 RTC_ALR 寄存器写入 32 位闹钟计数值。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @param  AlarmCounter: 待写入 RTC_ALR 寄存器的 32 位计数值
+  * @retval HAL 状态值
   */
 static HAL_StatusTypeDef RTC_WriteAlarmCounter(RTC_HandleTypeDef *hrtc, uint32_t AlarmCounter)
 {
   HAL_StatusTypeDef status = HAL_OK;
 
-  /* Set Initialization mode */
+  /* 进入配置模式 */
   if (RTC_EnterInitMode(hrtc) != HAL_OK)
   {
     status = HAL_ERROR;
   }
   else
   {
-    /* Set RTC COUNTER MSB word */
+    /* 写入 RTC 计数器高 16 位 */
     WRITE_REG(hrtc->Instance->ALRH, (AlarmCounter >> 16U));
-    /* Set RTC COUNTER LSB word */
+    /* 写入 RTC 计数器低 16 位 */
     WRITE_REG(hrtc->Instance->ALRL, (AlarmCounter & RTC_ALRL_RTC_ALR));
 
-    /* Wait for synchro */
+    /* 等待退出配置模式并同步 */
     if (RTC_ExitInitMode(hrtc) != HAL_OK)
     {
       status = HAL_ERROR;
@@ -1693,17 +1622,16 @@ static HAL_StatusTypeDef RTC_WriteAlarmCounter(RTC_HandleTypeDef *hrtc, uint32_t
 }
 
 /**
-  * @brief  Enters the RTC Initialization mode.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @retval HAL status
+  * @brief  进入 RTC 初始化（配置）模式（等待 RTOFF 置位后置位 CNF 关闭写保护）。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @retval HAL 状态值
   */
 static HAL_StatusTypeDef RTC_EnterInitMode(RTC_HandleTypeDef *hrtc)
 {
   uint32_t tickstart = 0U;
 
   tickstart = HAL_GetTick();
-  /* Wait till RTC is in INIT state and if Time out is reached exit */
+  /* 等待 RTC 退出忙状态（RTOFF=1），超时则返回 */
   while ((hrtc->Instance->CRL & RTC_CRL_RTOFF) == (uint32_t)RESET)
   {
     if ((HAL_GetTick() - tickstart) >  RTC_TIMEOUT_VALUE)
@@ -1712,7 +1640,7 @@ static HAL_StatusTypeDef RTC_EnterInitMode(RTC_HandleTypeDef *hrtc)
     }
   }
 
-  /* Disable the write protection for RTC registers */
+  /* 关闭 RTC 寄存器写保护（置位 CNF 进入配置模式） */
   __HAL_RTC_WRITEPROTECTION_DISABLE(hrtc);
 
 
@@ -1720,20 +1648,19 @@ static HAL_StatusTypeDef RTC_EnterInitMode(RTC_HandleTypeDef *hrtc)
 }
 
 /**
-  * @brief  Exit the RTC Initialization mode.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @retval HAL status
+  * @brief  退出 RTC 初始化（配置）模式（清零 CNF 开启写保护并等待 RTOFF 置位）。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @retval HAL 状态值
   */
 static HAL_StatusTypeDef RTC_ExitInitMode(RTC_HandleTypeDef *hrtc)
 {
   uint32_t tickstart = 0U;
 
-  /* Disable the write protection for RTC registers */
+  /* 开启 RTC 寄存器写保护（清零 CNF 退出配置模式） */
   __HAL_RTC_WRITEPROTECTION_ENABLE(hrtc);
 
   tickstart = HAL_GetTick();
-  /* Wait till RTC is in INIT state and if Time out is reached exit */
+  /* 等待 RTC 退出忙状态（RTOFF=1），超时则返回 */
   while ((hrtc->Instance->CRL & RTC_CRL_RTOFF) == (uint32_t)RESET)
   {
     if ((HAL_GetTick() - tickstart) >  RTC_TIMEOUT_VALUE)
@@ -1746,9 +1673,9 @@ static HAL_StatusTypeDef RTC_ExitInitMode(RTC_HandleTypeDef *hrtc)
 }
 
 /**
-  * @brief  Converts a 2 digit decimal to BCD format.
-  * @param  Value: Byte to be converted
-  * @retval Converted byte
+  * @brief  将两位十进制数转换为 BCD 编码格式。
+  * @param  Value: 待转换的字节值
+  * @retval 转换后的 BCD 字节
   */
 static uint8_t RTC_ByteToBcd2(uint8_t Value)
 {
@@ -1764,9 +1691,9 @@ static uint8_t RTC_ByteToBcd2(uint8_t Value)
 }
 
 /**
-  * @brief  Converts from 2 digit BCD to Binary.
-  * @param  Value: BCD value to be converted
-  * @retval Converted word
+  * @brief  将两位 BCD 编码转换为二进制（十进制数值）。
+  * @param  Value: 待转换的 BCD 值
+  * @retval 转换后的二进制字节
   */
 static uint8_t RTC_Bcd2ToByte(uint8_t Value)
 {
@@ -1776,21 +1703,20 @@ static uint8_t RTC_Bcd2ToByte(uint8_t Value)
 }
 
 /**
-  * @brief  Updates date when time is 23:59:59.
-  * @param  hrtc   pointer to a RTC_HandleTypeDef structure that contains
-  *                the configuration information for RTC.
-  * @param  DayElapsed: Number of days elapsed from last date update
-  * @retval None
+  * @brief  在时间跨过 23:59:59 时按经过的天数软件累加更新 DateToUpdate。
+  * @param  hrtc   指向包含 RTC 配置信息的 RTC_HandleTypeDef 结构体指针。
+  * @param  DayElapsed: 自上次日期更新以来经过的天数
+  * @retval 无
   */
 static void RTC_DateUpdate(RTC_HandleTypeDef *hrtc, uint32_t DayElapsed)
 {
   uint32_t year = 0U, month = 0U, day = 0U;
   uint32_t loop = 0U;
 
-  /* Get the current year*/
+  /* 获取当前年份 */
   year = hrtc->DateToUpdate.Year;
 
-  /* Get the current month and day */
+  /* 获取当前月份与日期 */
   month = hrtc->DateToUpdate.Month;
   day = hrtc->DateToUpdate.Date;
 
@@ -1803,7 +1729,7 @@ static void RTC_DateUpdate(RTC_HandleTypeDef *hrtc, uint32_t DayElapsed)
       {
         day++;
       }
-      /* Date structure member: day = 31 */
+      /* 当前日为 31 号 */
       else
       {
         if (month != 12U)
@@ -1811,7 +1737,7 @@ static void RTC_DateUpdate(RTC_HandleTypeDef *hrtc, uint32_t DayElapsed)
           month++;
           day = 1U;
         }
-        /* Date structure member: day = 31 & month =12 */
+        /* 当前为 12 月 31 日，跨年进位 */
         else
         {
           month = 1U;
@@ -1826,7 +1752,7 @@ static void RTC_DateUpdate(RTC_HandleTypeDef *hrtc, uint32_t DayElapsed)
       {
         day++;
       }
-      /* Date structure member: day = 30 */
+      /* 当前日为 30 号 */
       else
       {
         month++;
@@ -1841,7 +1767,7 @@ static void RTC_DateUpdate(RTC_HandleTypeDef *hrtc, uint32_t DayElapsed)
       }
       else if (day == 28U)
       {
-        /* Leap year */
+        /* 闰年 2 月有 29 天 */
         if (RTC_IsLeapYear(year))
         {
           day++;
@@ -1860,22 +1786,22 @@ static void RTC_DateUpdate(RTC_HandleTypeDef *hrtc, uint32_t DayElapsed)
     }
   }
 
-  /* Update year */
+  /* 更新年份 */
   hrtc->DateToUpdate.Year = year;
 
-  /* Update day and month */
+  /* 更新月份与日期 */
   hrtc->DateToUpdate.Month = month;
   hrtc->DateToUpdate.Date = day;
 
-  /* Update day of the week */
+  /* 更新星期 */
   hrtc->DateToUpdate.WeekDay = RTC_WeekDayNum(year, month, day);
 }
 
 /**
-  * @brief  Check whether the passed year is Leap or not.
-  * @param  nYear  year to check
-  * @retval 1: leap year
-  *         0: not leap year
+  * @brief  判断传入年份是否为闰年。
+  * @param  nYear  待判断的年份
+  * @retval 1: 闰年
+  *         0: 平年
   */
 static uint8_t RTC_IsLeapYear(uint16_t nYear)
 {
@@ -1900,12 +1826,12 @@ static uint8_t RTC_IsLeapYear(uint16_t nYear)
 }
 
 /**
-  * @brief  Determines the week number, the day number and the week day number.
-  * @param  nYear   year to check
-  * @param  nMonth  Month to check
-  * @param  nDay    Day to check
-  * @note   Day is calculated with hypothesis that year > 2000
-  * @retval Value which can take one of the following parameters:
+  * @brief  根据年月日计算星期几（基于公历 2000 年及之后）。
+  * @param  nYear   相对 2000 年的年份偏移（0~99）
+  * @param  nMonth  月份（1~12）
+  * @param  nDay    日期（1~31）
+  * @note   算法假设实际年份 >= 2000 年
+  * @retval 返回以下枚举值之一：
   *         @arg RTC_WEEKDAY_MONDAY
   *         @arg RTC_WEEKDAY_TUESDAY
   *         @arg RTC_WEEKDAY_WEDNESDAY
@@ -1922,12 +1848,12 @@ static uint8_t RTC_WeekDayNum(uint32_t nYear, uint8_t nMonth, uint8_t nDay)
 
   if (nMonth < 3U)
   {
-    /*D = { [(23 x month)/9] + day + 4 + year + [(year-1)/4] - [(year-1)/100] + [(year-1)/400] } mod 7*/
+    /* 星期公式：D = { [(23 x month)/9] + day + 4 + year + [(year-1)/4] - [(year-1)/100] + [(year-1)/400] } mod 7 */
     weekday = (((23U * nMonth) / 9U) + nDay + 4U + year + ((year - 1U) / 4U) - ((year - 1U) / 100U) + ((year - 1U) / 400U)) % 7U;
   }
   else
   {
-    /*D = { [(23 x month)/9] + day + 4 + year + [year/4] - [year/100] + [year/400] - 2 } mod 7*/
+    /* 星期公式：D = { [(23 x month)/9] + day + 4 + year + [year/4] - [year/100] + [year/400] - 2 } mod 7 */
     weekday = (((23U * nMonth) / 9U) + nDay + 4U + year + (year / 4U) - (year / 100U) + (year / 400U) - 2U) % 7U;
   }
 

@@ -2,70 +2,61 @@
   ******************************************************************************
   * @file    stm32f1xx_hal_flash.c
   * @author  MCD Application Team
-  * @brief   FLASH HAL module driver.
-  *          This file provides firmware functions to manage the following 
-  *          functionalities of the internal FLASH memory:
-  *           + Program operations functions
-  *           + Memory Control functions 
-  *           + Peripheral State functions
-  *         
+  * @brief   FLASH HAL 模块驱动源文件。
+  *          本文件提供用于管理片上内部 FLASH 存储器以下功能的固件函数：
+  *           + 编程（写入）操作函数
+  *           + 存储器控制函数（加锁/解锁、选项字节访问）
+  *           + 外设状态与错误查询函数
+  *
   @verbatim
   ==============================================================================
-                        ##### FLASH peripheral features #####
+                        ##### FLASH 外设硬件特性 #####
   ==============================================================================
-  [..] The Flash memory interface manages CPU AHB I-Code and D-Code accesses 
-       to the Flash memory. It implements the erase and program Flash memory operations 
-       and the read and write protection mechanisms.
+  [..] Flash 存储器接口负责管理 CPU 通过 AHB 总线的 I-Code（取指）与 D-Code（取数）
+       对内部 Flash 的访问，并实现擦除、编程及读写保护机制。
 
-  [..] The Flash memory interface accelerates code execution with a system of instruction
-      prefetch. 
+  [..] Flash 存储器接口内置指令预取指系统（Prefetch），用于加速 CPU 取指执行。
 
-  [..] The FLASH main features are:
-      (+) Flash memory read operations
-      (+) Flash memory program/erase operations
-      (+) Read / write protections
-      (+) Prefetch on I-Code
-      (+) Option Bytes programming
+  [..] FLASH 主要特性如下：
+      (+) Flash 存储器读取操作
+      (+) Flash 存储器编程/擦除操作
+      (+) 读保护（RDP）与写保护（WRP）
+      (+) I-Code 指令预取指缓冲
+      (+) 选项字节（Option Bytes）编程
 
-
-                     ##### How to use this driver #####
+                     ##### 驱动使用指南 #####
   ==============================================================================
-  [..]                             
-      This driver provides functions and macros to configure and program the FLASH 
-      memory of all STM32F1xx devices.
-    
-      (#) FLASH Memory I/O Programming functions: this group includes all needed
-          functions to erase and program the main memory:
-        (++) Lock and Unlock the FLASH interface
-        (++) Erase function: Erase page, erase all pages
-        (++) Program functions: half word, word and doubleword
-      (#) FLASH Option Bytes Programming functions: this group includes all needed
-          functions to manage the Option Bytes:
-        (++) Lock and Unlock the Option Bytes
-        (++) Set/Reset the write protection
-        (++) Set the Read protection Level
-        (++) Program the user Option Bytes
-        (++) Launch the Option Bytes loader
-        (++) Erase Option Bytes
-        (++) Program the data Option Bytes
-        (++) Get the Write protection.
-        (++) Get the user option bytes.
-    
-      (#) Interrupts and flags management functions : this group 
-          includes all needed functions to:
-        (++) Handle FLASH interrupts
-        (++) Wait for last FLASH operation according to its status
-        (++) Get error flag status
+  [..]
+      本驱动提供适用于所有 STM32F1xx 型号的 FLASH 配置与编程函数及宏定义。
 
-  [..] In addition to these function, this driver includes a set of macros allowing
-       to handle the following operations:
-      
-      (+) Set/Get the latency
-      (+) Enable/Disable the prefetch buffer
-      (+) Enable/Disable the half cycle access
-      (+) Enable/Disable the FLASH interrupts
-      (+) Monitor the FLASH flags status
-          
+      (#) FLASH 主存储器 I/O 编程函数：包含擦除和编程主存储区所需的全部接口：
+        (++) 对 FLASH 控制接口执行解锁与上锁
+        (++) 擦除函数：按页擦除、整片（或整 Bank）擦除
+        (++) 编程函数：半字（16 位）、字（32 位）与双字（64 位）写入
+      (#) FLASH 选项字节编程函数：包含管理选项字节所需的全部接口：
+        (++) 对选项字节控制寄存器执行解锁与上锁
+        (++) 设置/解除指定页的写保护（WRP）
+        (++) 设置读保护等级（RDP）
+        (++) 编程用户选项字节（IWDG/STOP/STDBY/BOOT1）
+        (++) 触发选项字节重载（系统复位）
+        (++) 擦除选项字节
+        (++) 编程数据选项字节（DATA0/DATA1）
+        (++) 读取写保护状态
+        (++) 读取用户选项字节配置
+
+      (#) 中断与标志位管理函数：包含以下接口：
+        (++) 处理 FLASH 全局中断请求
+        (++) 轮询等待上一次 FLASH 操作完成
+        (++) 获取错误码与标志状态
+
+  [..] 除上述函数外，本驱动还提供以下宏以直接控制底层硬件：
+
+      (+) 设置/获取访问等待周期（Latency）
+      (+) 使能/禁用预取指缓冲区（Prefetch Buffer）
+      (+) 使能/禁用半周期访问（Half Cycle Access）
+      (+) 使能/禁用 FLASH 中断
+      (+) 查询与清除 FLASH 状态标志位
+
   @endverbatim
   ******************************************************************************
   * @attention
@@ -79,7 +70,7 @@
   ******************************************************************************
   */
 
-/* Includes ------------------------------------------------------------------*/
+/* 包含文件 ------------------------------------------------------------------*/
 #include "stm32f1xx_hal.h"
 
 /** @addtogroup STM32F1xx_HAL_Driver
@@ -89,33 +80,33 @@
 #ifdef HAL_FLASH_MODULE_ENABLED
 
 /** @defgroup FLASH FLASH
-  * @brief FLASH HAL module driver
+  * @brief FLASH HAL 模块驱动
   * @{
   */
 
-/* Private typedef -----------------------------------------------------------*/
-/* Private define ------------------------------------------------------------*/
-/** @defgroup FLASH_Private_Constants FLASH Private Constants
+/* 私有类型 ------------------------------------------------------------------*/
+/* 私有常量 ------------------------------------------------------------------*/
+/** @defgroup FLASH_Private_Constants FLASH 私有常量
   * @{
   */
 /**
   * @}
   */
 
-/* Private macro ---------------------------- ---------------------------------*/
-/** @defgroup FLASH_Private_Macros FLASH Private Macros
+/* 私有宏 --------------------------------------------------------------------*/
+/** @defgroup FLASH_Private_Macros FLASH 私有宏
   * @{
   */
- 
+
 /**
   * @}
   */
 
-/* Private variables ---------------------------------------------------------*/
-/** @defgroup FLASH_Private_Variables FLASH Private Variables
+/* 私有变量 ------------------------------------------------------------------*/
+/** @defgroup FLASH_Private_Variables FLASH 私有变量
   * @{
   */
-/* Variables used for Erase pages under interruption*/
+/* 中断模式下擦写流程使用的内部上下文变量 */
 FLASH_ProcessTypeDef pFlash = {.ProcedureOnGoing = FLASH_PROC_NONE,
                                 .DataRemaining = 0U,
                                 .Address = 0U,
@@ -126,8 +117,8 @@ FLASH_ProcessTypeDef pFlash = {.ProcedureOnGoing = FLASH_PROC_NONE,
   * @}
   */
 
-/* Private function prototypes -----------------------------------------------*/
-/** @defgroup FLASH_Private_Functions FLASH Private Functions
+/* 私有函数声明 --------------------------------------------------------------*/
+/** @defgroup FLASH_Private_Functions FLASH 私有函数
   * @{
   */
 static  void   FLASH_Program_HalfWord(uint32_t Address, uint16_t Data);
@@ -137,47 +128,45 @@ extern void    FLASH_PageErase(uint32_t PageAddress);
   * @}
   */
 
-/* Exported functions ---------------------------------------------------------*/
-/** @defgroup FLASH_Exported_Functions FLASH Exported Functions
+/* 导出函数 ------------------------------------------------------------------*/
+/** @defgroup FLASH_Exported_Functions FLASH 导出函数
   * @{
   */
-  
-/** @defgroup FLASH_Exported_Functions_Group1 Programming operation functions 
-  *  @brief   Programming operation functions 
+
+/** @defgroup FLASH_Exported_Functions_Group1 编程操作函数
+  *  @brief   编程操作函数
   *
-@verbatim   
+@verbatim
 @endverbatim
   * @{
   */
 
 /**
-  * @brief  Program halfword, word or double word at a specified address
-  * @note   The function HAL_FLASH_Unlock() should be called before to unlock the FLASH interface
-  *         The function HAL_FLASH_Lock() should be called after to lock the FLASH interface
+  * @brief  在指定 Flash 地址阻塞式编程半字（16 位）、字（32 位）或双字（64 位）
+  * @note   调用前必须先调用 HAL_FLASH_Unlock() 解锁 FLASH 接口；
+  *         操作完成后应立即调用 HAL_FLASH_Lock() 重新上锁以防止误改写。
   *
-  * @note   If an erase and a program operations are requested simultaneously,    
-  *         the erase operation is performed before the program one.
-  *  
-  * @note   FLASH should be previously erased before new programmation (only exception to this 
-  *         is when 0x0000 is programmed)
+  * @note   若同时请求擦除与编程操作，硬件会先完成擦除再执行编程。
   *
-  * @param  TypeProgram:  Indicate the way to program at a specified address.
-  *                       This parameter can be a value of @ref FLASH_Type_Program
-  * @param  Address:      Specifies the address to be programmed.
-  * @param  Data:         Specifies the data to be programmed
-  * 
-  * @retval HAL_StatusTypeDef HAL Status
+  * @note   新写入前目标地址必须已被擦除为全 0xFFFF（唯一例外是写入 0x0000，
+  *         因 Flash 物理特性仅允许将位从 1 写为 0）。
+  *
+  * @param  TypeProgram:  指定编程宽度类型，取值见 @ref FLASH_Type_Program
+  * @param  Address:      目标 Flash 物理编程地址
+  * @param  Data:         待写入的数据（按小端序逐半字写入）
+  *
+  * @retval HAL_StatusTypeDef HAL 状态
   */
 HAL_StatusTypeDef HAL_FLASH_Program(uint32_t TypeProgram, uint32_t Address, uint64_t Data)
 {
   HAL_StatusTypeDef status = HAL_ERROR;
   uint8_t index = 0;
   uint8_t nbiterations = 0;
-  
-  /* Process Locked */
+
+  /* 句柄加锁 */
   __HAL_LOCK(&pFlash);
 
-  /* Check the parameters */
+  /* 参数合法性检查 */
   assert_param(IS_FLASH_TYPEPROGRAM(TypeProgram));
   assert_param(IS_FLASH_PROGRAM_ADDRESS(Address));
 
@@ -185,32 +174,32 @@ HAL_StatusTypeDef HAL_FLASH_Program(uint32_t TypeProgram, uint32_t Address, uint
   if(Address <= FLASH_BANK1_END)
   {
 #endif /* FLASH_BANK2_END */
-    /* Wait for last operation to be completed */
+    /* 等待 Bank1 上一次操作完成 */
     status = FLASH_WaitForLastOperation(FLASH_TIMEOUT_VALUE);
 #if defined(FLASH_BANK2_END)
   }
   else
   {
-    /* Wait for last operation to be completed */
+    /* 等待 Bank2 上一次操作完成 */
     status = FLASH_WaitForLastOperationBank2(FLASH_TIMEOUT_VALUE);
   }
 #endif /* FLASH_BANK2_END */
-  
+
   if(status == HAL_OK)
   {
     if(TypeProgram == FLASH_TYPEPROGRAM_HALFWORD)
     {
-      /* Program halfword (16-bit) at a specified address. */
+      /* 半字（16 位）：执行 1 次写入 */
       nbiterations = 1U;
     }
     else if(TypeProgram == FLASH_TYPEPROGRAM_WORD)
     {
-      /* Program word (32-bit = 2*16-bit) at a specified address. */
+      /* 字（32 位 = 2 × 16 位）：执行 2 次半字写入 */
       nbiterations = 2U;
     }
     else
     {
-      /* Program double word (64-bit = 4*16-bit) at a specified address. */
+      /* 双字（64 位 = 4 × 16 位）：执行 4 次半字写入 */
       nbiterations = 4U;
     }
 
@@ -222,23 +211,23 @@ HAL_StatusTypeDef HAL_FLASH_Program(uint32_t TypeProgram, uint32_t Address, uint
       if(Address <= FLASH_BANK1_END)
       {
 #endif /* FLASH_BANK2_END */
-        /* Wait for last operation to be completed */
+        /* 等待 Bank1 本次半字写入完成 */
         status = FLASH_WaitForLastOperation(FLASH_TIMEOUT_VALUE);
-    
-        /* If the program operation is completed, disable the PG Bit */
+
+        /* 写入完成后清除 PG 编程使能位 */
         CLEAR_BIT(FLASH->CR, FLASH_CR_PG);
 #if defined(FLASH_BANK2_END)
       }
       else
       {
-        /* Wait for last operation to be completed */
+        /* 等待 Bank2 本次半字写入完成 */
         status = FLASH_WaitForLastOperationBank2(FLASH_TIMEOUT_VALUE);
-        
-        /* If the program operation is completed, disable the PG Bit */
+
+        /* 写入完成后清除 Bank2 PG 编程使能位 */
         CLEAR_BIT(FLASH->CR2, FLASH_CR2_PG);
       }
 #endif /* FLASH_BANK2_END */
-      /* In case of error, stop programation procedure */
+      /* 发生错误时立即终止后续写入流程 */
       if (status != HAL_OK)
       {
         break;
@@ -246,94 +235,92 @@ HAL_StatusTypeDef HAL_FLASH_Program(uint32_t TypeProgram, uint32_t Address, uint
     }
   }
 
-  /* Process Unlocked */
+  /* 句柄解锁 */
   __HAL_UNLOCK(&pFlash);
 
   return status;
 }
 
 /**
-  * @brief  Program halfword, word or double word at a specified address  with interrupt enabled.
-  * @note   The function HAL_FLASH_Unlock() should be called before to unlock the FLASH interface
-  *         The function HAL_FLASH_Lock() should be called after to lock the FLASH interface
+  * @brief  使能中断以非阻塞方式在指定地址编程半字、字或双字
+  * @note   调用前必须先调用 HAL_FLASH_Unlock() 解锁 FLASH 接口；
+  *         在操作完成回调中应调用 HAL_FLASH_Lock() 重新上锁。
   *
-  * @note   If an erase and a program operations are requested simultaneously,    
-  *         the erase operation is performed before the program one.
+  * @note   若同时请求擦除与编程操作，硬件会先完成擦除再执行编程。
   *
-  * @param  TypeProgram: Indicate the way to program at a specified address.
-  *                      This parameter can be a value of @ref FLASH_Type_Program
-  * @param  Address:     Specifies the address to be programmed.
-  * @param  Data:        Specifies the data to be programmed
-  * 
-  * @retval HAL_StatusTypeDef HAL Status
+  * @param  TypeProgram: 指定编程宽度类型，取值见 @ref FLASH_Type_Program
+  * @param  Address:     目标 Flash 物理编程地址
+  * @param  Data:        待写入的数据
+  *
+  * @retval HAL_StatusTypeDef HAL 状态
   */
 HAL_StatusTypeDef HAL_FLASH_Program_IT(uint32_t TypeProgram, uint32_t Address, uint64_t Data)
 {
   HAL_StatusTypeDef status = HAL_OK;
 
-  /* Check the parameters */
+  /* 参数合法性检查 */
   assert_param(IS_FLASH_TYPEPROGRAM(TypeProgram));
   assert_param(IS_FLASH_PROGRAM_ADDRESS(Address));
 
 #if defined(FLASH_BANK2_END)
-  /* If procedure already ongoing, reject the next one */
+  /* 若已有异步流程正在执行，拒绝本次新请求 */
   if (pFlash.ProcedureOnGoing != FLASH_PROC_NONE)
   {
     return HAL_ERROR;
   }
-  
+
   if(Address <= FLASH_BANK1_END)
   {
-    /* Enable End of FLASH Operation and Error source interrupts */
+    /* 使能 Bank1 操作完成中断与错误中断 */
     __HAL_FLASH_ENABLE_IT(FLASH_IT_EOP_BANK1 | FLASH_IT_ERR_BANK1);
 
   }else
   {
-    /* Enable End of FLASH Operation and Error source interrupts */
+    /* 使能 Bank2 操作完成中断与错误中断 */
     __HAL_FLASH_ENABLE_IT(FLASH_IT_EOP_BANK2 | FLASH_IT_ERR_BANK2);
   }
 #else
-  /* Enable End of FLASH Operation and Error source interrupts */
+  /* 使能操作完成中断与错误中断 */
   __HAL_FLASH_ENABLE_IT(FLASH_IT_EOP | FLASH_IT_ERR);
 #endif /* FLASH_BANK2_END */
-  
+
   pFlash.Address = Address;
   pFlash.Data = Data;
 
   if(TypeProgram == FLASH_TYPEPROGRAM_HALFWORD)
   {
     pFlash.ProcedureOnGoing = FLASH_PROC_PROGRAMHALFWORD;
-    /* Program halfword (16-bit) at a specified address. */
+    /* 半字（16 位）：剩余 1 次写入 */
     pFlash.DataRemaining = 1U;
   }
   else if(TypeProgram == FLASH_TYPEPROGRAM_WORD)
   {
     pFlash.ProcedureOnGoing = FLASH_PROC_PROGRAMWORD;
-    /* Program word (32-bit : 2*16-bit) at a specified address. */
+    /* 字（32 位 = 2 × 16 位）：剩余 2 次半字写入 */
     pFlash.DataRemaining = 2U;
   }
   else
   {
     pFlash.ProcedureOnGoing = FLASH_PROC_PROGRAMDOUBLEWORD;
-    /* Program double word (64-bit : 4*16-bit) at a specified address. */
+    /* 双字（64 位 = 4 × 16 位）：剩余 4 次半字写入 */
     pFlash.DataRemaining = 4U;
   }
 
-  /* Program halfword (16-bit) at a specified address. */
+  /* 写入首个半字（16 位），后续在中断中续传 */
   FLASH_Program_HalfWord(Address, (uint16_t)Data);
 
   return status;
 }
 
 /**
-  * @brief This function handles FLASH interrupt request.
-  * @retval None
+  * @brief  FLASH 全局中断请求处理函数。
+  * @retval 无
   */
 void HAL_FLASH_IRQHandler(void)
 {
   uint32_t addresstmp = 0U;
-  
-  /* Check FLASH operation error flags */
+
+  /* 检查 FLASH 操作错误标志（写保护错误 / 编程错误） */
 #if defined(FLASH_BANK2_END)
   if(__HAL_FLASH_GET_FLAG(FLASH_FLAG_WRPERR_BANK1) || __HAL_FLASH_GET_FLAG(FLASH_FLAG_PGERR_BANK1) || \
     (__HAL_FLASH_GET_FLAG(FLASH_FLAG_WRPERR_BANK2) || __HAL_FLASH_GET_FLAG(FLASH_FLAG_PGERR_BANK2)))
@@ -341,83 +328,81 @@ void HAL_FLASH_IRQHandler(void)
   if(__HAL_FLASH_GET_FLAG(FLASH_FLAG_WRPERR) ||__HAL_FLASH_GET_FLAG(FLASH_FLAG_PGERR))
 #endif /* FLASH_BANK2_END */
   {
-    /* Return the faulty address */
+    /* 保存出错地址并重置上下文地址 */
     addresstmp = pFlash.Address;
-    /* Reset address */
+    /* 复位地址 */
     pFlash.Address = 0xFFFFFFFFU;
-  
-    /* Save the Error code */
+
+    /* 记录并清除底层错误标志 */
     FLASH_SetErrorCode();
-    
-    /* FLASH error interrupt user callback */
+
+    /* 调用用户操作错误回调函数 */
     HAL_FLASH_OperationErrorCallback(addresstmp);
 
-    /* Stop the procedure ongoing */
+    /* 终止当前正在进行的异步流程 */
     pFlash.ProcedureOnGoing = FLASH_PROC_NONE;
   }
 
-  /* Check FLASH End of Operation flag  */
+  /* 检查 FLASH 操作结束标志（Bank1 或单 Bank） */
 #if defined(FLASH_BANK2_END)
   if(__HAL_FLASH_GET_FLAG(FLASH_FLAG_EOP_BANK1))
   {
-    /* Clear FLASH End of Operation pending bit */
+    /* 清除 Bank1 操作结束挂起位 */
     __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_EOP_BANK1);
 #else
   if(__HAL_FLASH_GET_FLAG(FLASH_FLAG_EOP))
   {
-    /* Clear FLASH End of Operation pending bit */
+    /* 清除操作结束挂起位 */
     __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_EOP);
 #endif /* FLASH_BANK2_END */
-    
-    /* Process can continue only if no error detected */
+
+    /* 仅在未发生错误且存在进行中流程时继续推进状态机 */
     if(pFlash.ProcedureOnGoing != FLASH_PROC_NONE)
     {
       if(pFlash.ProcedureOnGoing == FLASH_PROC_PAGEERASE)
       {
-        /* Nb of pages to erased can be decreased */
+        /* 剩余待擦除页数减 1 */
         pFlash.DataRemaining--;
 
-        /* Check if there are still pages to erase */
+        /* 判断是否还有下一页需要擦除 */
         if(pFlash.DataRemaining != 0U)
         {
           addresstmp = pFlash.Address;
-          /*Indicate user which sector has been erased */
+          /* 通知用户当前已擦除完成的页地址 */
           HAL_FLASH_EndOfOperationCallback(addresstmp);
 
-          /*Increment sector number*/
+          /* 地址递增到下一页 */
           addresstmp = pFlash.Address + FLASH_PAGE_SIZE;
           pFlash.Address = addresstmp;
 
-          /* If the erase operation is completed, disable the PER Bit */
+          /* 单页擦除完成后先清除 PER 位，再启动下一页擦除 */
           CLEAR_BIT(FLASH->CR, FLASH_CR_PER);
 
           FLASH_PageErase(addresstmp);
         }
         else
         {
-          /* No more pages to Erase, user callback can be called. */
-          /* Reset Sector and stop Erase pages procedure */
+          /* 全部页擦除完成：复位地址、清空流程状态并回调通知（0xFFFFFFFF） */
           pFlash.Address = addresstmp = 0xFFFFFFFFU;
           pFlash.ProcedureOnGoing = FLASH_PROC_NONE;
-          /* FLASH EOP interrupt user callback */
+          /* 调用用户操作完成回调函数 */
           HAL_FLASH_EndOfOperationCallback(addresstmp);
         }
       }
       else if(pFlash.ProcedureOnGoing == FLASH_PROC_MASSERASE)
       {
-        /* Operation is completed, disable the MER Bit */
+        /* 整片擦除完成，清除 MER 位 */
         CLEAR_BIT(FLASH->CR, FLASH_CR_MER);
 
 #if defined(FLASH_BANK2_END)
-        /* Stop Mass Erase procedure if no pending mass erase on other bank */
+        /* 若另一个 Bank 没有挂起的整片擦除，则结束整片擦除流程 */
         if (HAL_IS_BIT_CLR(FLASH->CR2, FLASH_CR2_MER))
         {
 #endif /* FLASH_BANK2_END */
-          /* MassErase ended. Return the selected bank */
-          /* FLASH EOP interrupt user callback */
+          /* 整片擦除结束，调用用户操作完成回调 */
           HAL_FLASH_EndOfOperationCallback(0U);
 
-          /* Stop Mass Erase procedure*/
+          /* 结束整片擦除流程 */
           pFlash.ProcedureOnGoing = FLASH_PROC_NONE;
         }
 #if defined(FLASH_BANK2_END)
@@ -425,29 +410,28 @@ void HAL_FLASH_IRQHandler(void)
 #endif /* FLASH_BANK2_END */
       else
       {
-        /* Nb of 16-bit data to program can be decreased */
+        /* 剩余待编程半字计数减 1 */
         pFlash.DataRemaining--;
-        
-        /* Check if there are still 16-bit data to program */
+
+        /* 判断是否还有下一个 16 位半字需要写入 */
         if(pFlash.DataRemaining != 0U)
         {
-          /* Increment address to 16-bit */
+          /* 目标地址步进 2 字节 */
           pFlash.Address += 2U;
           addresstmp = pFlash.Address;
-          
-          /* Shift to have next 16-bit data */
+
+          /* 数据右移 16 位准备下一个半字 */
           pFlash.Data = (pFlash.Data >> 16U);
-          
-          /* Operation is completed, disable the PG Bit */
+
+          /* 单次半字写入完成后清除 PG 位 */
           CLEAR_BIT(FLASH->CR, FLASH_CR_PG);
 
-          /*Program halfword (16-bit) at a specified address.*/
+          /* 继续编程下一个半字（16 位） */
           FLASH_Program_HalfWord(addresstmp, (uint16_t)pFlash.Data);
         }
         else
         {
-          /* Program ended. Return the selected address */
-          /* FLASH EOP interrupt user callback */
+          /* 编程流程全部结束，按写入宽度还原起始地址并回调通知 */
           if (pFlash.ProcedureOnGoing == FLASH_PROC_PROGRAMHALFWORD)
           {
             HAL_FLASH_EndOfOperationCallback(pFlash.Address);
@@ -456,100 +440,96 @@ void HAL_FLASH_IRQHandler(void)
           {
             HAL_FLASH_EndOfOperationCallback(pFlash.Address - 2U);
           }
-          else 
+          else
           {
             HAL_FLASH_EndOfOperationCallback(pFlash.Address - 6U);
           }
-        
-          /* Reset Address and stop Program procedure */
+
+          /* 复位地址并结束编程流程 */
           pFlash.Address = 0xFFFFFFFFU;
           pFlash.ProcedureOnGoing = FLASH_PROC_NONE;
         }
       }
     }
   }
-  
+
 #if defined(FLASH_BANK2_END)
-  /* Check FLASH End of Operation flag  */
+  /* 检查 FLASH Bank2 操作结束标志 */
   if(__HAL_FLASH_GET_FLAG( FLASH_FLAG_EOP_BANK2))
   {
-    /* Clear FLASH End of Operation pending bit */
+    /* 清除 Bank2 操作结束挂起位 */
     __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_EOP_BANK2);
-    
-    /* Process can continue only if no error detected */
+
+    /* 仅在未发生错误且存在进行中流程时继续推进状态机 */
     if(pFlash.ProcedureOnGoing != FLASH_PROC_NONE)
     {
       if(pFlash.ProcedureOnGoing == FLASH_PROC_PAGEERASE)
       {
-        /* Nb of pages to erased can be decreased */
+        /* 剩余待擦除页数减 1 */
         pFlash.DataRemaining--;
-        
-        /* Check if there are still pages to erase*/
+
+        /* 判断是否还有下一页需要擦除 */
         if(pFlash.DataRemaining != 0U)
         {
-          /* Indicate user which page address has been erased*/
+          /* 通知用户当前已擦除完成的页地址 */
           HAL_FLASH_EndOfOperationCallback(pFlash.Address);
-        
-          /* Increment page address to next page */
+
+          /* 地址递增到下一页 */
           pFlash.Address += FLASH_PAGE_SIZE;
           addresstmp = pFlash.Address;
 
-          /* Operation is completed, disable the PER Bit */
+          /* 单页擦除完成后先清除 Bank2 PER 位，再启动下一页擦除 */
           CLEAR_BIT(FLASH->CR2, FLASH_CR2_PER);
 
           FLASH_PageErase(addresstmp);
         }
         else
         {
-          /*No more pages to Erase*/
-          
-          /*Reset Address and stop Erase pages procedure*/
+          /* 全部页擦除完成：复位地址并终止流程 */
           pFlash.Address = 0xFFFFFFFFU;
           pFlash.ProcedureOnGoing = FLASH_PROC_NONE;
 
-          /* FLASH EOP interrupt user callback */
+          /* 调用用户操作完成回调函数 */
           HAL_FLASH_EndOfOperationCallback(pFlash.Address);
         }
       }
       else if(pFlash.ProcedureOnGoing == FLASH_PROC_MASSERASE)
       {
-        /* Operation is completed, disable the MER Bit */
+        /* 整片擦除完成，清除 Bank2 MER 位 */
         CLEAR_BIT(FLASH->CR2, FLASH_CR2_MER);
 
         if (HAL_IS_BIT_CLR(FLASH->CR, FLASH_CR_MER))
         {
-          /* MassErase ended. Return the selected bank*/
-          /* FLASH EOP interrupt user callback */
+          /* 两个 Bank 的整片擦除均已结束，回调通知用户 */
           HAL_FLASH_EndOfOperationCallback(0U);
-        
+
           pFlash.ProcedureOnGoing = FLASH_PROC_NONE;
         }
       }
       else
       {
-        /* Nb of 16-bit data to program can be decreased */
+        /* 剩余待编程半字计数减 1 */
         pFlash.DataRemaining--;
-        
-        /* Check if there are still 16-bit data to program */
+
+        /* 判断是否还有下一个 16 位半字需要写入 */
         if(pFlash.DataRemaining != 0U)
         {
-          /* Increment address to 16-bit */
+          /* 目标地址步进 2 字节 */
           pFlash.Address += 2U;
           addresstmp = pFlash.Address;
-          
-          /* Shift to have next 16-bit data */
+
+          /* 数据右移 16 位准备下一个半字 */
           pFlash.Data = (pFlash.Data >> 16U);
-          
-          /* Operation is completed, disable the PG Bit */
+
+          /* 单次半字写入完成后清除 Bank2 PG 位 */
           CLEAR_BIT(FLASH->CR2, FLASH_CR2_PG);
 
-          /*Program halfword (16-bit) at a specified address.*/
+          /* 继续编程下一个半字（16 位） */
           FLASH_Program_HalfWord(addresstmp, (uint16_t)pFlash.Data);
         }
         else
         {
-          /*Program ended. Return the selected address*/
-          /* FLASH EOP interrupt user callback */
+          /* 编程流程全部结束，按写入宽度还原起始地址并回调通知 */
           if (pFlash.ProcedureOnGoing == FLASH_PROC_PROGRAMHALFWORD)
           {
             HAL_FLASH_EndOfOperationCallback(pFlash.Address);
@@ -558,34 +538,34 @@ void HAL_FLASH_IRQHandler(void)
           {
             HAL_FLASH_EndOfOperationCallback(pFlash.Address-2U);
           }
-          else 
+          else
           {
             HAL_FLASH_EndOfOperationCallback(pFlash.Address-6U);
           }
-          
-          /* Reset Address and stop Program procedure*/
+
+          /* 复位地址并结束编程流程 */
           pFlash.Address = 0xFFFFFFFFU;
           pFlash.ProcedureOnGoing = FLASH_PROC_NONE;
         }
       }
     }
   }
-#endif 
+#endif
 
   if(pFlash.ProcedureOnGoing == FLASH_PROC_NONE)
   {
 #if defined(FLASH_BANK2_END)
-    /* Operation is completed, disable the PG, PER and MER Bits for both bank */
+    /* 所有操作完成，清除两个 Bank 的 PG、PER 与 MER 控制位 */
     CLEAR_BIT(FLASH->CR, (FLASH_CR_PG | FLASH_CR_PER | FLASH_CR_MER));
-    CLEAR_BIT(FLASH->CR2, (FLASH_CR2_PG | FLASH_CR2_PER | FLASH_CR2_MER));  
-  
-    /* Disable End of FLASH Operation and Error source interrupts for both banks */
+    CLEAR_BIT(FLASH->CR2, (FLASH_CR2_PG | FLASH_CR2_PER | FLASH_CR2_MER));
+
+    /* 关闭两个 Bank 的操作结束与错误中断 */
     __HAL_FLASH_DISABLE_IT(FLASH_IT_EOP_BANK1 | FLASH_IT_ERR_BANK1 | FLASH_IT_EOP_BANK2 | FLASH_IT_ERR_BANK2);
 #else
-    /* Operation is completed, disable the PG, PER and MER Bits */
+    /* 所有操作完成，清除 PG、PER 与 MER 控制位 */
     CLEAR_BIT(FLASH->CR, (FLASH_CR_PG | FLASH_CR_PER | FLASH_CR_MER));
 
-    /* Disable End of FLASH Operation and Error source interrupts */
+    /* 关闭操作结束与错误中断 */
     __HAL_FLASH_DISABLE_IT(FLASH_IT_EOP | FLASH_IT_ERR);
 #endif /* FLASH_BANK2_END */
 
@@ -593,64 +573,63 @@ void HAL_FLASH_IRQHandler(void)
 }
 
 /**
-  * @brief  FLASH end of operation interrupt callback
-  * @param  ReturnValue: The value saved in this parameter depends on the ongoing procedure
-  *                 - Mass Erase: No return value expected
-  *                 - Pages Erase: Address of the page which has been erased 
-  *                    (if 0xFFFFFFFF, it means that all the selected pages have been erased)
-  *                 - Program: Address which was selected for data program
-  * @retval none
+  * @brief  FLASH 操作完成中断回调函数
+  * @param  ReturnValue: 含义取决于当前执行的异步流程：
+  *                 - 整片擦除（Mass Erase）：无有效地址（固定为 0）
+  *                 - 按页擦除（Pages Erase）：刚刚擦除完成的页地址
+  *                   （若为 0xFFFFFFFF，表示所有选定页均已擦除完成）
+  *                 - 编程写入（Program）：完成写入的目标起始地址
+  * @retval 无
   */
 __weak void HAL_FLASH_EndOfOperationCallback(uint32_t ReturnValue)
 {
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译警告 */
   UNUSED(ReturnValue);
 
-  /* NOTE : This function Should not be modified, when the callback is needed,
-            the HAL_FLASH_EndOfOperationCallback could be implemented in the user file
-   */ 
+  /* 注意：不应直接修改本弱函数实现；如需回调通知，请在用户文件中重新实现
+           HAL_FLASH_EndOfOperationCallback()。
+   */
 }
 
 /**
-  * @brief  FLASH operation error interrupt callback
-  * @param  ReturnValue: The value saved in this parameter depends on the ongoing procedure
-  *                 - Mass Erase: No return value expected
-  *                 - Pages Erase: Address of the page which returned an error
-  *                 - Program: Address which was selected for data program
-  * @retval none
+  * @brief  FLASH 操作错误中断回调函数
+  * @param  ReturnValue: 含义取决于当前执行的异步流程：
+  *                 - 整片擦除（Mass Erase）：无有效返回值
+  *                 - 按页擦除（Pages Erase）：发生错误的页地址
+  *                 - 编程写入（Program）：发生错误的目标编程地址
+  * @retval 无
   */
 __weak void HAL_FLASH_OperationErrorCallback(uint32_t ReturnValue)
 {
-  /* Prevent unused argument(s) compilation warning */
+  /* 防止未使用参数触发编译警告 */
   UNUSED(ReturnValue);
 
-  /* NOTE : This function Should not be modified, when the callback is needed,
-            the HAL_FLASH_OperationErrorCallback could be implemented in the user file
-   */ 
+  /* 注意：不应直接修改本弱函数实现；如需错误处理，请在用户文件中重新实现
+           HAL_FLASH_OperationErrorCallback()。
+   */
 }
 
 /**
   * @}
   */
 
-/** @defgroup FLASH_Exported_Functions_Group2 Peripheral Control functions 
- *  @brief   management functions 
+/** @defgroup FLASH_Exported_Functions_Group2 外设控制函数
+ *  @brief   控制与加解锁管理函数
  *
-@verbatim   
+@verbatim
  ===============================================================================
-                      ##### Peripheral Control functions #####
- ===============================================================================  
+                      ##### 外设控制函数 #####
+ ===============================================================================
     [..]
-    This subsection provides a set of functions allowing to control the FLASH 
-    memory operations.
+    本子组函数用于控制 FLASH 存储器的写保护锁与选项字节锁。
 
 @endverbatim
   * @{
   */
 
 /**
-  * @brief  Unlock the FLASH control register access
-  * @retval HAL Status
+  * @brief  解锁 FLASH 控制寄存器访问权限
+  * @retval HAL 状态
   */
 HAL_StatusTypeDef HAL_FLASH_Unlock(void)
 {
@@ -658,11 +637,11 @@ HAL_StatusTypeDef HAL_FLASH_Unlock(void)
 
   if(READ_BIT(FLASH->CR, FLASH_CR_LOCK) != RESET)
   {
-    /* Authorize the FLASH Registers access */
+    /* 依次写入硬件密钥序列以解锁 Bank1 FLASH 寄存器 */
     WRITE_REG(FLASH->KEYR, FLASH_KEY1);
     WRITE_REG(FLASH->KEYR, FLASH_KEY2);
 
-    /* Verify Flash is unlocked */
+    /* 校验是否已成功解锁 */
     if(READ_BIT(FLASH->CR, FLASH_CR_LOCK) != RESET)
     {
       status = HAL_ERROR;
@@ -671,11 +650,11 @@ HAL_StatusTypeDef HAL_FLASH_Unlock(void)
 #if defined(FLASH_BANK2_END)
   if(READ_BIT(FLASH->CR2, FLASH_CR2_LOCK) != RESET)
   {
-    /* Authorize the FLASH BANK2 Registers access */
+    /* 依次写入硬件密钥序列以解锁 Bank2 FLASH 寄存器 */
     WRITE_REG(FLASH->KEYR2, FLASH_KEY1);
     WRITE_REG(FLASH->KEYR2, FLASH_KEY2);
-    
-    /* Verify Flash BANK2 is unlocked */
+
+    /* 校验 Bank2 是否已成功解锁 */
     if(READ_BIT(FLASH->CR2, FLASH_CR2_LOCK) != RESET)
     {
       status = HAL_ERROR;
@@ -687,86 +666,86 @@ HAL_StatusTypeDef HAL_FLASH_Unlock(void)
 }
 
 /**
-  * @brief  Locks the FLASH control register access
-  * @retval HAL Status
+  * @brief  锁定 FLASH 控制寄存器访问权限
+  * @retval HAL 状态
   */
 HAL_StatusTypeDef HAL_FLASH_Lock(void)
 {
-  /* Set the LOCK Bit to lock the FLASH Registers access */
+  /* 置位 LOCK 位以锁定 Bank1 FLASH 寄存器 */
   SET_BIT(FLASH->CR, FLASH_CR_LOCK);
-  
+
 #if defined(FLASH_BANK2_END)
-  /* Set the LOCK Bit to lock the FLASH BANK2 Registers access */
+  /* 置位 Bank2 LOCK 位以锁定 Bank2 FLASH 寄存器 */
   SET_BIT(FLASH->CR2, FLASH_CR2_LOCK);
 
 #endif /* FLASH_BANK2_END */
-  return HAL_OK;  
+  return HAL_OK;
 }
 
 /**
-  * @brief  Unlock the FLASH Option Control Registers access.
-  * @retval HAL Status
+  * @brief  解锁 FLASH 选项字节控制寄存器访问权限。
+  * @retval HAL 状态
   */
 HAL_StatusTypeDef HAL_FLASH_OB_Unlock(void)
 {
   if (HAL_IS_BIT_CLR(FLASH->CR, FLASH_CR_OPTWRE))
   {
-    /* Authorizes the Option Byte register programming */
+    /* 写入选项字节密钥序列以允许选项字节编程 */
     WRITE_REG(FLASH->OPTKEYR, FLASH_OPTKEY1);
     WRITE_REG(FLASH->OPTKEYR, FLASH_OPTKEY2);
   }
   else
   {
     return HAL_ERROR;
-  }  
-  
-  return HAL_OK;  
+  }
+
+  return HAL_OK;
 }
 
 /**
-  * @brief  Lock the FLASH Option Control Registers access.
-  * @retval HAL Status 
+  * @brief  锁定 FLASH 选项字节控制寄存器访问权限。
+  * @retval HAL 状态
   */
 HAL_StatusTypeDef HAL_FLASH_OB_Lock(void)
 {
-  /* Clear the OPTWRE Bit to lock the FLASH Option Byte Registers access */
+  /* 清除 OPTWRE 位以禁止对选项字节寄存器的写访问 */
   CLEAR_BIT(FLASH->CR, FLASH_CR_OPTWRE);
-  
-  return HAL_OK;  
+
+  return HAL_OK;
 }
-  
+
 /**
-  * @brief  Launch the option byte loading.
-  * @note   This function will reset automatically the MCU.
-  * @retval None
+  * @brief  触发选项字节重载。
+  * @note   本函数会主动触发 MCU 系统复位，使新写入的选项字节生效。
+  * @retval 无
   */
 void HAL_FLASH_OB_Launch(void)
 {
-  /* Initiates a system reset request to launch the option byte loading */
+  /* 发起系统复位请求以重新加载选项字节 */
   HAL_NVIC_SystemReset();
 }
 
 /**
   * @}
-  */  
+  */
 
-/** @defgroup FLASH_Exported_Functions_Group3 Peripheral errors functions 
- *  @brief    Peripheral errors functions 
+/** @defgroup FLASH_Exported_Functions_Group3 外设错误查询函数
+ *  @brief    外设错误查询函数
  *
-@verbatim   
+@verbatim
  ===============================================================================
-                      ##### Peripheral Errors functions #####
- ===============================================================================  
+                      ##### 外设错误查询函数 #####
+ ===============================================================================
     [..]
-    This subsection permit to get in run-time errors of  the FLASH peripheral.
+    本子组函数用于在运行时获取 FLASH 外设发生的错误码。
 
 @endverbatim
   * @{
   */
 
 /**
-  * @brief  Get the specific FLASH error flag.
-  * @retval FLASH_ErrorCode The returned value can be:
+  * @brief  获取最近一次记录的 FLASH 错误码。
+  * @retval FLASH_ErrorCode 返回值为以下掩码的组合：
   *            @ref FLASH_Error_Codes
   */
 uint32_t HAL_FLASH_GetError(void)
@@ -787,50 +766,49 @@ uint32_t HAL_FLASH_GetError(void)
  */
 
 /**
-  * @brief  Program a half-word (16-bit) at a specified address.
-  * @param  Address specify the address to be programmed.
-  * @param  Data    specify the data to be programmed.
-  * @retval None
+  * @brief  在指定 Flash 地址写入一个半字（16 位）。
+  * @param  Address 指定待写入的目标地址。
+  * @param  Data    指定待写入的 16 位数据。
+  * @retval 无
   */
 static void FLASH_Program_HalfWord(uint32_t Address, uint16_t Data)
 {
-  /* Clean the error context */
+  /* 清除错误上下文 */
   pFlash.ErrorCode = HAL_FLASH_ERROR_NONE;
-  
+
 #if defined(FLASH_BANK2_END)
   if(Address <= FLASH_BANK1_END)
   {
 #endif /* FLASH_BANK2_END */
-    /* Proceed to program the new data */
+    /* 置位 Bank1 PG 位，准备写入新数据 */
     SET_BIT(FLASH->CR, FLASH_CR_PG);
 #if defined(FLASH_BANK2_END)
   }
   else
   {
-    /* Proceed to program the new data */
+    /* 置位 Bank2 PG 位，准备写入新数据 */
     SET_BIT(FLASH->CR2, FLASH_CR2_PG);
   }
 #endif /* FLASH_BANK2_END */
 
-  /* Write data in the address */
+  /* 向目标地址写入 16 位半字数据（触发硬件编程） */
   *(__IO uint16_t*)Address = Data;
 }
 
 /**
-  * @brief  Wait for a FLASH operation to complete.
-  * @param  Timeout  maximum flash operation timeout
-  * @retval HAL Status
+  * @brief  轮询等待 Bank1 上一次 FLASH 操作完成。
+  * @param  Timeout  操作最大超时时间（单位 ms，或 HAL_MAX_DELAY）
+  * @retval HAL 状态
   */
 HAL_StatusTypeDef FLASH_WaitForLastOperation(uint32_t Timeout)
 {
-  /* Wait for the FLASH operation to complete by polling on BUSY flag to be reset.
-     Even if the FLASH operation fails, the BUSY flag will be reset and an error
-     flag will be set */
-     
+  /* 通过轮询等待 BUSY 标志清零来判定 FLASH 操作完成。
+     即使操作失败，硬件也会清除 BUSY 并置位相应的错误标志。 */
+
   uint32_t tickstart = HAL_GetTick();
-     
-  while(__HAL_FLASH_GET_FLAG(FLASH_FLAG_BSY)) 
-  { 
+
+  while(__HAL_FLASH_GET_FLAG(FLASH_FLAG_BSY))
+  {
     if (Timeout != HAL_MAX_DELAY)
     {
       if((Timeout == 0U) || ((HAL_GetTick()-tickstart) > Timeout))
@@ -839,43 +817,42 @@ HAL_StatusTypeDef FLASH_WaitForLastOperation(uint32_t Timeout)
       }
     }
   }
-  
-  /* Check FLASH End of Operation flag  */
+
+  /* 检查 FLASH 操作结束标志 */
   if (__HAL_FLASH_GET_FLAG(FLASH_FLAG_EOP))
   {
-    /* Clear FLASH End of Operation pending bit */
+    /* 清除操作结束挂起位（写 1 清零） */
     __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_EOP);
   }
-  
-  if(__HAL_FLASH_GET_FLAG(FLASH_FLAG_WRPERR)  || 
-     __HAL_FLASH_GET_FLAG(FLASH_FLAG_OPTVERR) || 
+
+  if(__HAL_FLASH_GET_FLAG(FLASH_FLAG_WRPERR)  ||
+     __HAL_FLASH_GET_FLAG(FLASH_FLAG_OPTVERR) ||
      __HAL_FLASH_GET_FLAG(FLASH_FLAG_PGERR))
   {
-    /*Save the error code*/
+    /* 保存错误码并清除硬件错误标志 */
     FLASH_SetErrorCode();
     return HAL_ERROR;
   }
 
-  /* There is no error flag set */
+  /* 未检测到任何错误标志，操作成功 */
   return HAL_OK;
 }
 
 #if defined(FLASH_BANK2_END)
 /**
-  * @brief  Wait for a FLASH BANK2 operation to complete.
-  * @param  Timeout maximum flash operation timeout
-  * @retval HAL_StatusTypeDef HAL Status
+  * @brief  轮询等待 Bank2 上一次 FLASH 操作完成。
+  * @param  Timeout 操作最大超时时间（单位 ms，或 HAL_MAX_DELAY）
+  * @retval HAL_StatusTypeDef HAL 状态
   */
 HAL_StatusTypeDef FLASH_WaitForLastOperationBank2(uint32_t Timeout)
-{ 
-  /* Wait for the FLASH BANK2 operation to complete by polling on BUSY flag to be reset.
-     Even if the FLASH BANK2 operation fails, the BUSY flag will be reset and an error
-     flag will be set */
-     
+{
+  /* 通过轮询等待 Bank2 BUSY 标志清零来判定操作完成。
+     即使操作失败，硬件也会清除 BUSY 并置位相应的错误标志。 */
+
   uint32_t tickstart = HAL_GetTick();
-     
-  while(__HAL_FLASH_GET_FLAG(FLASH_FLAG_BSY_BANK2)) 
-  { 
+
+  while(__HAL_FLASH_GET_FLAG(FLASH_FLAG_BSY_BANK2))
+  {
     if (Timeout != HAL_MAX_DELAY)
     {
       if((Timeout == 0U) || ((HAL_GetTick()-tickstart) > Timeout))
@@ -884,35 +861,35 @@ HAL_StatusTypeDef FLASH_WaitForLastOperationBank2(uint32_t Timeout)
       }
     }
   }
-  
-  /* Check FLASH End of Operation flag  */
+
+  /* 检查 Bank2 操作结束标志 */
   if (__HAL_FLASH_GET_FLAG(FLASH_FLAG_EOP_BANK2))
   {
-    /* Clear FLASH End of Operation pending bit */
+    /* 清除 Bank2 操作结束挂起位 */
     __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_EOP_BANK2);
   }
 
   if(__HAL_FLASH_GET_FLAG(FLASH_FLAG_WRPERR_BANK2) || __HAL_FLASH_GET_FLAG(FLASH_FLAG_PGERR_BANK2))
   {
-    /*Save the error code*/
+    /* 保存错误码并清除硬件错误标志 */
     FLASH_SetErrorCode();
     return HAL_ERROR;
   }
 
-  /* If there is an error flag set */
+  /* 未检测到错误标志，操作成功 */
   return HAL_OK;
-  
+
 }
 #endif /* FLASH_BANK2_END */
 
 /**
-  * @brief  Set the specific FLASH error flag.
-  * @retval None
+  * @brief  将硬件 FLASH 错误标志映射保存到 pFlash.ErrorCode 并清除挂起标志。
+  * @retval 无
   */
 static void FLASH_SetErrorCode(void)
 {
   uint32_t flags = 0U;
-  
+
 #if defined(FLASH_BANK2_END)
   if(__HAL_FLASH_GET_FLAG(FLASH_FLAG_WRPERR) || __HAL_FLASH_GET_FLAG(FLASH_FLAG_WRPERR_BANK2))
 #else
@@ -945,9 +922,9 @@ static void FLASH_SetErrorCode(void)
   __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_OPTVERR);
   }
 
-  /* Clear FLASH error pending bits */
+  /* 清除 FLASH 错误挂起标志位 */
   __HAL_FLASH_CLEAR_FLAG(flags);
-}  
+}
 /**
   * @}
   */
@@ -961,4 +938,3 @@ static void FLASH_SetErrorCode(void)
 /**
   * @}
   */
-

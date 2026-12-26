@@ -2,7 +2,9 @@
   ******************************************************************************
   * @file    stm32f1xx_hal_dac_ex.h
   * @author  MCD Application Team
-  * @brief   Header file of DAC HAL Extended module.
+  * @brief   DAC HAL 扩展模块头文件。
+  *          @note 仅大容量/超大容量/互联型（如 STM32F103VET6）及 F100 系列具备
+  *                硬件 DAC 外设；STM32F103C8T6（中容量）无硬件 DAC。
   ******************************************************************************
   * @attention
   *
@@ -16,7 +18,7 @@
   ******************************************************************************
   */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 防止递归包含 ---------------------------------------------------------------*/
 #ifndef STM32F1xx_HAL_DAC_EX_H
 #define STM32F1xx_HAL_DAC_EX_H
 
@@ -28,7 +30,7 @@ extern "C" {
   * @{
   */
 
-/* Includes ------------------------------------------------------------------*/
+/* 包含头文件 -----------------------------------------------------------------*/
 #include "stm32f1xx_hal_def.h"
 
 #if defined(DAC)
@@ -37,93 +39,127 @@ extern "C" {
   * @{
   */
 
-/* Exported types ------------------------------------------------------------*/
+/* 导出类型 -------------------------------------------------------------------*/
 
 /**
-  * @brief  HAL State structures definition
+  * @brief  HAL 状态结构体定义
   */
 
-/* Exported constants --------------------------------------------------------*/
+/* 导出常量 -------------------------------------------------------------------*/
 
-/** @defgroup DACEx_Exported_Constants DACEx Exported Constants
+/** @defgroup DACEx_Exported_Constants DACEx 导出常量
   * @{
   */
 
-/** @defgroup DACEx_lfsrunmask_triangleamplitude DACEx lfsrunmask triangle amplitude
+/** @defgroup DACEx_lfsrunmask_triangleamplitude DACEx LFSR 掩码与三角波幅值
   * @{
   */
-#define DAC_LFSRUNMASK_BIT0                0x00000000UL                                                        /*!< Unmask DAC channel LFSR bit0 for noise wave generation */
-#define DAC_LFSRUNMASK_BITS1_0             (                                                   DAC_CR_MAMP1_0) /*!< Unmask DAC channel LFSR bit[1:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS2_0             (                                  DAC_CR_MAMP1_1                 ) /*!< Unmask DAC channel LFSR bit[2:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS3_0             (                                  DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0) /*!< Unmask DAC channel LFSR bit[3:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS4_0             (                 DAC_CR_MAMP1_2                                  ) /*!< Unmask DAC channel LFSR bit[4:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS5_0             (                 DAC_CR_MAMP1_2                  | DAC_CR_MAMP1_0) /*!< Unmask DAC channel LFSR bit[5:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS6_0             (                 DAC_CR_MAMP1_2 | DAC_CR_MAMP1_1                 ) /*!< Unmask DAC channel LFSR bit[6:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS7_0             (                 DAC_CR_MAMP1_2 | DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0) /*!< Unmask DAC channel LFSR bit[7:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS8_0             (DAC_CR_MAMP1_3                                                   ) /*!< Unmask DAC channel LFSR bit[8:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS9_0             (DAC_CR_MAMP1_3                                   | DAC_CR_MAMP1_0) /*!< Unmask DAC channel LFSR bit[9:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS10_0            (DAC_CR_MAMP1_3                  | DAC_CR_MAMP1_1                 ) /*!< Unmask DAC channel LFSR bit[10:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS11_0            (DAC_CR_MAMP1_3                  | DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0) /*!< Unmask DAC channel LFSR bit[11:0] for noise wave generation */
-#define DAC_TRIANGLEAMPLITUDE_1            0x00000000UL                                                        /*!< Select max triangle amplitude of 1 */
-#define DAC_TRIANGLEAMPLITUDE_3            (                                                   DAC_CR_MAMP1_0) /*!< Select max triangle amplitude of 3 */
-#define DAC_TRIANGLEAMPLITUDE_7            (                                  DAC_CR_MAMP1_1                 ) /*!< Select max triangle amplitude of 7 */
-#define DAC_TRIANGLEAMPLITUDE_15           (                                  DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0) /*!< Select max triangle amplitude of 15 */
-#define DAC_TRIANGLEAMPLITUDE_31           (                 DAC_CR_MAMP1_2                                  ) /*!< Select max triangle amplitude of 31 */
-#define DAC_TRIANGLEAMPLITUDE_63           (                 DAC_CR_MAMP1_2                  | DAC_CR_MAMP1_0) /*!< Select max triangle amplitude of 63 */
-#define DAC_TRIANGLEAMPLITUDE_127          (                 DAC_CR_MAMP1_2 | DAC_CR_MAMP1_1                 ) /*!< Select max triangle amplitude of 127 */
-#define DAC_TRIANGLEAMPLITUDE_255          (                 DAC_CR_MAMP1_2 | DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0) /*!< Select max triangle amplitude of 255 */
-#define DAC_TRIANGLEAMPLITUDE_511          (DAC_CR_MAMP1_3                                                   ) /*!< Select max triangle amplitude of 511 */
-#define DAC_TRIANGLEAMPLITUDE_1023         (DAC_CR_MAMP1_3                                   | DAC_CR_MAMP1_0) /*!< Select max triangle amplitude of 1023 */
-#define DAC_TRIANGLEAMPLITUDE_2047         (DAC_CR_MAMP1_3                  | DAC_CR_MAMP1_1                 ) /*!< Select max triangle amplitude of 2047 */
-#define DAC_TRIANGLEAMPLITUDE_4095         (DAC_CR_MAMP1_3                  | DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0) /*!< Select max triangle amplitude of 4095 */
+/** @brief 噪声波生成：取消屏蔽 DAC 通道 LFSR 的第 0 位（bit0） */
+#define DAC_LFSRUNMASK_BIT0                0x00000000UL
+/** @brief 噪声波生成：取消屏蔽 DAC 通道 LFSR 的位 [1:0] */
+#define DAC_LFSRUNMASK_BITS1_0             (                                                   DAC_CR_MAMP1_0)
+/** @brief 噪声波生成：取消屏蔽 DAC 通道 LFSR 的位 [2:0] */
+#define DAC_LFSRUNMASK_BITS2_0             (                                  DAC_CR_MAMP1_1                 )
+/** @brief 噪声波生成：取消屏蔽 DAC 通道 LFSR 的位 [3:0] */
+#define DAC_LFSRUNMASK_BITS3_0             (                                  DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0)
+/** @brief 噪声波生成：取消屏蔽 DAC 通道 LFSR 的位 [4:0] */
+#define DAC_LFSRUNMASK_BITS4_0             (                 DAC_CR_MAMP1_2                                  )
+/** @brief 噪声波生成：取消屏蔽 DAC 通道 LFSR 的位 [5:0] */
+#define DAC_LFSRUNMASK_BITS5_0             (                 DAC_CR_MAMP1_2                  | DAC_CR_MAMP1_0)
+/** @brief 噪声波生成：取消屏蔽 DAC 通道 LFSR 的位 [6:0] */
+#define DAC_LFSRUNMASK_BITS6_0             (                 DAC_CR_MAMP1_2 | DAC_CR_MAMP1_1                 )
+/** @brief 噪声波生成：取消屏蔽 DAC 通道 LFSR 的位 [7:0] */
+#define DAC_LFSRUNMASK_BITS7_0             (                 DAC_CR_MAMP1_2 | DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0)
+/** @brief 噪声波生成：取消屏蔽 DAC 通道 LFSR 的位 [8:0] */
+#define DAC_LFSRUNMASK_BITS8_0             (DAC_CR_MAMP1_3                                                   )
+/** @brief 噪声波生成：取消屏蔽 DAC 通道 LFSR 的位 [9:0] */
+#define DAC_LFSRUNMASK_BITS9_0             (DAC_CR_MAMP1_3                                   | DAC_CR_MAMP1_0)
+/** @brief 噪声波生成：取消屏蔽 DAC 通道 LFSR 的位 [10:0] */
+#define DAC_LFSRUNMASK_BITS10_0            (DAC_CR_MAMP1_3                  | DAC_CR_MAMP1_1                 )
+/** @brief 噪声波生成：取消屏蔽 DAC 通道 LFSR 的位 [11:0] */
+#define DAC_LFSRUNMASK_BITS11_0            (DAC_CR_MAMP1_3                  | DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0)
+/** @brief 三角波生成：选择最大幅值为 1 */
+#define DAC_TRIANGLEAMPLITUDE_1            0x00000000UL
+/** @brief 三角波生成：选择最大幅值为 3 */
+#define DAC_TRIANGLEAMPLITUDE_3            (                                                   DAC_CR_MAMP1_0)
+/** @brief 三角波生成：选择最大幅值为 7 */
+#define DAC_TRIANGLEAMPLITUDE_7            (                                  DAC_CR_MAMP1_1                 )
+/** @brief 三角波生成：选择最大幅值为 15 */
+#define DAC_TRIANGLEAMPLITUDE_15           (                                  DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0)
+/** @brief 三角波生成：选择最大幅值为 31 */
+#define DAC_TRIANGLEAMPLITUDE_31           (                 DAC_CR_MAMP1_2                                  )
+/** @brief 三角波生成：选择最大幅值为 63 */
+#define DAC_TRIANGLEAMPLITUDE_63           (                 DAC_CR_MAMP1_2                  | DAC_CR_MAMP1_0)
+/** @brief 三角波生成：选择最大幅值为 127 */
+#define DAC_TRIANGLEAMPLITUDE_127          (                 DAC_CR_MAMP1_2 | DAC_CR_MAMP1_1                 )
+/** @brief 三角波生成：选择最大幅值为 255 */
+#define DAC_TRIANGLEAMPLITUDE_255          (                 DAC_CR_MAMP1_2 | DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0)
+/** @brief 三角波生成：选择最大幅值为 511 */
+#define DAC_TRIANGLEAMPLITUDE_511          (DAC_CR_MAMP1_3                                                   )
+/** @brief 三角波生成：选择最大幅值为 1023 */
+#define DAC_TRIANGLEAMPLITUDE_1023         (DAC_CR_MAMP1_3                                   | DAC_CR_MAMP1_0)
+/** @brief 三角波生成：选择最大幅值为 2047 */
+#define DAC_TRIANGLEAMPLITUDE_2047         (DAC_CR_MAMP1_3                  | DAC_CR_MAMP1_1                 )
+/** @brief 三角波生成：选择最大幅值为 4095 */
+#define DAC_TRIANGLEAMPLITUDE_4095         (DAC_CR_MAMP1_3                  | DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0)
 
 /**
   * @}
   */
 
-/** @defgroup DACEx_trigger_selection DAC trigger selection
+/** @defgroup DACEx_trigger_selection DAC 触发源选择
   * @{
   */
-#define DAC_TRIGGER_NONE                   0x00000000U            /*!< Conversion is automatic once the DAC1_DHRxxxx register
-                                                                       has been loaded, and not by external trigger */
-#define DAC_TRIGGER_T6_TRGO                ((uint32_t)                                                    DAC_CR_TEN1)  /*!< TIM6 TRGO selected as external conversion trigger for DAC channel */
-#define DAC_TRIGGER_T7_TRGO                ((uint32_t)(                 DAC_CR_TSEL1_1                  | DAC_CR_TEN1)) /*!< TIM7 TRGO selected as external conversion trigger for DAC channel */
-#define DAC_TRIGGER_T2_TRGO                ((uint32_t)(DAC_CR_TSEL1_2                                   | DAC_CR_TEN1)) /*!< TIM2 TRGO selected as external conversion trigger for DAC channel */
-#define DAC_TRIGGER_T4_TRGO                ((uint32_t)(DAC_CR_TSEL1_2                  | DAC_CR_TSEL1_0 | DAC_CR_TEN1)) /*!< TIM4 TRGO selected as external conversion trigger for DAC channel */
-#define DAC_TRIGGER_EXT_IT9                ((uint32_t)(DAC_CR_TSEL1_2 | DAC_CR_TSEL1_1                  | DAC_CR_TEN1)) /*!< EXTI Line9 event selected as external conversion trigger for DAC channel */
-#define DAC_TRIGGER_SOFTWARE               ((uint32_t)(DAC_CR_TSEL1                                     | DAC_CR_TEN1)) /*!< Conversion started by software trigger for DAC channel */
+/** @brief 无外部触发：写入 DAC1_DHRxxxx 寄存器后自动开始转换 */
+#define DAC_TRIGGER_NONE                   0x00000000U
+/** @brief 选择 TIM6 TRGO 作为 DAC 通道的外部转换触发源 */
+#define DAC_TRIGGER_T6_TRGO                ((uint32_t)                                                    DAC_CR_TEN1)
+/** @brief 选择 TIM7 TRGO 作为 DAC 通道的外部转换触发源 */
+#define DAC_TRIGGER_T7_TRGO                ((uint32_t)(                 DAC_CR_TSEL1_1                  | DAC_CR_TEN1))
+/** @brief 选择 TIM2 TRGO 作为 DAC 通道的外部转换触发源 */
+#define DAC_TRIGGER_T2_TRGO                ((uint32_t)(DAC_CR_TSEL1_2                                   | DAC_CR_TEN1))
+/** @brief 选择 TIM4 TRGO 作为 DAC 通道的外部转换触发源 */
+#define DAC_TRIGGER_T4_TRGO                ((uint32_t)(DAC_CR_TSEL1_2                  | DAC_CR_TSEL1_0 | DAC_CR_TEN1))
+/** @brief 选择 EXTI9 事件作为 DAC 通道的外部转换触发源 */
+#define DAC_TRIGGER_EXT_IT9                ((uint32_t)(DAC_CR_TSEL1_2 | DAC_CR_TSEL1_1                  | DAC_CR_TEN1))
+/** @brief 选择软件触发作为 DAC 通道的转换触发源 */
+#define DAC_TRIGGER_SOFTWARE               ((uint32_t)(DAC_CR_TSEL1                                     | DAC_CR_TEN1))
 
 #if defined (STM32F101xE) || defined (STM32F101xG) || defined (STM32F103xE) || defined (STM32F103xG)
-/* For STM32F10x high-density and XL-density devices: TIM8 */
-#define DAC_TRIGGER_T8_TRGO                ((uint32_t)                                   DAC_CR_TSEL1_0 | DAC_CR_TEN1)  /*!< TIM8 TRGO selected as external conversion trigger for DAC channel */
+/* 适用于 STM32F10x 大容量和超大容量器件：TIM8 */
+/** @brief 选择 TIM8 TRGO 作为 DAC 通道的外部转换触发源 */
+#define DAC_TRIGGER_T8_TRGO                ((uint32_t)                                   DAC_CR_TSEL1_0 | DAC_CR_TEN1)
 #endif /* STM32F101xE || STM32F101xG || STM32F103xE || STM32F103xG */
 
 #if defined (STM32F100xB) || defined (STM32F100xE) || defined (STM32F105xC) || defined (STM32F107xC)
-/* For STM32F10x connectivity line devices and STM32F100x devices: TIM3 */
-#define DAC_TRIGGER_T3_TRGO                ((uint32_t)                                   DAC_CR_TSEL1_0 | DAC_CR_TEN1)  /*!< TIM3 TRGO selected as external conversion trigger for DAC channel */
+/* 适用于 STM32F10x 互联型器件和 STM32F100x 器件：TIM3 */
+/** @brief 选择 TIM3 TRGO 作为 DAC 通道的外部转换触发源 */
+#define DAC_TRIGGER_T3_TRGO                ((uint32_t)                                   DAC_CR_TSEL1_0 | DAC_CR_TEN1)
 #endif /* STM32F100xB || STM32F100xE || STM32F105xC || STM32F107xC */
 
-/* Availability of trigger from TIM5 and TIM15:                               */
-/*  - For STM32F10x value line devices STM32F100xB:                           */
-/*    trigger from TIM15 is available, TIM5 not available.                    */
-/*  - For STM32F10x value line devices STM32F100xE:                           */
-/*    trigger from TIM15 and TIM5 are both available,                         */
-/*    selection depends on remap (with TIM5 as default configuration).        */
-/*  - Other STM32F1 devices:                                                  */
-/*    trigger from TIM5 is available, TIM15 not  available.                   */
+/* TIM5 与 TIM15 触发源的可用性说明：                                            */
+/*  - STM32F10x 超值型器件 STM32F100xB：                                       */
+/*    支持 TIM15 触发，无 TIM5 触发。                                           */
+/*  - STM32F10x 超值型器件 STM32F100xE：                                       */
+/*    同时支持 TIM15 和 TIM5 触发，具体取决于重映射配置（默认为 TIM5）。        */
+/*  - 其他 STM32F1 器件：                                                      */
+/*    支持 TIM5 触发，无 TIM15 触发。                                           */
 #if defined (STM32F100xB)
-#define DAC_TRIGGER_T15_TRGO               ((uint32_t)(                 DAC_CR_TSEL1_1 | DAC_CR_TSEL1_0 | DAC_CR_TEN1)) /*!< TIM15 TRGO selected as external conversion trigger for DAC channel */
+/** @brief 选择 TIM15 TRGO 作为 DAC 通道的外部转换触发源 */
+#define DAC_TRIGGER_T15_TRGO               ((uint32_t)(                 DAC_CR_TSEL1_1 | DAC_CR_TSEL1_0 | DAC_CR_TEN1))
 #else
 
-#define DAC_TRIGGER_T5_TRGO                ((uint32_t)(                 DAC_CR_TSEL1_1 | DAC_CR_TSEL1_0 | DAC_CR_TEN1)) /*!< TIM5 TRGO selected as external conversion trigger for DAC channel */
+/** @brief 选择 TIM5 TRGO 作为 DAC 通道的外部转换触发源 */
+#define DAC_TRIGGER_T5_TRGO                ((uint32_t)(                 DAC_CR_TSEL1_1 | DAC_CR_TSEL1_0 | DAC_CR_TEN1))
 
 #if defined (STM32F100xE)
-/*!< DAC trigger availability depending on STM32F1 devices:
-     For STM32F100x high-density value line devices, the TIM15 TRGO event can be selected
-     as replacement of TIM5 TRGO if the MISC_REMAP bit in the AFIO_MAPR2 register is set.
-     Refer to macro "__HAL_AFIO_REMAP_MISC_ENABLE()/__HAL_AFIO_REMAP_MISC_DISABLE()".
-     Otherwise, TIM5 TRGO is used and TIM15 TRGO is not used (default case).
-     For more details please refer to the AFIO section. */
+/** @brief DAC 触发源可用性取决于 STM32F1 器件型号：
+  *        对于 STM32F100x 大容量超值型器件，若置位 AFIO_MAPR2 寄存器中的 MISC_REMAP 位，
+  *        则可选用 TIM15 TRGO 事件替代 TIM5 TRGO。
+  *        参见宏 "__HAL_AFIO_REMAP_MISC_ENABLE() / __HAL_AFIO_REMAP_MISC_DISABLE()"。
+  *        否则使用 TIM5 TRGO，不使用 TIM15 TRGO（默认情况）。
+  *        更多详情请参阅 AFIO 相关章节。
+  */
 #define DAC_TRIGGER_T15_TRGO    DAC_TRIGGER_T5_TRGO
 #endif /* STM32F100xE */
 
@@ -137,12 +173,12 @@ extern "C" {
   * @}
   */
 
-/* Exported macro ------------------------------------------------------------*/
+/* 导出宏 ---------------------------------------------------------------------*/
 
 
-/* Private macro -------------------------------------------------------------*/
+/* 私有宏 ---------------------------------------------------------------------*/
 
-/** @defgroup DACEx_Private_Macros DACEx Private Macros
+/** @defgroup DACEx_Private_Macros DACEx 私有宏
   * @{
   */
 #if defined (STM32F101xE) || defined (STM32F101xG) || defined (STM32F103xE) || defined (STM32F103xG)
@@ -207,8 +243,8 @@ extern "C" {
   * @}
   */
 
-/* Exported functions --------------------------------------------------------*/
-/* Extended features functions ***********************************************/
+/* 导出函数 -------------------------------------------------------------------*/
+/* 扩展功能函数 ****************************************************************/
 
 /** @addtogroup DACEx_Exported_Functions
   * @{
@@ -217,7 +253,7 @@ extern "C" {
 /** @addtogroup DACEx_Exported_Functions_Group2
   * @{
   */
-/* IO operation functions *****************************************************/
+/* IO 操作函数 *****************************************************************/
 
 HAL_StatusTypeDef HAL_DACEx_TriangleWaveGenerate(DAC_HandleTypeDef *hdac, uint32_t Channel, uint32_t Amplitude);
 HAL_StatusTypeDef HAL_DACEx_NoiseWaveGenerate(DAC_HandleTypeDef *hdac, uint32_t Channel, uint32_t Amplitude);
@@ -250,7 +286,7 @@ void HAL_DACEx_DMAUnderrunCallbackCh2(DAC_HandleTypeDef *hdac);
   */
 
 /* DAC_DMAConvCpltCh2 / DAC_DMAErrorCh2 / DAC_DMAHalfConvCpltCh2 */
-/* are called by HAL_DAC_Start_DMA */
+/* 由 HAL_DAC_Start_DMA 绑定并回调 */
 void DAC_DMAConvCpltCh2(DMA_HandleTypeDef *hdma);
 void DAC_DMAErrorCh2(DMA_HandleTypeDef *hdma);
 void DAC_DMAHalfConvCpltCh2(DMA_HandleTypeDef *hdma);
