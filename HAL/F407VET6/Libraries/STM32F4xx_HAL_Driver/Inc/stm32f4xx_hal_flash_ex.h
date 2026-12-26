@@ -2,7 +2,18 @@
   ******************************************************************************
   * @file    stm32f4xx_hal_flash_ex.h
   * @author  MCD Application Team
-  * @brief   Header file of FLASH HAL Extension module.
+  * @brief   FLASH HAL 扩展模块头文件。
+  * @note    【STM32F407VET6 Flash 非均匀扇区布局（512KB，共 8 个有效扇区）】
+  *          F407 按非均匀**扇区（Sector）**擦除（非 F1 的 1KB/2KB 均匀页）：
+  *          - Sector 0~3：各 **16KB**（0x08000000 ~ 0x0800FFFF）
+  *          - Sector 4  ：**64KB**   （0x08010000 ~ 0x0801FFFF）
+  *          - Sector 5~7：各 **128KB**（0x08020000 ~ 0x0807FFFF）
+  *          @warning 本文件为 `STM32F407xx` 通用定义，虽定义了 Sector 0~11，但
+  *                   **F407VET6 仅 512KB（有效扇区为 Sector 0~7）**；Sector 8~11 仅存在于
+  *                   1MB 型号（如 F407VGT6）。168MHz @ 3.3V 运行需配置 `FLASH_LATENCY_5`
+  *                   并开启 Prefetch / ICache / DCache。
+  *          @note    本头文件仅翻译公共段与 `STM32F407xx` 生效分支，双 Bank（F429/F439 等
+  *                   2MB 型号）及其他系列死分支保留原文。
   ******************************************************************************
   * @attention
   *
@@ -15,7 +26,7 @@
   ******************************************************************************
   */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 防止递归包含 ---------------------------------------------------------------*/
 #ifndef __STM32F4xx_HAL_FLASH_EX_H
 #define __STM32F4xx_HAL_FLASH_EX_H
 
@@ -23,7 +34,7 @@
 extern "C" {
 #endif
 
-/* Includes ------------------------------------------------------------------*/
+/* 包含文件 -------------------------------------------------------------------*/
 #include "stm32f4xx_hal_def.h"
 
 /** @addtogroup STM32F4xx_HAL_Driver
@@ -34,57 +45,58 @@ extern "C" {
   * @{
   */
 
-/* Exported types ------------------------------------------------------------*/
-/** @defgroup FLASHEx_Exported_Types FLASH Exported Types
+/* 导出类型 -------------------------------------------------------------------*/
+/** @defgroup FLASHEx_Exported_Types FLASH 导出类型
   * @{
   */
 
 /**
-  * @brief  FLASH Erase structure definition
+  * @brief  FLASH 擦除配置结构体定义
   */
 typedef struct
 {
-  uint32_t TypeErase;   /*!< Mass erase or sector Erase.
-                             This parameter can be a value of @ref FLASHEx_Type_Erase */
+  uint32_t TypeErase;   /*!< 擦除类型：整片擦除或按扇区擦除。
+                             参数取值：@ref FLASHEx_Type_Erase。 */
 
-  uint32_t Banks;       /*!< Select banks to erase when Mass erase is enabled.
-                             This parameter must be a value of @ref FLASHEx_Banks */
+  uint32_t Banks;       /*!< 整片擦除时选择的 Bank（F407 为单 Bank，固定填 FLASH_BANK_1）。
+                             参数取值：@ref FLASHEx_Banks。 */
 
-  uint32_t Sector;      /*!< Initial FLASH sector to erase when Mass erase is disabled
-                             This parameter must be a value of @ref FLASHEx_Sectors */
+  uint32_t Sector;      /*!< 按扇区擦除时的起始扇区编号（非均匀扇区：0~3 为 16KB，4 为 64KB，5~7 为 128KB）。
+                             参数取值：@ref FLASHEx_Sectors。
+                             @warning F407VET6（512KB）有效扇区仅 Sector 0~7。 */
 
-  uint32_t NbSectors;   /*!< Number of sectors to be erased.
-                             This parameter must be a value between 1 and (max number of sectors - value of Initial sector)*/
+  uint32_t NbSectors;   /*!< 连续待擦除的扇区个数。
+                             取值范围：1 ~ (最大扇区数 - 起始扇区号)。 */
 
-  uint32_t VoltageRange;/*!< The device voltage range which defines the erase parallelism
-                             This parameter must be a value of @ref FLASHEx_Voltage_Range */
+  uint32_t VoltageRange;/*!< 芯片供电电压范围，决定擦除/编程并行度（3.3V 常用 FLASH_VOLTAGE_RANGE_3）。
+                             参数取值：@ref FLASHEx_Voltage_Range。 */
 
 } FLASH_EraseInitTypeDef;
 
 /**
-  * @brief  FLASH Option Bytes Program structure definition
+  * @brief  FLASH 选项字节（Option Bytes）编程结构体定义
   */
 typedef struct
 {
-  uint32_t OptionType;   /*!< Option byte to be configured.
-                              This parameter can be a value of @ref FLASHEx_Option_Type */
+  uint32_t OptionType;   /*!< 待配置的选项字节类型。
+                              参数取值：@ref FLASHEx_Option_Type。 */
 
-  uint32_t WRPState;     /*!< Write protection activation or deactivation.
-                              This parameter can be a value of @ref FLASHEx_WRP_State */
+  uint32_t WRPState;     /*!< 写保护激活或关闭。
+                              参数取值：@ref FLASHEx_WRP_State。 */
 
-  uint32_t WRPSector;         /*!< Specifies the sector(s) to be write protected.
-                              The value of this parameter depend on device used within the same series */
+  uint32_t WRPSector;         /*!< 指定需设置写保护的扇区掩码（F407 参见 @ref FLASHEx_Option_Bytes_Write_Protection）。 */
 
-  uint32_t Banks;        /*!< Select banks for WRP activation/deactivation of all sectors.
-                              This parameter must be a value of @ref FLASHEx_Banks */
+  uint32_t Banks;        /*!< 选择整 Bank WRP 生效的 Bank（F407 固定为 FLASH_BANK_1）。
+                              参数取值：@ref FLASHEx_Banks。 */
 
-  uint32_t RDPLevel;     /*!< Set the read protection level.
-                              This parameter can be a value of @ref FLASHEx_Option_Bytes_Read_Protection */
+  uint32_t RDPLevel;     /*!< 设置读保护等级。
+                              参数取值：@ref FLASHEx_Option_Bytes_Read_Protection。
+                              @warning 启用 OB_RDP_LEVEL_2 后将永久锁定调试口且不可回退！ */
 
-  uint32_t BORLevel;     /*!< Set the BOR Level.
-                              This parameter can be a value of @ref FLASHEx_BOR_Reset_Level */
+  uint32_t BORLevel;     /*!< 设置掉电复位（BOR）电压阈值等级。
+                              参数取值：@ref FLASHEx_BOR_Reset_Level。 */
 
-  uint8_t  USERConfig;   /*!< Program the FLASH User Option Byte: IWDG_SW / RST_STOP / RST_STDBY. */
+  uint8_t  USERConfig;   /*!< 编程用户选项字节：IWDG_SW / RST_STOP / RST_STDBY。 */
 
 } FLASH_OBProgramInitTypeDef;
 
@@ -135,98 +147,122 @@ typedef struct
   * @}
   */
 
-/* Exported constants --------------------------------------------------------*/
+/* 导出常量 -------------------------------------------------------------------*/
 
-/** @defgroup FLASHEx_Exported_Constants FLASH Exported Constants
+/** @defgroup FLASHEx_Exported_Constants FLASH 导出常量
   * @{
   */
 
-/** @defgroup FLASHEx_Type_Erase FLASH Type Erase
+/** @defgroup FLASHEx_Type_Erase FLASH 擦除类型
   * @{
   */
-#define FLASH_TYPEERASE_SECTORS         0x00000000U  /*!< Sectors erase only          */
-#define FLASH_TYPEERASE_MASSERASE       0x00000001U  /*!< Flash Mass erase activation */
+/** @brief 仅按扇区擦除 */
+#define FLASH_TYPEERASE_SECTORS         0x00000000U
+/** @brief Flash 整片擦除（Mass Erase） */
+#define FLASH_TYPEERASE_MASSERASE       0x00000001U
 /**
   * @}
   */
 
-/** @defgroup FLASHEx_Voltage_Range FLASH Voltage Range
+/** @defgroup FLASHEx_Voltage_Range FLASH 供电电压范围
   * @{
   */
-#define FLASH_VOLTAGE_RANGE_1        0x00000000U  /*!< Device operating range: 1.8V to 2.1V                */
-#define FLASH_VOLTAGE_RANGE_2        0x00000001U  /*!< Device operating range: 2.1V to 2.7V                */
-#define FLASH_VOLTAGE_RANGE_3        0x00000002U  /*!< Device operating range: 2.7V to 3.6V                */
-#define FLASH_VOLTAGE_RANGE_4        0x00000003U  /*!< Device operating range: 2.7V to 3.6V + External Vpp */
+/** @brief 供电范围 1.8V~2.1V（按字节 8 位并行度擦写） */
+#define FLASH_VOLTAGE_RANGE_1        0x00000000U
+/** @brief 供电范围 2.1V~2.7V（按半字 16 位并行度擦写） */
+#define FLASH_VOLTAGE_RANGE_2        0x00000001U
+/** @brief 供电范围 2.7V~3.6V（常规 3.3V 供电首选，按字 32 位并行度擦写） */
+#define FLASH_VOLTAGE_RANGE_3        0x00000002U
+/** @brief 供电范围 2.7V~3.6V + 外部 Vpp（按双字 64 位并行度擦写） */
+#define FLASH_VOLTAGE_RANGE_4        0x00000003U
 /**
   * @}
   */
 
-/** @defgroup FLASHEx_WRP_State FLASH WRP State
+/** @defgroup FLASHEx_WRP_State FLASH 写保护状态
   * @{
   */
-#define OB_WRPSTATE_DISABLE       0x00000000U  /*!< Disable the write protection of the desired bank 1 sectors */
-#define OB_WRPSTATE_ENABLE        0x00000001U  /*!< Enable the write protection of the desired bank 1 sectors  */
+/** @brief 禁用目标 Bank 1 扇区的写保护 */
+#define OB_WRPSTATE_DISABLE       0x00000000U
+/** @brief 使能目标 Bank 1 扇区的写保护 */
+#define OB_WRPSTATE_ENABLE        0x00000001U
 /**
   * @}
   */
 
-/** @defgroup FLASHEx_Option_Type FLASH Option Type
+/** @defgroup FLASHEx_Option_Type FLASH 选项字节类型
   * @{
   */
-#define OPTIONBYTE_WRP        0x00000001U  /*!< WRP option byte configuration  */
-#define OPTIONBYTE_RDP        0x00000002U  /*!< RDP option byte configuration  */
-#define OPTIONBYTE_USER       0x00000004U  /*!< USER option byte configuration */
-#define OPTIONBYTE_BOR        0x00000008U  /*!< BOR option byte configuration  */
+/** @brief WRP 写保护选项字节配置 */
+#define OPTIONBYTE_WRP        0x00000001U
+/** @brief RDP 读保护选项字节配置 */
+#define OPTIONBYTE_RDP        0x00000002U
+/** @brief USER 用户选项字节配置 */
+#define OPTIONBYTE_USER       0x00000004U
+/** @brief BOR 掉电复位选项字节配置 */
+#define OPTIONBYTE_BOR        0x00000008U
 /**
   * @}
   */
 
-/** @defgroup FLASHEx_Option_Bytes_Read_Protection FLASH Option Bytes Read Protection
+/** @defgroup FLASHEx_Option_Bytes_Read_Protection FLASH 选项字节读保护等级
   * @{
   */
+/** @brief 读保护等级 0（无保护，可自由调试和读写） */
 #define OB_RDP_LEVEL_0   ((uint8_t)0xAA)
+/** @brief 读保护等级 1（启用读保护，退回等级 0 会自动触发整片擦除） */
 #define OB_RDP_LEVEL_1   ((uint8_t)0x55)
-#define OB_RDP_LEVEL_2   ((uint8_t)0xCC) /*!< Warning: When enabling read protection level 2 
-                                              it s no more possible to go back to level 1 or 0 */
+/** @brief 读保护等级 2（警告：永久生效，无法再退回等级 1 或等级 0！） */
+#define OB_RDP_LEVEL_2   ((uint8_t)0xCC)
 /**
   * @}
   */
 
-/** @defgroup FLASHEx_Option_Bytes_IWatchdog FLASH Option Bytes IWatchdog
+/** @defgroup FLASHEx_Option_Bytes_IWatchdog FLASH 选项字节独立看门狗
   * @{
   */
-#define OB_IWDG_SW                     ((uint8_t)0x20)  /*!< Software IWDG selected */
-#define OB_IWDG_HW                     ((uint8_t)0x00)  /*!< Hardware IWDG selected */
+/** @brief 软件开启 IWDG */
+#define OB_IWDG_SW                     ((uint8_t)0x20)
+/** @brief 硬件自动开启 IWDG */
+#define OB_IWDG_HW                     ((uint8_t)0x00)
 /**
   * @}
   */
 
-/** @defgroup FLASHEx_Option_Bytes_nRST_STOP FLASH Option Bytes nRST_STOP
+/** @defgroup FLASHEx_Option_Bytes_nRST_STOP FLASH 选项字节 nRST_STOP
   * @{
   */
-#define OB_STOP_NO_RST                 ((uint8_t)0x40) /*!< No reset generated when entering in STOP */
-#define OB_STOP_RST                    ((uint8_t)0x00) /*!< Reset generated when entering in STOP    */
+/** @brief 进入 STOP 模式时不产生复位 */
+#define OB_STOP_NO_RST                 ((uint8_t)0x40)
+/** @brief 进入 STOP 模式时产生复位 */
+#define OB_STOP_RST                    ((uint8_t)0x00)
 /**
   * @}
   */
 
 
-/** @defgroup FLASHEx_Option_Bytes_nRST_STDBY FLASH Option Bytes nRST_STDBY
+/** @defgroup FLASHEx_Option_Bytes_nRST_STDBY FLASH 选项字节 nRST_STDBY
   * @{
   */
-#define OB_STDBY_NO_RST                ((uint8_t)0x80) /*!< No reset generated when entering in STANDBY */
-#define OB_STDBY_RST                   ((uint8_t)0x00) /*!< Reset generated when entering in STANDBY    */
+/** @brief 进入 STANDBY 模式时不产生复位 */
+#define OB_STDBY_NO_RST                ((uint8_t)0x80)
+/** @brief 进入 STANDBY 模式时产生复位 */
+#define OB_STDBY_RST                   ((uint8_t)0x00)
 /**
   * @}
   */
 
-/** @defgroup FLASHEx_BOR_Reset_Level FLASH BOR Reset Level
+/** @defgroup FLASHEx_BOR_Reset_Level FLASH 掉电复位（BOR）阈值等级
   * @{
   */
-#define OB_BOR_LEVEL3          ((uint8_t)0x00)  /*!< Supply voltage ranges from 2.70 to 3.60 V */
-#define OB_BOR_LEVEL2          ((uint8_t)0x04)  /*!< Supply voltage ranges from 2.40 to 2.70 V */
-#define OB_BOR_LEVEL1          ((uint8_t)0x08)  /*!< Supply voltage ranges from 2.10 to 2.40 V */
-#define OB_BOR_OFF             ((uint8_t)0x0C)  /*!< Supply voltage ranges from 1.62 to 2.10 V */
+/** @brief 阈值等级 3：供电范围 2.70V ~ 3.60V */
+#define OB_BOR_LEVEL3          ((uint8_t)0x00)
+/** @brief 阈值等级 2：供电范围 2.40V ~ 2.70V */
+#define OB_BOR_LEVEL2          ((uint8_t)0x04)
+/** @brief 阈值等级 1：供电范围 2.10V ~ 2.40V */
+#define OB_BOR_LEVEL1          ((uint8_t)0x08)
+/** @brief 关闭 BOR：供电范围 1.62V ~ 2.10V */
+#define OB_BOR_OFF             ((uint8_t)0x0C)
 /**
   * @}
   */
@@ -269,7 +305,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup FLASH_Latency FLASH Latency
+/** @defgroup FLASH_Latency FLASH 等待周期
   * @{
   */
 /*------------------------- STM32F42xxx/STM32F43xxx/STM32F446xx/STM32F469xx/STM32F479xx ----------------------*/
@@ -300,14 +336,22 @@ typedef struct
     defined(STM32F410Rx) || defined(STM32F411xE) || defined(STM32F412Zx) || defined(STM32F412Vx) ||\
     defined(STM32F412Rx) || defined(STM32F412Cx) || defined(STM32F413xx) || defined(STM32F423xx)
 
-#define FLASH_LATENCY_0                FLASH_ACR_LATENCY_0WS   /*!< FLASH Zero Latency cycle      */
-#define FLASH_LATENCY_1                FLASH_ACR_LATENCY_1WS   /*!< FLASH One Latency cycle       */
-#define FLASH_LATENCY_2                FLASH_ACR_LATENCY_2WS   /*!< FLASH Two Latency cycles      */
-#define FLASH_LATENCY_3                FLASH_ACR_LATENCY_3WS   /*!< FLASH Three Latency cycles    */
-#define FLASH_LATENCY_4                FLASH_ACR_LATENCY_4WS   /*!< FLASH Four Latency cycles     */
-#define FLASH_LATENCY_5                FLASH_ACR_LATENCY_5WS   /*!< FLASH Five Latency cycles     */
-#define FLASH_LATENCY_6                FLASH_ACR_LATENCY_6WS   /*!< FLASH Six Latency cycles      */
-#define FLASH_LATENCY_7                FLASH_ACR_LATENCY_7WS   /*!< FLASH Seven Latency cycles    */
+/** @brief 0 个等待周期 */
+#define FLASH_LATENCY_0                FLASH_ACR_LATENCY_0WS
+/** @brief 1 个等待周期 */
+#define FLASH_LATENCY_1                FLASH_ACR_LATENCY_1WS
+/** @brief 2 个等待周期 */
+#define FLASH_LATENCY_2                FLASH_ACR_LATENCY_2WS
+/** @brief 3 个等待周期 */
+#define FLASH_LATENCY_3                FLASH_ACR_LATENCY_3WS
+/** @brief 4 个等待周期 */
+#define FLASH_LATENCY_4                FLASH_ACR_LATENCY_4WS
+/** @brief 5 个等待周期（F407 运行于 168MHz @ 3.3V 必须配置此档位，并建议使能 Prefetch/ICache/DCache） */
+#define FLASH_LATENCY_5                FLASH_ACR_LATENCY_5WS
+/** @brief 6 个等待周期 */
+#define FLASH_LATENCY_6                FLASH_ACR_LATENCY_6WS
+/** @brief 7 个等待周期 */
+#define FLASH_LATENCY_7                FLASH_ACR_LATENCY_7WS
 #endif /* STM32F40xxx || STM32F41xxx || STM32F401xx || STM32F410xx || STM32F411xE || STM32F412Zx || STM32F412Vx || STM32F412Rx || STM32F412Cx ||
           STM32F413xx || STM32F423xx */
 /*--------------------------------------------------------------------------------------------------------------*/
@@ -317,7 +361,7 @@ typedef struct
   */
 
 
-/** @defgroup FLASHEx_Banks FLASH Banks
+/** @defgroup FLASHEx_Banks FLASH 存储体（Bank）
   * @{
   */
 #if defined(STM32F427xx) || defined(STM32F437xx) || defined(STM32F429xx)|| defined(STM32F439xx) ||\
@@ -332,14 +376,15 @@ typedef struct
     defined(STM32F410Rx) || defined(STM32F411xE) || defined(STM32F446xx) || defined(STM32F412Zx) ||\
     defined(STM32F412Vx) || defined(STM32F412Rx) || defined(STM32F412Cx) || defined(STM32F413xx) ||\
     defined(STM32F423xx)
-#define FLASH_BANK_1     1U /*!< Bank 1   */
+/** @brief Bank 1（F407 为单 Bank 架构，仅此项有效） */
+#define FLASH_BANK_1     1U
 #endif /* STM32F40xxx || STM32F41xxx || STM32F401xx || STM32F410xx || STM32F411xE || STM32F446xx || STM32F412Zx || STM32F412Vx || STM32F412Rx || STM32F412Cx
           STM32F413xx || STM32F423xx */
 /**
   * @}
   */
 
-/** @defgroup FLASHEx_MassErase_bit FLASH Mass Erase bit
+/** @defgroup FLASHEx_MassErase_bit FLASH 整片擦除控制位
   * @{
   */
 #if defined(STM32F427xx) || defined(STM32F437xx) || defined(STM32F429xx)|| defined(STM32F439xx) ||\
@@ -352,14 +397,15 @@ typedef struct
     defined(STM32F410Rx) || defined(STM32F411xE) || defined(STM32F446xx) || defined(STM32F412Zx) ||\
     defined(STM32F412Vx) || defined(STM32F412Rx) || defined(STM32F412Cx) || defined(STM32F413xx) ||\
     defined(STM32F423xx)
-#define FLASH_MER_BIT     (FLASH_CR_MER) /*!< only 1 MER Bit */
+/** @brief 单 Bank 器件仅 1 个 MER 位 */
+#define FLASH_MER_BIT     (FLASH_CR_MER)
 #endif /* STM32F40xxx || STM32F41xxx || STM32F401xx || STM32F410xx || STM32F411xE || STM32F446xx || STM32F412Zx || STM32F412Vx || STM32F412Rx || STM32F412Cx
           STM32F413xx || STM32F423xx */
 /**
   * @}
   */
 
-/** @defgroup FLASHEx_Sectors FLASH Sectors
+/** @defgroup FLASHEx_Sectors FLASH 扇区编号（F407 非均匀扇区）
   * @{
   */
 /*-------------------------------------- STM32F42xxx/STM32F43xxx/STM32F469xx ------------------------------------*/
@@ -416,18 +462,30 @@ typedef struct
 /*--------------------------------------- STM32F40xxx/STM32F41xxx -------------------------------------*/
 #if defined(STM32F405xx) || defined(STM32F415xx) || defined(STM32F407xx) || defined(STM32F417xx) || defined(STM32F412Zx) ||\
     defined(STM32F412Vx) || defined(STM32F412Rx) || defined(STM32F412Cx)
-#define FLASH_SECTOR_0     0U  /*!< Sector Number 0   */
-#define FLASH_SECTOR_1     1U  /*!< Sector Number 1   */
-#define FLASH_SECTOR_2     2U  /*!< Sector Number 2   */
-#define FLASH_SECTOR_3     3U  /*!< Sector Number 3   */
-#define FLASH_SECTOR_4     4U  /*!< Sector Number 4   */
-#define FLASH_SECTOR_5     5U  /*!< Sector Number 5   */
-#define FLASH_SECTOR_6     6U  /*!< Sector Number 6   */
-#define FLASH_SECTOR_7     7U  /*!< Sector Number 7   */
-#define FLASH_SECTOR_8     8U  /*!< Sector Number 8   */
-#define FLASH_SECTOR_9     9U  /*!< Sector Number 9   */
-#define FLASH_SECTOR_10    10U /*!< Sector Number 10  */
-#define FLASH_SECTOR_11    11U /*!< Sector Number 11  */
+/** @brief 扇区 0（16KB：0x08000000 ~ 0x08003FFF） */
+#define FLASH_SECTOR_0     0U
+/** @brief 扇区 1（16KB：0x08004000 ~ 0x08007FFF） */
+#define FLASH_SECTOR_1     1U
+/** @brief 扇区 2（16KB：0x08008000 ~ 0x0800BFFF） */
+#define FLASH_SECTOR_2     2U
+/** @brief 扇区 3（16KB：0x0800C000 ~ 0x0800FFFF） */
+#define FLASH_SECTOR_3     3U
+/** @brief 扇区 4（64KB：0x08010000 ~ 0x0801FFFF） */
+#define FLASH_SECTOR_4     4U
+/** @brief 扇区 5（128KB：0x08020000 ~ 0x0803FFFF） */
+#define FLASH_SECTOR_5     5U
+/** @brief 扇区 6（128KB：0x08040000 ~ 0x0805FFFF） */
+#define FLASH_SECTOR_6     6U
+/** @brief 扇区 7（128KB：0x08060000 ~ 0x0807FFFF；F407VET6 512KB 最后一个有效扇区） */
+#define FLASH_SECTOR_7     7U
+/** @brief 扇区 8（128KB；仅 1MB 型号如 F407VGT6 存在，F407VET6 勿用） */
+#define FLASH_SECTOR_8     8U
+/** @brief 扇区 9（128KB；仅 1MB 型号存在，F407VET6 勿用） */
+#define FLASH_SECTOR_9     9U
+/** @brief 扇区 10（128KB；仅 1MB 型号存在，F407VET6 勿用） */
+#define FLASH_SECTOR_10    10U
+/** @brief 扇区 11（128KB；仅 1MB 型号存在，F407VET6 勿用） */
+#define FLASH_SECTOR_11    11U
 #endif /* STM32F405xx || STM32F415xx || STM32F407xx || STM32F417xx || STM32F412Zx || STM32F412Vx || STM32F412Rx || STM32F412Cx */
 /*-----------------------------------------------------------------------------------------------------*/
 
@@ -469,7 +527,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup FLASHEx_Option_Bytes_Write_Protection FLASH Option Bytes Write Protection
+/** @defgroup FLASHEx_Option_Bytes_Write_Protection FLASH 选项字节扇区写保护掩码
   * @{
   */
 /*--------------------------- STM32F42xxx/STM32F43xxx/STM32F469xx/STM32F479xx -------------------------*/
@@ -528,19 +586,32 @@ typedef struct
 /*--------------------------------------- STM32F40xxx/STM32F41xxx -------------------------------------*/
 #if defined(STM32F405xx) || defined(STM32F415xx) || defined(STM32F407xx) || defined(STM32F417xx) || defined(STM32F412Zx) ||\
     defined(STM32F412Vx) || defined(STM32F412Rx) || defined(STM32F412Cx)
-#define OB_WRP_SECTOR_0       0x00000001U /*!< Write protection of Sector0     */
-#define OB_WRP_SECTOR_1       0x00000002U /*!< Write protection of Sector1     */
-#define OB_WRP_SECTOR_2       0x00000004U /*!< Write protection of Sector2     */
-#define OB_WRP_SECTOR_3       0x00000008U /*!< Write protection of Sector3     */
-#define OB_WRP_SECTOR_4       0x00000010U /*!< Write protection of Sector4     */
-#define OB_WRP_SECTOR_5       0x00000020U /*!< Write protection of Sector5     */
-#define OB_WRP_SECTOR_6       0x00000040U /*!< Write protection of Sector6     */
-#define OB_WRP_SECTOR_7       0x00000080U /*!< Write protection of Sector7     */
-#define OB_WRP_SECTOR_8       0x00000100U /*!< Write protection of Sector8     */
-#define OB_WRP_SECTOR_9       0x00000200U /*!< Write protection of Sector9     */
-#define OB_WRP_SECTOR_10      0x00000400U /*!< Write protection of Sector10    */
-#define OB_WRP_SECTOR_11      0x00000800U /*!< Write protection of Sector11    */
-#define OB_WRP_SECTOR_All     0x00000FFFU /*!< Write protection of all Sectors */
+/** @brief 写保护扇区 0（16KB） */
+#define OB_WRP_SECTOR_0       0x00000001U
+/** @brief 写保护扇区 1（16KB） */
+#define OB_WRP_SECTOR_1       0x00000002U
+/** @brief 写保护扇区 2（16KB） */
+#define OB_WRP_SECTOR_2       0x00000004U
+/** @brief 写保护扇区 3（16KB） */
+#define OB_WRP_SECTOR_3       0x00000008U
+/** @brief 写保护扇区 4（64KB） */
+#define OB_WRP_SECTOR_4       0x00000010U
+/** @brief 写保护扇区 5（128KB） */
+#define OB_WRP_SECTOR_5       0x00000020U
+/** @brief 写保护扇区 6（128KB） */
+#define OB_WRP_SECTOR_6       0x00000040U
+/** @brief 写保护扇区 7（128KB） */
+#define OB_WRP_SECTOR_7       0x00000080U
+/** @brief 写保护扇区 8（仅 1MB 型号有效，F407VET6 勿用） */
+#define OB_WRP_SECTOR_8       0x00000100U
+/** @brief 写保护扇区 9（仅 1MB 型号有效，F407VET6 勿用） */
+#define OB_WRP_SECTOR_9       0x00000200U
+/** @brief 写保护扇区 10（仅 1MB 型号有效，F407VET6 勿用） */
+#define OB_WRP_SECTOR_10      0x00000400U
+/** @brief 写保护扇区 11（仅 1MB 型号有效，F407VET6 勿用） */
+#define OB_WRP_SECTOR_11      0x00000800U
+/** @brief 写保护全部扇区 */
+#define OB_WRP_SECTOR_All     0x00000FFFU
 #endif /* STM32F405xx || STM32F415xx || STM32F407xx || STM32F417xx || STM32F412Zx || STM32F412Vx || STM32F412Rx || STM32F412Cx */
 /*-----------------------------------------------------------------------------------------------------*/
 
@@ -727,9 +798,9 @@ typedef struct
   * @}
   */
 
-/* Exported macro ------------------------------------------------------------*/
+/* 导出宏 ---------------------------------------------------------------------*/
 
-/* Exported functions --------------------------------------------------------*/
+/* 导出函数 -------------------------------------------------------------------*/
 /** @addtogroup FLASHEx_Exported_Functions
   * @{
   */
@@ -737,7 +808,7 @@ typedef struct
 /** @addtogroup FLASHEx_Exported_Functions_Group1
   * @{
   */
-/* Extension Program operation functions  *************************************/
+/* 扩展擦除与选项字节操作函数 **************************************************/
 HAL_StatusTypeDef HAL_FLASHEx_Erase(FLASH_EraseInitTypeDef *pEraseInit, uint32_t *SectorError);
 HAL_StatusTypeDef HAL_FLASHEx_Erase_IT(FLASH_EraseInitTypeDef *pEraseInit);
 HAL_StatusTypeDef HAL_FLASHEx_OBProgram(FLASH_OBProgramInitTypeDef *pOBInit);
@@ -767,10 +838,10 @@ uint16_t          HAL_FLASHEx_OB_GetBank2WRP(void);
 /**
   * @}
   */
-/* Private types -------------------------------------------------------------*/
-/* Private variables ---------------------------------------------------------*/
-/* Private constants ---------------------------------------------------------*/
-/** @defgroup FLASHEx_Private_Constants FLASH Private Constants
+/* 私有类型 -------------------------------------------------------------------*/
+/* 私有变量 -------------------------------------------------------------------*/
+/* 私有常量 -------------------------------------------------------------------*/
+/** @defgroup FLASHEx_Private_Constants FLASH 私有常量
   * @{
   */
 /*--------------------------------- STM32F42xxx/STM32F43xxx/STM32F469xx/STM32F479xx---------------------*/
@@ -815,12 +886,12 @@ uint16_t          HAL_FLASHEx_OB_GetBank2WRP(void);
   * @}
   */
 
-/* Private macros ------------------------------------------------------------*/
-/** @defgroup FLASHEx_Private_Macros FLASH Private Macros
+/* 私有宏 ---------------------------------------------------------------------*/
+/** @defgroup FLASHEx_Private_Macros FLASH 私有宏
   * @{
   */
 
-/** @defgroup FLASHEx_IS_FLASH_Definitions FLASH Private macros to check input parameters
+/** @defgroup FLASHEx_IS_FLASH_Definitions FLASH 输入参数断言检查私有宏
   * @{
   */
 
@@ -1055,8 +1126,8 @@ uint16_t          HAL_FLASHEx_OB_GetBank2WRP(void);
   * @}
   */
 
-/* Private functions ---------------------------------------------------------*/
-/** @defgroup FLASHEx_Private_Functions FLASH Private Functions
+/* 私有函数 -------------------------------------------------------------------*/
+/** @defgroup FLASHEx_Private_Functions FLASH 私有函数
   * @{
   */
 void FLASH_Erase_Sector(uint32_t Sector, uint8_t VoltageRange);

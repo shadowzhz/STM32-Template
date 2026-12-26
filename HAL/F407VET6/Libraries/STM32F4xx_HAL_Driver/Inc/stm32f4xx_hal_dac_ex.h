@@ -2,7 +2,13 @@
   ******************************************************************************
   * @file    stm32f4xx_hal_dac_ex.h
   * @author  MCD Application Team
-  * @brief   Header file of DAC HAL Extended module.
+  * @brief   DAC HAL 扩展模块头文件。
+  * @note    STM32F407VET6 内置双通道 12 位电压型 DAC：
+  *          - PA4 = DAC_OUT1（通道 1），PA5 = DAC_OUT2（通道 2）。
+  *          - 对应 GPIO 必须配置为 GPIO_MODE_ANALOG，防止数字缓冲漏电或干扰。
+  *          - 支持三角波/白噪声发生器及双通道同步转换（HAL_DACEx_Dual*）。
+  *          - 开启输出缓冲（OutputBuffer）可增强带载能力，但输出摆幅约限缩至
+  *            0.2V ~ VREF+ - 0.2V；若需接近轨到轨输出可关闭缓冲并外接运放跟随。
   ******************************************************************************
   * @attention
   *
@@ -16,7 +22,7 @@
   ******************************************************************************
   */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 防止递归包含 -------------------------------------*/
 #ifndef STM32F4xx_HAL_DAC_EX_H
 #define STM32F4xx_HAL_DAC_EX_H
 
@@ -28,7 +34,7 @@ extern "C" {
   * @{
   */
 
-/* Includes ------------------------------------------------------------------*/
+/* 包含文件 ------------------------------------------------------------------*/
 #include "stm32f4xx_hal_def.h"
 
 #if defined(DAC)
@@ -37,45 +43,69 @@ extern "C" {
   * @{
   */
 
-/* Exported types ------------------------------------------------------------*/
+/* 导出类型 ------------------------------------------------------------*/
 
 /**
-  * @brief  HAL State structures definition
+  * @brief  HAL 状态结构体定义
   */
 
-/* Exported constants --------------------------------------------------------*/
+/* 导出常量 --------------------------------------------------------*/
 
-/** @defgroup DACEx_Exported_Constants DACEx Exported Constants
+/** @defgroup DACEx_Exported_Constants DACEx 导出常量
   * @{
   */
 
-/** @defgroup DACEx_lfsrunmask_triangleamplitude DACEx lfsrunmask triangle amplitude
+/** @defgroup DACEx_lfsrunmask_triangleamplitude DACEx 噪声 LFSR 掩码与三角波幅值
   * @{
   */
-#define DAC_LFSRUNMASK_BIT0                0x00000000UL                                                        /*!< Unmask DAC channel LFSR bit0 for noise wave generation */
-#define DAC_LFSRUNMASK_BITS1_0             (                                                   DAC_CR_MAMP1_0) /*!< Unmask DAC channel LFSR bit[1:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS2_0             (                                  DAC_CR_MAMP1_1                 ) /*!< Unmask DAC channel LFSR bit[2:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS3_0             (                                  DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0) /*!< Unmask DAC channel LFSR bit[3:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS4_0             (                 DAC_CR_MAMP1_2                                  ) /*!< Unmask DAC channel LFSR bit[4:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS5_0             (                 DAC_CR_MAMP1_2                  | DAC_CR_MAMP1_0) /*!< Unmask DAC channel LFSR bit[5:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS6_0             (                 DAC_CR_MAMP1_2 | DAC_CR_MAMP1_1                 ) /*!< Unmask DAC channel LFSR bit[6:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS7_0             (                 DAC_CR_MAMP1_2 | DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0) /*!< Unmask DAC channel LFSR bit[7:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS8_0             (DAC_CR_MAMP1_3                                                   ) /*!< Unmask DAC channel LFSR bit[8:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS9_0             (DAC_CR_MAMP1_3                                   | DAC_CR_MAMP1_0) /*!< Unmask DAC channel LFSR bit[9:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS10_0            (DAC_CR_MAMP1_3                  | DAC_CR_MAMP1_1                 ) /*!< Unmask DAC channel LFSR bit[10:0] for noise wave generation */
-#define DAC_LFSRUNMASK_BITS11_0            (DAC_CR_MAMP1_3                  | DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0) /*!< Unmask DAC channel LFSR bit[11:0] for noise wave generation */
-#define DAC_TRIANGLEAMPLITUDE_1            0x00000000UL                                                        /*!< Select max triangle amplitude of 1 */
-#define DAC_TRIANGLEAMPLITUDE_3            (                                                   DAC_CR_MAMP1_0) /*!< Select max triangle amplitude of 3 */
-#define DAC_TRIANGLEAMPLITUDE_7            (                                  DAC_CR_MAMP1_1                 ) /*!< Select max triangle amplitude of 7 */
-#define DAC_TRIANGLEAMPLITUDE_15           (                                  DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0) /*!< Select max triangle amplitude of 15 */
-#define DAC_TRIANGLEAMPLITUDE_31           (                 DAC_CR_MAMP1_2                                  ) /*!< Select max triangle amplitude of 31 */
-#define DAC_TRIANGLEAMPLITUDE_63           (                 DAC_CR_MAMP1_2                  | DAC_CR_MAMP1_0) /*!< Select max triangle amplitude of 63 */
-#define DAC_TRIANGLEAMPLITUDE_127          (                 DAC_CR_MAMP1_2 | DAC_CR_MAMP1_1                 ) /*!< Select max triangle amplitude of 127 */
-#define DAC_TRIANGLEAMPLITUDE_255          (                 DAC_CR_MAMP1_2 | DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0) /*!< Select max triangle amplitude of 255 */
-#define DAC_TRIANGLEAMPLITUDE_511          (DAC_CR_MAMP1_3                                                   ) /*!< Select max triangle amplitude of 511 */
-#define DAC_TRIANGLEAMPLITUDE_1023         (DAC_CR_MAMP1_3                                   | DAC_CR_MAMP1_0) /*!< Select max triangle amplitude of 1023 */
-#define DAC_TRIANGLEAMPLITUDE_2047         (DAC_CR_MAMP1_3                  | DAC_CR_MAMP1_1                 ) /*!< Select max triangle amplitude of 2047 */
-#define DAC_TRIANGLEAMPLITUDE_4095         (DAC_CR_MAMP1_3                  | DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0) /*!< Select max triangle amplitude of 4095 */
+/** @brief 噪声波模式：取消屏蔽 LFSR 位 0（MAMP=0） */
+#define DAC_LFSRUNMASK_BIT0                0x00000000UL
+/** @brief 噪声波模式：取消屏蔽 LFSR 位 [1:0]（MAMP=1） */
+#define DAC_LFSRUNMASK_BITS1_0             (                                                   DAC_CR_MAMP1_0)
+/** @brief 噪声波模式：取消屏蔽 LFSR 位 [2:0]（MAMP=2） */
+#define DAC_LFSRUNMASK_BITS2_0             (                                  DAC_CR_MAMP1_1                 )
+/** @brief 噪声波模式：取消屏蔽 LFSR 位 [3:0]（MAMP=3） */
+#define DAC_LFSRUNMASK_BITS3_0             (                                  DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0)
+/** @brief 噪声波模式：取消屏蔽 LFSR 位 [4:0]（MAMP=4） */
+#define DAC_LFSRUNMASK_BITS4_0             (                 DAC_CR_MAMP1_2                                  )
+/** @brief 噪声波模式：取消屏蔽 LFSR 位 [5:0]（MAMP=5） */
+#define DAC_LFSRUNMASK_BITS5_0             (                 DAC_CR_MAMP1_2                  | DAC_CR_MAMP1_0)
+/** @brief 噪声波模式：取消屏蔽 LFSR 位 [6:0]（MAMP=6） */
+#define DAC_LFSRUNMASK_BITS6_0             (                 DAC_CR_MAMP1_2 | DAC_CR_MAMP1_1                 )
+/** @brief 噪声波模式：取消屏蔽 LFSR 位 [7:0]（MAMP=7） */
+#define DAC_LFSRUNMASK_BITS7_0             (                 DAC_CR_MAMP1_2 | DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0)
+/** @brief 噪声波模式：取消屏蔽 LFSR 位 [8:0]（MAMP=8） */
+#define DAC_LFSRUNMASK_BITS8_0             (DAC_CR_MAMP1_3                                                   )
+/** @brief 噪声波模式：取消屏蔽 LFSR 位 [9:0]（MAMP=9） */
+#define DAC_LFSRUNMASK_BITS9_0             (DAC_CR_MAMP1_3                                   | DAC_CR_MAMP1_0)
+/** @brief 噪声波模式：取消屏蔽 LFSR 位 [10:0]（MAMP=10） */
+#define DAC_LFSRUNMASK_BITS10_0            (DAC_CR_MAMP1_3                  | DAC_CR_MAMP1_1                 )
+/** @brief 噪声波模式：取消屏蔽 LFSR 位 [11:0]（MAMP=11） */
+#define DAC_LFSRUNMASK_BITS11_0            (DAC_CR_MAMP1_3                  | DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0)
+/** @brief 三角波模式：最大幅值 1（叠加在 DHR 基础值之上） */
+#define DAC_TRIANGLEAMPLITUDE_1            0x00000000UL
+/** @brief 三角波模式：最大幅值 3 */
+#define DAC_TRIANGLEAMPLITUDE_3            (                                                   DAC_CR_MAMP1_0)
+/** @brief 三角波模式：最大幅值 7 */
+#define DAC_TRIANGLEAMPLITUDE_7            (                                  DAC_CR_MAMP1_1                 )
+/** @brief 三角波模式：最大幅值 15 */
+#define DAC_TRIANGLEAMPLITUDE_15           (                                  DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0)
+/** @brief 三角波模式：最大幅值 31 */
+#define DAC_TRIANGLEAMPLITUDE_31           (                 DAC_CR_MAMP1_2                                  )
+/** @brief 三角波模式：最大幅值 63 */
+#define DAC_TRIANGLEAMPLITUDE_63           (                 DAC_CR_MAMP1_2                  | DAC_CR_MAMP1_0)
+/** @brief 三角波模式：最大幅值 127 */
+#define DAC_TRIANGLEAMPLITUDE_127          (                 DAC_CR_MAMP1_2 | DAC_CR_MAMP1_1                 )
+/** @brief 三角波模式：最大幅值 255 */
+#define DAC_TRIANGLEAMPLITUDE_255          (                 DAC_CR_MAMP1_2 | DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0)
+/** @brief 三角波模式：最大幅值 511 */
+#define DAC_TRIANGLEAMPLITUDE_511          (DAC_CR_MAMP1_3                                                   )
+/** @brief 三角波模式：最大幅值 1023 */
+#define DAC_TRIANGLEAMPLITUDE_1023         (DAC_CR_MAMP1_3                                   | DAC_CR_MAMP1_0)
+/** @brief 三角波模式：最大幅值 2047 */
+#define DAC_TRIANGLEAMPLITUDE_2047         (DAC_CR_MAMP1_3                  | DAC_CR_MAMP1_1                 )
+/** @brief 三角波模式：最大幅值 4095（满量程 12 位幅值） */
+#define DAC_TRIANGLEAMPLITUDE_4095         (DAC_CR_MAMP1_3                  | DAC_CR_MAMP1_1 | DAC_CR_MAMP1_0)
 
 /**
   * @}
@@ -86,12 +116,12 @@ extern "C" {
   * @}
   */
 
-/* Exported macro ------------------------------------------------------------*/
+/* 导出宏 ------------------------------------------------------------*/
 
 
-/* Private macro -------------------------------------------------------------*/
+/* 私有宏 -------------------------------------------------------------*/
 
-/** @defgroup DACEx_Private_Macros DACEx Private Macros
+/** @defgroup DACEx_Private_Macros DACEx 私有宏
   * @{
   */
 #define IS_DAC_TRIGGER(TRIGGER) (((TRIGGER) == DAC_TRIGGER_NONE)    || \
@@ -132,8 +162,8 @@ extern "C" {
   * @}
   */
 
-/* Exported functions --------------------------------------------------------*/
-/* Extended features functions ***********************************************/
+/* 导出函数 --------------------------------------------------------*/
+/* 扩展特性函数 ***********************************************/
 
 /** @addtogroup DACEx_Exported_Functions
   * @{
@@ -142,7 +172,7 @@ extern "C" {
 /** @addtogroup DACEx_Exported_Functions_Group2
   * @{
   */
-/* IO operation functions *****************************************************/
+/* IO 操作函数 *****************************************************/
 
 HAL_StatusTypeDef HAL_DACEx_TriangleWaveGenerate(DAC_HandleTypeDef *hdac, uint32_t Channel, uint32_t Amplitude);
 HAL_StatusTypeDef HAL_DACEx_NoiseWaveGenerate(DAC_HandleTypeDef *hdac, uint32_t Channel, uint32_t Amplitude);
@@ -178,7 +208,7 @@ void HAL_DACEx_DMAUnderrunCallbackCh2(DAC_HandleTypeDef *hdac);
   */
 #if defined(DAC_CHANNEL2_SUPPORT)
 /* DAC_DMAConvCpltCh2 / DAC_DMAErrorCh2 / DAC_DMAHalfConvCpltCh2 */
-/* are called by HAL_DAC_Start_DMA */
+/* 由 HAL_DAC_Start_DMA 内部调用 */
 void DAC_DMAConvCpltCh2(DMA_HandleTypeDef *hdma);
 void DAC_DMAErrorCh2(DMA_HandleTypeDef *hdma);
 void DAC_DMAHalfConvCpltCh2(DMA_HandleTypeDef *hdma);

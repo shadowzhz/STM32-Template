@@ -2,7 +2,16 @@
   ******************************************************************************
   * @file    stm32f4xx_hal_rcc.h
   * @author  MCD Application Team
-  * @brief   Header file of RCC HAL module.
+  * @brief   RCC（复位与时钟控制）HAL 模块头文件。
+  * @note    【STM32F407VET6 典型 168MHz 时钟配置参考（外部 8MHz 晶振）】
+  *          - PLLM = 8  -> VCO 输入 = 8MHz / 8 = 1MHz（推荐 1~2MHz）
+  *          - PLLN = 336 -> VCO 输出 = 1MHz * 336 = 336MHz
+  *          - PLLP = 2  -> SYSCLK = 336MHz / 2 = 168MHz
+  *          - PLLQ = 7  -> USB/SDIO/RNG 时钟 = 336MHz / 7 = 48MHz
+  *          - AHB (HCLK)  = SYSCLK / 1 = 168MHz
+  *          - APB1 (PCLK1) = HCLK / 4 = 42MHz（硬件上限 42MHz；分频 ≠ 1 时 APB1 定时器时钟自动 ×2 = 84MHz）
+  *          - APB2 (PCLK2) = HCLK / 2 = 84MHz（硬件上限 84MHz；分频 ≠ 1 时 APB2 定时器时钟自动 ×2 = 168MHz）
+  *          - Flash 等待周期：168MHz（2.7V~3.6V）需设为 FLASH_LATENCY_5（5WS）。
   ******************************************************************************
   * @attention
   *
@@ -15,7 +24,7 @@
   ******************************************************************************
   */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 防止头文件重复包含 --------------------------------------------------------*/
 #ifndef __STM32F4xx_HAL_RCC_H
 #define __STM32F4xx_HAL_RCC_H
 
@@ -23,11 +32,11 @@
 extern "C" {
 #endif
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件包含 ----------------------------------------------------------------*/
 #include "stm32f4xx_hal_def.h"
 
-/* Include RCC HAL Extended module */
-/* (include on top of file since RCC structures are defined in extended file) */
+/* 包含 RCC HAL 扩展模块 */
+/* （放在文件顶部，因为部分 RCC 结构体定义在扩展头文件中） */
 #include "stm32f4xx_hal_rcc_ex.h"
 
 /** @addtogroup STM32F4xx_HAL_Driver
@@ -38,56 +47,60 @@ extern "C" {
   * @{
   */
 
-/* Exported types ------------------------------------------------------------*/
-/** @defgroup RCC_Exported_Types RCC Exported Types
+/* 导出类型 ------------------------------------------------------------------*/
+/** @defgroup RCC_Exported_Types RCC 导出类型
   * @{
   */
 
 /**
-  * @brief  RCC Internal/External Oscillator (HSE, HSI, LSE and LSI) configuration structure definition
+  * @brief  RCC 内部/外部振荡器（HSE、HSI、LSE 与 LSI）配置结构体定义
   */
 typedef struct
 {
-  uint32_t OscillatorType;       /*!< The oscillators to be configured.
-                                      This parameter can be a value of @ref RCC_Oscillator_Type                   */
+  uint32_t OscillatorType;       /*!< 待配置的振荡器类型。
+                                      参数取值：@ref RCC_Oscillator_Type 的按位或组合 */
 
-  uint32_t HSEState;             /*!< The new state of the HSE.
-                                      This parameter can be a value of @ref RCC_HSE_Config                        */
+  uint32_t HSEState;             /*!< 外部高速振荡器 HSE 的目标状态。
+                                      参数取值：@ref RCC_HSE_Config（无源晶振选 RCC_HSE_ON，有源时钟选 RCC_HSE_BYPASS） */
 
-  uint32_t LSEState;             /*!< The new state of the LSE.
-                                      This parameter can be a value of @ref RCC_LSE_Config                        */
+  uint32_t LSEState;             /*!< 外部低速振荡器 LSE 的目标状态（通常 32.768kHz，供 RTC 使用）。
+                                      参数取值：@ref RCC_LSE_Config */
 
-  uint32_t HSIState;             /*!< The new state of the HSI.
-                                      This parameter can be a value of @ref RCC_HSI_Config                        */
+  uint32_t HSIState;             /*!< 内部高速 RC 振荡器 HSI 的目标状态（典型 16MHz）。
+                                      参数取值：@ref RCC_HSI_Config */
 
-  uint32_t HSICalibrationValue;  /*!< The HSI calibration trimming value (default is RCC_HSICALIBRATION_DEFAULT).
-                                       This parameter must be a number between Min_Data = 0x00 and Max_Data = 0x1F */
+  uint32_t HSICalibrationValue;  /*!< HSI 校准微调值（默认值为 RCC_HSICALIBRATION_DEFAULT = 0x10）。
+                                      参数范围：Min_Data = 0x00 ~ Max_Data = 0x1F */
 
-  uint32_t LSIState;             /*!< The new state of the LSI.
-                                      This parameter can be a value of @ref RCC_LSI_Config                        */
+  uint32_t LSIState;             /*!< 内部低速 RC 振荡器 LSI 的目标状态（典型约 32kHz，供 IWDG/RTC 使用）。
+                                      参数取值：@ref RCC_LSI_Config */
 
-  RCC_PLLInitTypeDef PLL;        /*!< PLL structure parameters                                                    */
+  RCC_PLLInitTypeDef PLL;        /*!< 主锁相环 PLL 配置参数结构体（F407VET6 8MHz 晶振典型 168MHz：M=8, N=336, P=2, Q=7 生成 48MHz） */
 } RCC_OscInitTypeDef;
 
 /**
-  * @brief  RCC System, AHB and APB busses clock configuration structure definition
+  * @brief  RCC 系统时钟、AHB 与 APB 总线时钟配置结构体定义
   */
 typedef struct
 {
-  uint32_t ClockType;             /*!< The clock to be configured.
-                                       This parameter can be a value of @ref RCC_System_Clock_Type      */
+  uint32_t ClockType;             /*!< 待配置的时钟总线类型。
+                                       参数取值：@ref RCC_System_Clock_Type 的按位或组合 */
 
-  uint32_t SYSCLKSource;          /*!< The clock source (SYSCLKS) used as system clock.
-                                       This parameter can be a value of @ref RCC_System_Clock_Source    */
+  uint32_t SYSCLKSource;          /*!< 用作系统时钟（SYSCLK）的时钟源。
+                                       参数取值：@ref RCC_System_Clock_Source */
 
-  uint32_t AHBCLKDivider;         /*!< The AHB clock (HCLK) divider. This clock is derived from the system clock (SYSCLK).
-                                       This parameter can be a value of @ref RCC_AHB_Clock_Source       */
+  uint32_t AHBCLKDivider;         /*!< AHB 总线时钟（HCLK）分频系数，时钟源自 SYSCLK。
+                                       参数取值：@ref RCC_AHB_Clock_Source */
 
-  uint32_t APB1CLKDivider;        /*!< The APB1 clock (PCLK1) divider. This clock is derived from the AHB clock (HCLK).
-                                       This parameter can be a value of @ref RCC_APB1_APB2_Clock_Source */
+  uint32_t APB1CLKDivider;        /*!< APB1 低速外设时钟（PCLK1）分频系数，源自 HCLK。
+                                       参数取值：@ref RCC_APB1_APB2_Clock_Source。
+                                       @warning F407 的 APB1 最高频率为 42MHz（168MHz 时须至少 DIV4）；
+                                                分频系数不为 1 时，APB1 定时器（TIM2~7/12~14）时钟自动 ×2 达 84MHz。 */
 
-  uint32_t APB2CLKDivider;        /*!< The APB2 clock (PCLK2) divider. This clock is derived from the AHB clock (HCLK).
-                                       This parameter can be a value of @ref RCC_APB1_APB2_Clock_Source */
+  uint32_t APB2CLKDivider;        /*!< APB2 高速外设时钟（PCLK2）分频系数，源自 HCLK。
+                                       参数取值：@ref RCC_APB1_APB2_Clock_Source。
+                                       @warning F407 的 APB2 最高频率为 84MHz（168MHz 时须至少 DIV2）；
+                                                分频系数不为 1 时，APB2 定时器（TIM1/8/9/10/11）时钟自动 ×2 达 168MHz。 */
 
 } RCC_ClkInitTypeDef;
 
@@ -95,12 +108,12 @@ typedef struct
   * @}
   */
 
-/* Exported constants --------------------------------------------------------*/
-/** @defgroup RCC_Exported_Constants RCC Exported Constants
+/* 导出常量 ------------------------------------------------------------------*/
+/** @defgroup RCC_Exported_Constants RCC 导出常量
   * @{
   */
 
-/** @defgroup RCC_Oscillator_Type Oscillator Type
+/** @defgroup RCC_Oscillator_Type 振荡器类型
   * @{
   */
 #define RCC_OSCILLATORTYPE_NONE            0x00000000U
@@ -112,7 +125,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_HSE_Config HSE Config
+/** @defgroup RCC_HSE_Config HSE 配置
   * @{
   */
 #define RCC_HSE_OFF                      0x00000000U
@@ -122,7 +135,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_LSE_Config LSE Config
+/** @defgroup RCC_LSE_Config LSE 配置
   * @{
   */
 #define RCC_LSE_OFF                    0x00000000U
@@ -132,18 +145,18 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_HSI_Config HSI Config
+/** @defgroup RCC_HSI_Config HSI 配置
   * @{
   */
 #define RCC_HSI_OFF                      ((uint8_t)0x00)
 #define RCC_HSI_ON                       ((uint8_t)0x01)
 
-#define RCC_HSICALIBRATION_DEFAULT       0x10U         /* Default HSI calibration trimming value */
+#define RCC_HSICALIBRATION_DEFAULT       0x10U         /* 默认 HSI 校准微调值 */
 /**
   * @}
   */
 
-/** @defgroup RCC_LSI_Config LSI Config
+/** @defgroup RCC_LSI_Config LSI 配置
   * @{
   */
 #define RCC_LSI_OFF                      ((uint8_t)0x00)
@@ -152,7 +165,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_PLL_Config PLL Config
+/** @defgroup RCC_PLL_Config PLL 配置
   * @{
   */
 #define RCC_PLL_NONE                      ((uint8_t)0x00)
@@ -162,7 +175,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_PLLP_Clock_Divider PLLP Clock Divider
+/** @defgroup RCC_PLLP_Clock_Divider PLLP 主系统时钟分频系数
   * @{
   */
 #define RCC_PLLP_DIV2                  0x00000002U
@@ -173,7 +186,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_PLL_Clock_Source PLL Clock Source
+/** @defgroup RCC_PLL_Clock_Source PLL 输入时钟源
   * @{
   */
 #define RCC_PLLSOURCE_HSI                RCC_PLLCFGR_PLLSRC_HSI
@@ -182,7 +195,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_System_Clock_Type System Clock Type
+/** @defgroup RCC_System_Clock_Type 系统时钟总线类型
   * @{
   */
 #define RCC_CLOCKTYPE_SYSCLK             0x00000001U
@@ -193,9 +206,8 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_System_Clock_Source System Clock Source
-  * @note     The RCC_SYSCLKSOURCE_PLLRCLK parameter is available only for
-  *           STM32F446xx devices.
+/** @defgroup RCC_System_Clock_Source 系统时钟源选择
+  * @note     RCC_SYSCLKSOURCE_PLLRCLK 参数仅适用于 STM32F446xx 器件（F407 无此选项）。
   * @{
   */
 #define RCC_SYSCLKSOURCE_HSI             RCC_CFGR_SW_HSI
@@ -206,20 +218,23 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_System_Clock_Source_Status System Clock Source Status
-  * @note     The RCC_SYSCLKSOURCE_STATUS_PLLRCLK parameter is available only for
-  *           STM32F446xx devices.
+/** @defgroup RCC_System_Clock_Source_Status 系统时钟源状态
+  * @note     RCC_SYSCLKSOURCE_STATUS_PLLRCLK 参数仅适用于 STM32F446xx 器件（F407 无此选项）。
   * @{
   */
-#define RCC_SYSCLKSOURCE_STATUS_HSI     RCC_CFGR_SWS_HSI   /*!< HSI used as system clock */
-#define RCC_SYSCLKSOURCE_STATUS_HSE     RCC_CFGR_SWS_HSE   /*!< HSE used as system clock */
-#define RCC_SYSCLKSOURCE_STATUS_PLLCLK  RCC_CFGR_SWS_PLL   /*!< PLL used as system clock */
-#define RCC_SYSCLKSOURCE_STATUS_PLLRCLK ((uint32_t)(RCC_CFGR_SWS_0 | RCC_CFGR_SWS_1))   /*!< PLLR used as system clock */
+/** @brief HSI 作为当前系统时钟 */
+#define RCC_SYSCLKSOURCE_STATUS_HSI     RCC_CFGR_SWS_HSI
+/** @brief HSE 作为当前系统时钟 */
+#define RCC_SYSCLKSOURCE_STATUS_HSE     RCC_CFGR_SWS_HSE
+/** @brief 主 PLL 输出作为当前系统时钟 */
+#define RCC_SYSCLKSOURCE_STATUS_PLLCLK  RCC_CFGR_SWS_PLL
+/** @brief PLLR 作为当前系统时钟（仅 STM32F446xx 支持） */
+#define RCC_SYSCLKSOURCE_STATUS_PLLRCLK ((uint32_t)(RCC_CFGR_SWS_0 | RCC_CFGR_SWS_1))
 /**
   * @}
   */
 
-/** @defgroup RCC_AHB_Clock_Source AHB Clock Source
+/** @defgroup RCC_AHB_Clock_Source AHB 时钟分频（SYSCLK -> HCLK）
   * @{
   */
 #define RCC_SYSCLK_DIV1                  RCC_CFGR_HPRE_DIV1
@@ -235,7 +250,8 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_APB1_APB2_Clock_Source APB1/APB2 Clock Source
+/** @defgroup RCC_APB1_APB2_Clock_Source APB1/APB2 时钟分频（HCLK -> PCLK1/PCLK2）
+  * @note     F407 限制：APB1 ≤ 42MHz（定时器自动 ×2 达 84MHz），APB2 ≤ 84MHz（定时器自动 ×2 达 168MHz）。
   * @{
   */
 #define RCC_HCLK_DIV1                    RCC_CFGR_PPRE1_DIV1
@@ -247,7 +263,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_RTC_Clock_Source RTC Clock Source
+/** @defgroup RCC_RTC_Clock_Source RTC 时钟源
   * @{
   */
 #define RCC_RTCCLKSOURCE_NO_CLK          0x00000000U
@@ -288,7 +304,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_MCO_Index MCO Index
+/** @defgroup RCC_MCO_Index MCO 输出引脚索引
   * @{
   */
 #define RCC_MCO1                         0x00000000U
@@ -297,7 +313,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_MCO1_Clock_Source MCO1 Clock Source
+/** @defgroup RCC_MCO1_Clock_Source MCO1 时钟源
   * @{
   */
 #define RCC_MCO1SOURCE_HSI               0x00000000U
@@ -308,7 +324,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_MCOx_Clock_Prescaler MCOx Clock Prescaler
+/** @defgroup RCC_MCOx_Clock_Prescaler MCOx 时钟预分频
   * @{
   */
 #define RCC_MCODIV_1                    0x00000000U
@@ -320,7 +336,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_Interrupt Interrupts
+/** @defgroup RCC_Interrupt RCC 中断标志
   * @{
   */
 #define RCC_IT_LSIRDY                    ((uint8_t)0x01)
@@ -334,25 +350,25 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_Flag Flags
-  *        Elements values convention: 0XXYYYYYb
-  *           - YYYYY  : Flag position in the register
-  *           - 0XX  : Register index
-  *                 - 01: CR register
-  *                 - 10: BDCR register
-  *                 - 11: CSR register
+/** @defgroup RCC_Flag RCC 状态标志
+  *        编码规则：0XXYYYYYb
+  *           - YYYYY  : 标志位在寄存器中的位偏移
+  *           - 0XX    : 寄存器索引
+  *                 - 01: CR 寄存器
+  *                 - 10: BDCR 寄存器
+  *                 - 11: CSR 寄存器
   * @{
   */
-/* Flags in the CR register */
+/* CR 寄存器中的标志位 */
 #define RCC_FLAG_HSIRDY                  ((uint8_t)0x21)
 #define RCC_FLAG_HSERDY                  ((uint8_t)0x31)
 #define RCC_FLAG_PLLRDY                  ((uint8_t)0x39)
 #define RCC_FLAG_PLLI2SRDY               ((uint8_t)0x3B)
 
-/* Flags in the BDCR register */
+/* BDCR 寄存器中的标志位 */
 #define RCC_FLAG_LSERDY                  ((uint8_t)0x41)
 
-/* Flags in the CSR register */
+/* CSR 寄存器中的标志位 */
 #define RCC_FLAG_LSIRDY                  ((uint8_t)0x61)
 #define RCC_FLAG_BORRST                  ((uint8_t)0x79)
 #define RCC_FLAG_PINRST                  ((uint8_t)0x7A)
@@ -369,16 +385,14 @@ typedef struct
   * @}
   */
 
-/* Exported macro ------------------------------------------------------------*/
-/** @defgroup RCC_Exported_Macros RCC Exported Macros
+/* 导出宏 --------------------------------------------------------------------*/
+/** @defgroup RCC_Exported_Macros RCC 导出宏
   * @{
   */
 
-/** @defgroup RCC_AHB1_Clock_Enable_Disable AHB1 Peripheral Clock Enable Disable
-  * @brief  Enable or disable the AHB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCC_AHB1_Clock_Enable_Disable AHB1 外设时钟使能/关闭
+  * @brief  使能或关闭 AHB1 外设时钟。
+  * @note   复位后外设时钟（用于寄存器读写访问）默认关闭，应用软件必须在访问外设前先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_GPIOA_CLK_ENABLE()   do { \
@@ -434,11 +448,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_AHB1_Peripheral_Clock_Enable_Disable_Status AHB1 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the AHB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCC_AHB1_Peripheral_Clock_Enable_Disable_Status AHB1 外设时钟使能/关闭状态查询
+  * @brief  查询 AHB1 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_GPIOA_IS_CLK_ENABLED()        ((RCC->AHB1ENR &(RCC_AHB1ENR_GPIOAEN)) != RESET)
@@ -458,11 +470,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_APB1_Clock_Enable_Disable APB1 Peripheral Clock Enable Disable
-  * @brief  Enable or disable the Low Speed APB (APB1) peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCC_APB1_Clock_Enable_Disable APB1 外设时钟使能/关闭
+  * @brief  使能或关闭低速 APB（APB1）外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM5_CLK_ENABLE()     do { \
@@ -526,11 +536,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_APB1_Peripheral_Clock_Enable_Disable_Status APB1 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the APB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCC_APB1_Peripheral_Clock_Enable_Disable_Status APB1 外设时钟使能/关闭状态查询
+  * @brief  查询 APB1 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM5_IS_CLK_ENABLED()   ((RCC->APB1ENR & (RCC_APB1ENR_TIM5EN)) != RESET)
@@ -552,11 +560,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_APB2_Clock_Enable_Disable APB2 Peripheral Clock Enable Disable
-  * @brief  Enable or disable the High Speed APB (APB2) peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCC_APB2_Clock_Enable_Disable APB2 外设时钟使能/关闭
+  * @brief  使能或关闭高速 APB（APB2）外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM1_CLK_ENABLE()     do { \
@@ -628,11 +634,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_APB2_Peripheral_Clock_Enable_Disable_Status APB2 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the APB2 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCC_APB2_Peripheral_Clock_Enable_Disable_Status APB2 外设时钟使能/关闭状态查询
+  * @brief  查询 APB2 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM1_IS_CLK_ENABLED()   ((RCC->APB2ENR & (RCC_APB2ENR_TIM1EN)) != RESET)
@@ -656,8 +660,8 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_AHB1_Force_Release_Reset AHB1 Force Release Reset
-  * @brief  Force or release AHB1 peripheral reset.
+/** @defgroup RCC_AHB1_Force_Release_Reset AHB1 外设强制/释放复位
+  * @brief  强制或释放 AHB1 外设复位。
   * @{
   */
 #define __HAL_RCC_GPIOA_FORCE_RESET()   (RCC->AHB1RSTR |= (RCC_AHB1RSTR_GPIOARST))
@@ -678,8 +682,8 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_APB1_Force_Release_Reset APB1 Force Release Reset
-  * @brief  Force or release APB1 peripheral reset.
+/** @defgroup RCC_APB1_Force_Release_Reset APB1 外设强制/释放复位
+  * @brief  强制或释放 APB1 外设复位。
   * @{
   */
 #define __HAL_RCC_TIM5_FORCE_RESET()     (RCC->APB1RSTR |= (RCC_APB1RSTR_TIM5RST))
@@ -702,8 +706,8 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_APB2_Force_Release_Reset APB2 Force Release Reset
-  * @brief  Force or release APB2 peripheral reset.
+/** @defgroup RCC_APB2_Force_Release_Reset APB2 外设强制/释放复位
+  * @brief  强制或释放 APB2 外设复位。
   * @{
   */
 #define __HAL_RCC_TIM1_FORCE_RESET()     (RCC->APB2RSTR |= (RCC_APB2RSTR_TIM1RST))
@@ -728,12 +732,11 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_AHB1_LowPower_Enable_Disable AHB1 Peripheral Low Power Enable Disable
-  * @brief  Enable or disable the AHB1 peripheral clock during Low Power (Sleep) mode.
-  * @note   Peripheral clock gating in SLEEP mode can be used to further reduce
-  *         power consumption.
-  * @note   After wake-up from SLEEP mode, the peripheral clock is enabled again.
-  * @note   By default, all peripheral clocks are enabled during SLEEP mode.
+/** @defgroup RCC_AHB1_LowPower_Enable_Disable AHB1 外设睡眠模式时钟门控
+  * @brief  使能或关闭低功耗（Sleep）模式下的 AHB1 外设时钟。
+  * @note   在 Sleep 模式下关闭无需运行的外设时钟可进一步降低功耗。
+  * @note   从 Sleep 模式唤醒后，外设时钟会自动恢复。
+  * @note   默认情况下，Sleep 模式下所有外设时钟均处于使能状态。
   * @{
   */
 #define __HAL_RCC_GPIOA_CLK_SLEEP_ENABLE()    (RCC->AHB1LPENR |= (RCC_AHB1LPENR_GPIOALPEN))
@@ -753,12 +756,11 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_APB1_LowPower_Enable_Disable APB1 Peripheral Low Power Enable Disable
-  * @brief  Enable or disable the APB1 peripheral clock during Low Power (Sleep) mode.
-  * @note   Peripheral clock gating in SLEEP mode can be used to further reduce
-  *         power consumption.
-  * @note   After wake-up from SLEEP mode, the peripheral clock is enabled again.
-  * @note   By default, all peripheral clocks are enabled during SLEEP mode.
+/** @defgroup RCC_APB1_LowPower_Enable_Disable APB1 外设睡眠模式时钟门控
+  * @brief  使能或关闭低功耗（Sleep）模式下的 APB1 外设时钟。
+  * @note   在 Sleep 模式下关闭无需运行的外设时钟可进一步降低功耗。
+  * @note   从 Sleep 模式唤醒后，外设时钟会自动恢复。
+  * @note   默认情况下，Sleep 模式下所有外设时钟均处于使能状态。
   * @{
   */
 #define __HAL_RCC_TIM5_CLK_SLEEP_ENABLE()    (RCC->APB1LPENR |= (RCC_APB1LPENR_TIM5LPEN))
@@ -780,12 +782,11 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_APB2_LowPower_Enable_Disable APB2 Peripheral Low Power Enable Disable
-  * @brief  Enable or disable the APB2 peripheral clock during Low Power (Sleep) mode.
-  * @note   Peripheral clock gating in SLEEP mode can be used to further reduce
-  *         power consumption.
-  * @note   After wake-up from SLEEP mode, the peripheral clock is enabled again.
-  * @note   By default, all peripheral clocks are enabled during SLEEP mode.
+/** @defgroup RCC_APB2_LowPower_Enable_Disable APB2 外设睡眠模式时钟门控
+  * @brief  使能或关闭低功耗（Sleep）模式下的 APB2 外设时钟。
+  * @note   在 Sleep 模式下关闭无需运行的外设时钟可进一步降低功耗。
+  * @note   从 Sleep 模式唤醒后，外设时钟会自动恢复。
+  * @note   默认情况下，Sleep 模式下所有外设时钟均处于使能状态。
   * @{
   */
 #define __HAL_RCC_TIM1_CLK_SLEEP_ENABLE()    (RCC->APB2LPENR |= (RCC_APB2LPENR_TIM1LPEN))
@@ -809,34 +810,23 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_HSI_Configuration HSI Configuration
+/** @defgroup RCC_HSI_Configuration HSI 配置宏
   * @{
   */
 
-/** @brief  Macros to enable or disable the Internal High Speed oscillator (HSI).
-  * @note   The HSI is stopped by hardware when entering STOP and STANDBY modes.
-  *         It is used (enabled by hardware) as system clock source after startup
-  *         from Reset, wake-up from STOP and STANDBY mode, or in case of failure
-  *         of the HSE used directly or indirectly as system clock (if the Clock
-  *         Security System CSS is enabled).
-  * @note   HSI can not be stopped if it is used as system clock source. In this case,
-  *         you have to select another source of the system clock then stop the HSI.
-  * @note   After enabling the HSI, the application software should wait on HSIRDY
-  *         flag to be set indicating that HSI clock is stable and can be used as
-  *         system clock source.
-  *         This parameter can be: ENABLE or DISABLE.
-  * @note   When the HSI is stopped, HSIRDY flag goes low after 6 HSI oscillator
-  *         clock cycles.
+/** @brief  使能或关闭内部高速振荡器（HSI）。
+  * @note   进入 STOP 和 STANDBY 模式时硬件会自动关闭 HSI。
+  *         系统复位启动、从 STOP/STANDBY 唤醒，或使能 CSS 时 HSE 发生故障，硬件会自动启用 HSI 作为系统时钟源。
+  * @note   若 HSI 正用作系统时钟源，则无法将其关闭，必须先切换到其他系统时钟源。
+  * @note   使能 HSI 后，应用软件应等待 HSIRDY 标志置位以确认时钟稳定。
+  * @note   关闭 HSI 后，HSIRDY 标志在 6 个 HSI 周期后清零。
   */
 #define __HAL_RCC_HSI_ENABLE() (*(__IO uint32_t *) RCC_CR_HSION_BB = ENABLE)
 #define __HAL_RCC_HSI_DISABLE() (*(__IO uint32_t *) RCC_CR_HSION_BB = DISABLE)
 
-/** @brief  Macro to adjust the Internal High Speed oscillator (HSI) calibration value.
-  * @note   The calibration is used to compensate for the variations in voltage
-  *         and temperature that influence the frequency of the internal HSI RC.
-  * @param  __HSICalibrationValue__ specifies the calibration trimming value.
-  *         (default is RCC_HSICALIBRATION_DEFAULT).
-  *         This parameter must be a number between 0 and 0x1F.
+/** @brief  调整内部高速振荡器（HSI）校准微调值。
+  * @note   用于补偿电压和温度变化对内部 HSI RC 频率的影响。
+  * @param  __HSICalibrationValue__ 校准微调值（默认 RCC_HSICALIBRATION_DEFAULT），范围 0x00~0x1F。
   */
 #define __HAL_RCC_HSI_CALIBRATIONVALUE_ADJUST(__HSICalibrationValue__) (MODIFY_REG(RCC->CR,\
                                                                         RCC_CR_HSITRIM, (uint32_t)(__HSICalibrationValue__) << RCC_CR_HSITRIM_Pos))
@@ -844,17 +834,14 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_LSI_Configuration LSI Configuration
+/** @defgroup RCC_LSI_Configuration LSI 配置宏
   * @{
   */
 
-/** @brief  Macros to enable or disable the Internal Low Speed oscillator (LSI).
-  * @note   After enabling the LSI, the application software should wait on
-  *         LSIRDY flag to be set indicating that LSI clock is stable and can
-  *         be used to clock the IWDG and/or the RTC.
-  * @note   LSI can not be disabled if the IWDG is running.
-  * @note   When the LSI is stopped, LSIRDY flag goes low after 6 LSI oscillator
-  *         clock cycles.
+/** @brief  使能或关闭内部低速振荡器（LSI）。
+  * @note   使能 LSI 后，应等待 LSIRDY 标志置位以确认时钟稳定，方可供给 IWDG 和/或 RTC。
+  * @note   若独立看门狗 IWDG 正在运行，则 LSI 无法关闭。
+  * @note   关闭 LSI 后，LSIRDY 标志在 6 个 LSI 周期后清零。
   */
 #define __HAL_RCC_LSI_ENABLE() (*(__IO uint32_t *) RCC_CSR_LSION_BB = ENABLE)
 #define __HAL_RCC_LSI_DISABLE() (*(__IO uint32_t *) RCC_CSR_LSION_BB = DISABLE)
@@ -862,30 +849,21 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_HSE_Configuration HSE Configuration
+/** @defgroup RCC_HSE_Configuration HSE 配置宏
   * @{
   */
 
 /**
-  * @brief  Macro to configure the External High Speed oscillator (HSE).
-  * @note   Transition HSE Bypass to HSE On and HSE On to HSE Bypass are not supported by this macro.
-  *         User should request a transition to HSE Off first and then HSE On or HSE Bypass.
-  * @note   After enabling the HSE (RCC_HSE_ON or RCC_HSE_Bypass), the application
-  *         software should wait on HSERDY flag to be set indicating that HSE clock
-  *         is stable and can be used to clock the PLL and/or system clock.
-  * @note   HSE state can not be changed if it is used directly or through the
-  *         PLL as system clock. In this case, you have to select another source
-  *         of the system clock then change the HSE state (ex. disable it).
-  * @note   The HSE is stopped by hardware when entering STOP and STANDBY modes.
-  * @note   This function reset the CSSON bit, so if the clock security system(CSS)
-  *         was previously enabled you have to enable it again after calling this
-  *         function.
-  * @param  __STATE__ specifies the new state of the HSE.
-  *         This parameter can be one of the following values:
-  *            @arg RCC_HSE_OFF: turn OFF the HSE oscillator, HSERDY flag goes low after
-  *                              6 HSE oscillator clock cycles.
-  *            @arg RCC_HSE_ON: turn ON the HSE oscillator.
-  *            @arg RCC_HSE_BYPASS: HSE oscillator bypassed with external clock.
+  * @brief  配置外部高速振荡器（HSE）。
+  * @note   本宏不支持从 HSE Bypass 直接切换到 HSE On（或反向直接切换），必须先关闭（RCC_HSE_OFF）再切到目标模式。
+  * @note   使能 HSE 后，应等待 HSERDY 标志置位以确认时钟稳定。
+  * @note   若 HSE 直接或经由 PLL 用作系统时钟，则无法修改其状态，须先切换系统时钟源。
+  * @note   进入 STOP 和 STANDBY 模式时硬件会自动关闭 HSE。
+  * @note   本操作会复位 CSSON 位；若此前已启用时钟安全系统（CSS），调用后需重新使能。
+  * @param  __STATE__ 指定 HSE 的目标状态：
+  *            @arg RCC_HSE_OFF: 关闭 HSE，HSERDY 标志在 6 个 HSE 周期后清零。
+  *            @arg RCC_HSE_ON: 开启 HSE（无源晶振模式）。
+  *            @arg RCC_HSE_BYPASS: HSE 旁路模式（外部有源时钟输入）。
   */
 #define __HAL_RCC_HSE_CONFIG(__STATE__)                         \
   do {                                        \
@@ -908,27 +886,19 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_LSE_Configuration LSE Configuration
+/** @defgroup RCC_LSE_Configuration LSE 配置宏
   * @{
   */
 
 /**
-  * @brief  Macro to configure the External Low Speed oscillator (LSE).
-  * @note   Transition LSE Bypass to LSE On and LSE On to LSE Bypass are not supported by this macro.
-  *         User should request a transition to LSE Off first and then LSE On or LSE Bypass.
-  * @note   As the LSE is in the Backup domain and write access is denied to
-  *         this domain after reset, you have to enable write access using
-  *         HAL_PWR_EnableBkUpAccess() function before to configure the LSE
-  *         (to be done once after reset).
-  * @note   After enabling the LSE (RCC_LSE_ON or RCC_LSE_BYPASS), the application
-  *         software should wait on LSERDY flag to be set indicating that LSE clock
-  *         is stable and can be used to clock the RTC.
-  * @param  __STATE__ specifies the new state of the LSE.
-  *         This parameter can be one of the following values:
-  *            @arg RCC_LSE_OFF: turn OFF the LSE oscillator, LSERDY flag goes low after
-  *                              6 LSE oscillator clock cycles.
-  *            @arg RCC_LSE_ON: turn ON the LSE oscillator.
-  *            @arg RCC_LSE_BYPASS: LSE oscillator bypassed with external clock.
+  * @brief  配置外部低速振荡器（LSE）。
+  * @note   不支持在 Bypass 与 On 之间直接切换，必须先切至 RCC_LSE_OFF。
+  * @note   LSE 位于备份域，复位后默认写保护；配置前须先调用 HAL_PWR_EnableBkUpAccess() 解除写保护。
+  * @note   使能 LSE 后，应等待 LSERDY 标志置位以确认时钟稳定。
+  * @param  __STATE__ 指定 LSE 的目标状态：
+  *            @arg RCC_LSE_OFF: 关闭 LSE，LSERDY 标志在 6 个 LSE 周期后清零。
+  *            @arg RCC_LSE_ON: 开启 LSE（无源晶振模式）。
+  *            @arg RCC_LSE_BYPASS: LSE 旁路模式（外部有源时钟输入）。
   */
 #define __HAL_RCC_LSE_CONFIG(__STATE__) \
   do {                                       \
@@ -951,36 +921,25 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_Internal_RTC_Clock_Configuration RTC Clock Configuration
+/** @defgroup RCC_Internal_RTC_Clock_Configuration RTC 时钟配置宏
   * @{
   */
 
-/** @brief  Macros to enable or disable the RTC clock.
-  * @note   These macros must be used only after the RTC clock source was selected.
+/** @brief  使能或关闭 RTC 时钟（须在已选择 RTC 时钟源后调用）。
   */
 #define __HAL_RCC_RTC_ENABLE() (*(__IO uint32_t *) RCC_BDCR_RTCEN_BB = ENABLE)
 #define __HAL_RCC_RTC_DISABLE() (*(__IO uint32_t *) RCC_BDCR_RTCEN_BB = DISABLE)
 
-/** @brief  Macros to configure the RTC clock (RTCCLK).
-  * @note   As the RTC clock configuration bits are in the Backup domain and write
-  *         access is denied to this domain after reset, you have to enable write
-  *         access using the Power Backup Access macro before to configure
-  *         the RTC clock source (to be done once after reset).
-  * @note   Once the RTC clock is configured it can't be changed unless the
-  *         Backup domain is reset using __HAL_RCC_BackupReset_RELEASE() macro, or by
-  *         a Power On Reset (POR).
-  * @param  __RTCCLKSource__ specifies the RTC clock source.
-  *         This parameter can be one of the following values:
-  *            @arg @ref RCC_RTCCLKSOURCE_NO_CLK : No clock selected as RTC clock.
-  *            @arg @ref RCC_RTCCLKSOURCE_LSE : LSE selected as RTC clock.
-  *            @arg @ref RCC_RTCCLKSOURCE_LSI : LSI selected as RTC clock.
-  *            @arg @ref RCC_RTCCLKSOURCE_HSE_DIVX HSE divided by X selected as RTC clock (X can be retrieved thanks to @ref __HAL_RCC_GET_RTC_HSE_PRESCALER()
-  * @note   If the LSE or LSI is used as RTC clock source, the RTC continues to
-  *         work in STOP and STANDBY modes, and can be used as wake-up source.
-  *         However, when the HSE clock is used as RTC clock source, the RTC
-  *         cannot be used in STOP and STANDBY modes.
-  * @note   The maximum input clock frequency for RTC is 1MHz (when using HSE as
-  *         RTC clock source).
+/** @brief  配置 RTC 时钟源（RTCCLK）。
+  * @note   RTC 时钟配置位位于备份域，复位后写保护；配置前须先使能备份域写访问。
+  * @note   一旦选定 RTC 时钟源，除非通过 __HAL_RCC_BACKUPRESET_RELEASE() 执行备份域复位或上电复位（POR），否则不可更改。
+  * @param  __RTCCLKSource__ 指定 RTC 时钟源：
+  *            @arg @ref RCC_RTCCLKSOURCE_NO_CLK : 不选择 RTC 时钟。
+  *            @arg @ref RCC_RTCCLKSOURCE_LSE : 选择 LSE 作为 RTC 时钟。
+  *            @arg @ref RCC_RTCCLKSOURCE_LSI : 选择 LSI 作为 RTC 时钟。
+  *            @arg @ref RCC_RTCCLKSOURCE_HSE_DIVX : 选择 HSE/X 作为 RTC 时钟（X 可通过 @ref __HAL_RCC_GET_RTC_HSE_PRESCALER() 获取）。
+  * @note   选用 LSE/LSI 时，STOP 与 STANDBY 模式下 RTC 可继续运行并作为唤醒源；选用 HSE 时则不可。
+  * @note   选用 HSE 作为 RTC 时钟源时，输入 RTC 的最高频率不得超过 1MHz。
   */
 #define __HAL_RCC_RTC_CLKPRESCALER(__RTCCLKSource__) (((__RTCCLKSource__) & RCC_BDCR_RTCSEL) == RCC_BDCR_RTCSEL) ?    \
   MODIFY_REG(RCC->CFGR, RCC_CFGR_RTCPRE, ((__RTCCLKSource__) & 0xFFFFCFFU)) : CLEAR_BIT(RCC->CFGR, RCC_CFGR_RTCPRE)
@@ -989,26 +948,24 @@ typedef struct
                                                     RCC->BDCR |= ((__RTCCLKSource__) & 0x00000FFFU);  \
                                                    } while(0U)
 
-/** @brief Macro to get the RTC clock source.
-  * @retval The clock source can be one of the following values:
-  *            @arg @ref RCC_RTCCLKSOURCE_NO_CLK No clock selected as RTC clock
-  *            @arg @ref RCC_RTCCLKSOURCE_LSE LSE selected as RTC clock
-  *            @arg @ref RCC_RTCCLKSOURCE_LSI LSI selected as RTC clock
-  *            @arg @ref RCC_RTCCLKSOURCE_HSE_DIVX HSE divided by X selected as RTC clock (X can be retrieved thanks to @ref __HAL_RCC_GET_RTC_HSE_PRESCALER()
+/** @brief 获取当前 RTC 时钟源。
+  * @retval 返回值可为以下之一：
+  *            @arg @ref RCC_RTCCLKSOURCE_NO_CLK 未选择 RTC 时钟
+  *            @arg @ref RCC_RTCCLKSOURCE_LSE LSE 作为 RTC 时钟
+  *            @arg @ref RCC_RTCCLKSOURCE_LSI LSI 作为 RTC 时钟
+  *            @arg @ref RCC_RTCCLKSOURCE_HSE_DIVX HSE/X 作为 RTC 时钟（X 可通过 @ref __HAL_RCC_GET_RTC_HSE_PRESCALER() 获取）
   */
 #define __HAL_RCC_GET_RTC_SOURCE() (READ_BIT(RCC->BDCR, RCC_BDCR_RTCSEL))
 
 /**
-  * @brief   Get the RTC and HSE clock divider (RTCPRE).
-  * @retval Returned value can be one of the following values:
-  *            @arg @ref RCC_RTCCLKSOURCE_HSE_DIVX HSE divided by X selected as RTC clock (X can be retrieved thanks to @ref __HAL_RCC_GET_RTC_HSE_PRESCALER()
+  * @brief   获取 RTC 的 HSE 分频配置（RTCPRE）。
+  * @retval 返回值为 @ref RCC_RTCCLKSOURCE_HSE_DIVX 对应的分频值编码。
   */
 #define  __HAL_RCC_GET_RTC_HSE_PRESCALER() (READ_BIT(RCC->CFGR, RCC_CFGR_RTCPRE) | RCC_BDCR_RTCSEL)
 
-/** @brief  Macros to force or release the Backup domain reset.
-  * @note   This function resets the RTC peripheral (including the backup registers)
-  *         and the RTC clock source selection in RCC_CSR register.
-  * @note   The BKPSRAM is not affected by this reset.
+/** @brief  强制或释放备份域复位。
+  * @note   本操作会复位 RTC 外设（含备份寄存器）以及 RCC_BDCR 中的 RTC 时钟源选择。
+  * @note   备份 SRAM（BKPSRAM）不受此复位影响。
   */
 #define __HAL_RCC_BACKUPRESET_FORCE() (*(__IO uint32_t *) RCC_BDCR_BDRST_BB = ENABLE)
 #define __HAL_RCC_BACKUPRESET_RELEASE() (*(__IO uint32_t *) RCC_BDCR_BDRST_BB = DISABLE)
@@ -1016,120 +973,83 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_PLL_Configuration PLL Configuration
+/** @defgroup RCC_PLL_Configuration PLL 配置宏
   * @{
   */
 
-/** @brief  Macros to enable or disable the main PLL.
-  * @note   After enabling the main PLL, the application software should wait on
-  *         PLLRDY flag to be set indicating that PLL clock is stable and can
-  *         be used as system clock source.
-  * @note   The main PLL can not be disabled if it is used as system clock source
-  * @note   The main PLL is disabled by hardware when entering STOP and STANDBY modes.
+/** @brief  使能或关闭主 PLL。
+  * @note   使能主 PLL 后，应等待 PLLRDY 标志置位以确认 PLL 输出稳定。
+  * @note   若主 PLL 正用作系统时钟源，则无法关闭。
+  * @note   进入 STOP 和 STANDBY 模式时硬件会自动关闭主 PLL。
   */
 #define __HAL_RCC_PLL_ENABLE() (*(__IO uint32_t *) RCC_CR_PLLON_BB = ENABLE)
 #define __HAL_RCC_PLL_DISABLE() (*(__IO uint32_t *) RCC_CR_PLLON_BB = DISABLE)
 
-/** @brief  Macro to configure the PLL clock source.
-  * @note   This function must be used only when the main PLL is disabled.
-  * @param  __PLLSOURCE__ specifies the PLL entry clock source.
-  *         This parameter can be one of the following values:
-  *            @arg RCC_PLLSOURCE_HSI: HSI oscillator clock selected as PLL clock entry
-  *            @arg RCC_PLLSOURCE_HSE: HSE oscillator clock selected as PLL clock entry
-  *
+/** @brief  配置主 PLL 输入时钟源（仅在主 PLL 关闭时可调用）。
+  * @param  __PLLSOURCE__ 指定 PLL 输入时钟源：
+  *            @arg RCC_PLLSOURCE_HSI: 选择 HSI 作为 PLL 输入
+  *            @arg RCC_PLLSOURCE_HSE: 选择 HSE 作为 PLL 输入
   */
 #define __HAL_RCC_PLL_PLLSOURCE_CONFIG(__PLLSOURCE__) MODIFY_REG(RCC->PLLCFGR, RCC_PLLCFGR_PLLSRC, (__PLLSOURCE__))
 
-/** @brief  Macro to configure the PLL multiplication factor.
-  * @note   This function must be used only when the main PLL is disabled.
-  * @param  __PLLM__ specifies the division factor for PLL VCO input clock
-  *         This parameter must be a number between Min_Data = 2 and Max_Data = 63.
-  * @note   You have to set the PLLM parameter correctly to ensure that the VCO input
-  *         frequency ranges from 1 to 2 MHz. It is recommended to select a frequency
-  *         of 2 MHz to limit PLL jitter.
-  *
+/** @brief  配置主 PLL 输入分频系数 PLLM（仅在主 PLL 关闭时可调用）。
+  * @param  __PLLM__ VCO 输入分频系数，范围 Min_Data = 2 ~ Max_Data = 63。
+  * @note   请合理设置 PLLM 以确保 VCO 输入频率位于 1~2 MHz（F407VET6 8MHz 晶振典型设为 8，得 1MHz；推荐 2MHz 以减小抖动）。
   */
 #define __HAL_RCC_PLL_PLLM_CONFIG(__PLLM__) MODIFY_REG(RCC->PLLCFGR, RCC_PLLCFGR_PLLM, (__PLLM__))
 /**
   * @}
   */
 
-/** @defgroup RCC_Get_Clock_source Get Clock source
+/** @defgroup RCC_Get_Clock_source 系统时钟源配置与查询
   * @{
   */
 /**
-  * @brief Macro to configure the system clock source.
-  * @param __RCC_SYSCLKSOURCE__ specifies the system clock source.
-  * This parameter can be one of the following values:
-  *              - RCC_SYSCLKSOURCE_HSI: HSI oscillator is used as system clock source.
-  *              - RCC_SYSCLKSOURCE_HSE: HSE oscillator is used as system clock source.
-  *              - RCC_SYSCLKSOURCE_PLLCLK: PLL output is used as system clock source.
-  *              - RCC_SYSCLKSOURCE_PLLRCLK: PLLR output is used as system clock source. This
-  *                parameter is available only for STM32F446xx devices.
+  * @brief 配置系统时钟源。
+  * @param __RCC_SYSCLKSOURCE__ 指定系统时钟源：
+  *              - RCC_SYSCLKSOURCE_HSI: HSI 作为系统时钟源。
+  *              - RCC_SYSCLKSOURCE_HSE: HSE 作为系统时钟源。
+  *              - RCC_SYSCLKSOURCE_PLLCLK: 主 PLL 输出作为系统时钟源。
+  *              - RCC_SYSCLKSOURCE_PLLRCLK: PLLR 输出作为系统时钟源（仅 STM32F446xx 支持）。
   */
 #define __HAL_RCC_SYSCLK_CONFIG(__RCC_SYSCLKSOURCE__) MODIFY_REG(RCC->CFGR, RCC_CFGR_SW, (__RCC_SYSCLKSOURCE__))
 
-/** @brief  Macro to get the clock source used as system clock.
-  * @retval The clock source used as system clock. The returned value can be one
-  *         of the following:
-  *              - RCC_SYSCLKSOURCE_STATUS_HSI: HSI used as system clock.
-  *              - RCC_SYSCLKSOURCE_STATUS_HSE: HSE used as system clock.
-  *              - RCC_SYSCLKSOURCE_STATUS_PLLCLK: PLL used as system clock.
-  *              - RCC_SYSCLKSOURCE_STATUS_PLLRCLK: PLLR used as system clock. This parameter
-  *                is available only for STM32F446xx devices.
+/** @brief  获取当前系统时钟源。
+  * @retval 返回值可为以下之一：
+  *              - RCC_SYSCLKSOURCE_STATUS_HSI: HSI 作为系统时钟。
+  *              - RCC_SYSCLKSOURCE_STATUS_HSE: HSE 作为系统时钟。
+  *              - RCC_SYSCLKSOURCE_STATUS_PLLCLK: 主 PLL 作为系统时钟。
+  *              - RCC_SYSCLKSOURCE_STATUS_PLLRCLK: PLLR 作为系统时钟（仅 STM32F446xx 支持）。
   */
 #define __HAL_RCC_GET_SYSCLK_SOURCE() (RCC->CFGR & RCC_CFGR_SWS)
 
-/** @brief  Macro to get the oscillator used as PLL clock source.
-  * @retval The oscillator used as PLL clock source. The returned value can be one
-  *         of the following:
-  *              - RCC_PLLSOURCE_HSI: HSI oscillator is used as PLL clock source.
-  *              - RCC_PLLSOURCE_HSE: HSE oscillator is used as PLL clock source.
+/** @brief  获取当前主 PLL 使用的输入振荡器。
+  * @retval 返回值可为以下之一：
+  *              - RCC_PLLSOURCE_HSI: HSI 作为 PLL 输入。
+  *              - RCC_PLLSOURCE_HSE: HSE 作为 PLL 输入。
   */
 #define __HAL_RCC_GET_PLL_OSCSOURCE() ((uint32_t)(RCC->PLLCFGR & RCC_PLLCFGR_PLLSRC))
 /**
   * @}
   */
 
-/** @defgroup RCCEx_MCOx_Clock_Config RCC Extended MCOx Clock Config
+/** @defgroup RCCEx_MCOx_Clock_Config RCC 扩展 MCOx 时钟输出配置
   * @{
   */
 
-/** @brief  Macro to configure the MCO1 clock.
-  * @param  __MCOCLKSOURCE__ specifies the MCO clock source.
-  *          This parameter can be one of the following values:
-  *            @arg RCC_MCO1SOURCE_HSI: HSI clock selected as MCO1 source
-  *            @arg RCC_MCO1SOURCE_LSE: LSE clock selected as MCO1 source
-  *            @arg RCC_MCO1SOURCE_HSE: HSE clock selected as MCO1 source
-  *            @arg RCC_MCO1SOURCE_PLLCLK: main PLL clock selected as MCO1 source
-  * @param  __MCODIV__ specifies the MCO clock prescaler.
-  *          This parameter can be one of the following values:
-  *            @arg RCC_MCODIV_1: no division applied to MCOx clock
-  *            @arg RCC_MCODIV_2: division by 2 applied to MCOx clock
-  *            @arg RCC_MCODIV_3: division by 3 applied to MCOx clock
-  *            @arg RCC_MCODIV_4: division by 4 applied to MCOx clock
-  *            @arg RCC_MCODIV_5: division by 5 applied to MCOx clock
+/** @brief  配置 MCO1 输出时钟。
+  * @param  __MCOCLKSOURCE__ MCO1 时钟源：
+  *            @arg RCC_MCO1SOURCE_HSI / RCC_MCO1SOURCE_LSE / RCC_MCO1SOURCE_HSE / RCC_MCO1SOURCE_PLLCLK
+  * @param  __MCODIV__ MCO1 预分频：RCC_MCODIV_1 ~ RCC_MCODIV_5。
   */
 #define __HAL_RCC_MCO1_CONFIG(__MCOCLKSOURCE__, __MCODIV__) \
   MODIFY_REG(RCC->CFGR, (RCC_CFGR_MCO1 | RCC_CFGR_MCO1PRE), ((__MCOCLKSOURCE__) | (__MCODIV__)))
 
-/** @brief  Macro to configure the MCO2 clock.
-  * @param  __MCOCLKSOURCE__ specifies the MCO clock source.
-  *          This parameter can be one of the following values:
-  *            @arg RCC_MCO2SOURCE_SYSCLK: System clock (SYSCLK) selected as MCO2 source
-  *            @arg RCC_MCO2SOURCE_PLLI2SCLK: PLLI2S clock selected as MCO2 source, available for all STM32F4 devices except STM32F410xx
-  *            @arg RCC_MCO2SOURCE_I2SCLK: I2SCLK clock selected as MCO2 source, available only for STM32F410Rx devices
-  *            @arg RCC_MCO2SOURCE_HSE: HSE clock selected as MCO2 source
-  *            @arg RCC_MCO2SOURCE_PLLCLK: main PLL clock selected as MCO2 source
-  * @param  __MCODIV__ specifies the MCO clock prescaler.
-  *          This parameter can be one of the following values:
-  *            @arg RCC_MCODIV_1: no division applied to MCOx clock
-  *            @arg RCC_MCODIV_2: division by 2 applied to MCOx clock
-  *            @arg RCC_MCODIV_3: division by 3 applied to MCOx clock
-  *            @arg RCC_MCODIV_4: division by 4 applied to MCOx clock
-  *            @arg RCC_MCODIV_5: division by 5 applied to MCOx clock
-  * @note  For STM32F410Rx devices, to output I2SCLK clock on MCO2, you should have
-  *        at least one of the SPI clocks enabled (SPI1, SPI2 or SPI5).
+/** @brief  配置 MCO2 输出时钟。
+  * @param  __MCOCLKSOURCE__ MCO2 时钟源：
+  *            @arg RCC_MCO2SOURCE_SYSCLK / RCC_MCO2SOURCE_PLLI2SCLK / RCC_MCO2SOURCE_I2SCLK（仅 F410Rx）
+  *            @arg RCC_MCO2SOURCE_HSE / RCC_MCO2SOURCE_PLLCLK
+  * @param  __MCODIV__ MCO2 预分频：RCC_MCODIV_1 ~ RCC_MCODIV_5。
   */
 #define __HAL_RCC_MCO2_CONFIG(__MCOCLKSOURCE__, __MCODIV__) \
   MODIFY_REG(RCC->CFGR, (RCC_CFGR_MCO2 | RCC_CFGR_MCO2PRE), ((__MCOCLKSOURCE__) | ((__MCODIV__) << 3U)));
@@ -1137,87 +1057,39 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCC_Flags_Interrupts_Management Flags Interrupts Management
-  * @brief macros to manage the specified RCC Flags and interrupts.
+/** @defgroup RCC_Flags_Interrupts_Management RCC 标志与中断管理
+  * @brief 用于管理 RCC 状态标志与中断的宏。
   * @{
   */
 
-/** @brief  Enable RCC interrupt (Perform Byte access to RCC_CIR[14:8] bits to enable
-  *         the selected interrupts).
-  * @param  __INTERRUPT__ specifies the RCC interrupt sources to be enabled.
-  *         This parameter can be any combination of the following values:
-  *            @arg RCC_IT_LSIRDY: LSI ready interrupt.
-  *            @arg RCC_IT_LSERDY: LSE ready interrupt.
-  *            @arg RCC_IT_HSIRDY: HSI ready interrupt.
-  *            @arg RCC_IT_HSERDY: HSE ready interrupt.
-  *            @arg RCC_IT_PLLRDY: Main PLL ready interrupt.
-  *            @arg RCC_IT_PLLI2SRDY: PLLI2S ready interrupt.
+/** @brief  使能 RCC 中断（按字节访问 RCC_CIR[14:8]）。
+  * @param  __INTERRUPT__ 可为 RCC_IT_LSIRDY/LSERDY/HSIRDY/HSERDY/PLLRDY/PLLI2SRDY 的任意组合。
   */
 #define __HAL_RCC_ENABLE_IT(__INTERRUPT__) (*(__IO uint8_t *) RCC_CIR_BYTE1_ADDRESS |= (__INTERRUPT__))
 
-/** @brief Disable RCC interrupt (Perform Byte access to RCC_CIR[14:8] bits to disable
-  *        the selected interrupts).
-  * @param  __INTERRUPT__ specifies the RCC interrupt sources to be disabled.
-  *         This parameter can be any combination of the following values:
-  *            @arg RCC_IT_LSIRDY: LSI ready interrupt.
-  *            @arg RCC_IT_LSERDY: LSE ready interrupt.
-  *            @arg RCC_IT_HSIRDY: HSI ready interrupt.
-  *            @arg RCC_IT_HSERDY: HSE ready interrupt.
-  *            @arg RCC_IT_PLLRDY: Main PLL ready interrupt.
-  *            @arg RCC_IT_PLLI2SRDY: PLLI2S ready interrupt.
+/** @brief  关闭 RCC 中断（按字节访问 RCC_CIR[14:8]）。
+  * @param  __INTERRUPT__ 可为 RCC_IT_LSIRDY/LSERDY/HSIRDY/HSERDY/PLLRDY/PLLI2SRDY 的任意组合。
   */
 #define __HAL_RCC_DISABLE_IT(__INTERRUPT__) (*(__IO uint8_t *) RCC_CIR_BYTE1_ADDRESS &= (uint8_t)(~(__INTERRUPT__)))
 
-/** @brief  Clear the RCC's interrupt pending bits (Perform Byte access to RCC_CIR[23:16]
-  *         bits to clear the selected interrupt pending bits.
-  * @param  __INTERRUPT__ specifies the interrupt pending bit to clear.
-  *         This parameter can be any combination of the following values:
-  *            @arg RCC_IT_LSIRDY: LSI ready interrupt.
-  *            @arg RCC_IT_LSERDY: LSE ready interrupt.
-  *            @arg RCC_IT_HSIRDY: HSI ready interrupt.
-  *            @arg RCC_IT_HSERDY: HSE ready interrupt.
-  *            @arg RCC_IT_PLLRDY: Main PLL ready interrupt.
-  *            @arg RCC_IT_PLLI2SRDY: PLLI2S ready interrupt.
-  *            @arg RCC_IT_CSS: Clock Security System interrupt
+/** @brief  清除 RCC 中断挂起位（按字节访问 RCC_CIR[23:16]）。
+  * @param  __INTERRUPT__ 可为 RCC_IT_LSIRDY/LSERDY/HSIRDY/HSERDY/PLLRDY/PLLI2SRDY/CSS 的任意组合。
   */
 #define __HAL_RCC_CLEAR_IT(__INTERRUPT__) (*(__IO uint8_t *) RCC_CIR_BYTE2_ADDRESS = (__INTERRUPT__))
 
-/** @brief  Check the RCC's interrupt has occurred or not.
-  * @param  __INTERRUPT__ specifies the RCC interrupt source to check.
-  *         This parameter can be one of the following values:
-  *            @arg RCC_IT_LSIRDY: LSI ready interrupt.
-  *            @arg RCC_IT_LSERDY: LSE ready interrupt.
-  *            @arg RCC_IT_HSIRDY: HSI ready interrupt.
-  *            @arg RCC_IT_HSERDY: HSE ready interrupt.
-  *            @arg RCC_IT_PLLRDY: Main PLL ready interrupt.
-  *            @arg RCC_IT_PLLI2SRDY: PLLI2S ready interrupt.
-  *            @arg RCC_IT_CSS: Clock Security System interrupt
-  * @retval The new state of __INTERRUPT__ (TRUE or FALSE).
+/** @brief  检查指定 RCC 中断是否发生。
+  * @param  __INTERRUPT__ 待检查的 RCC 中断源。
+  * @retval TRUE 或 FALSE。
   */
 #define __HAL_RCC_GET_IT(__INTERRUPT__) ((RCC->CIR & (__INTERRUPT__)) == (__INTERRUPT__))
 
-/** @brief Set RMVF bit to clear the reset flags: RCC_FLAG_PINRST, RCC_FLAG_PORRST,
-  *        RCC_FLAG_SFTRST, RCC_FLAG_IWDGRST, RCC_FLAG_WWDGRST and RCC_FLAG_LPWRRST.
+/** @brief 置位 RMVF 位以清除所有复位标志（PINRST/PORRST/SFTRST/IWDGRST/WWDGRST/LPWRRST 等）。
   */
 #define __HAL_RCC_CLEAR_RESET_FLAGS() (RCC->CSR |= RCC_CSR_RMVF)
 
-/** @brief  Check RCC flag is set or not.
-  * @param  __FLAG__ specifies the flag to check.
-  *         This parameter can be one of the following values:
-  *            @arg RCC_FLAG_HSIRDY: HSI oscillator clock ready.
-  *            @arg RCC_FLAG_HSERDY: HSE oscillator clock ready.
-  *            @arg RCC_FLAG_PLLRDY: Main PLL clock ready.
-  *            @arg RCC_FLAG_PLLI2SRDY: PLLI2S clock ready.
-  *            @arg RCC_FLAG_LSERDY: LSE oscillator clock ready.
-  *            @arg RCC_FLAG_LSIRDY: LSI oscillator clock ready.
-  *            @arg RCC_FLAG_BORRST: POR/PDR or BOR reset.
-  *            @arg RCC_FLAG_PINRST: Pin reset.
-  *            @arg RCC_FLAG_PORRST: POR/PDR reset.
-  *            @arg RCC_FLAG_SFTRST: Software reset.
-  *            @arg RCC_FLAG_IWDGRST: Independent Watchdog reset.
-  *            @arg RCC_FLAG_WWDGRST: Window Watchdog reset.
-  *            @arg RCC_FLAG_LPWRRST: Low Power reset.
-  * @retval The new state of __FLAG__ (TRUE or FALSE).
+/** @brief  检查指定 RCC 标志位是否置位。
+  * @param  __FLAG__ 可为 RCC_FLAG_HSIRDY/HSERDY/PLLRDY/PLLI2SRDY/LSERDY/LSIRDY/BORRST/PINRST/PORRST/SFTRST/IWDGRST/WWDGRST/LPWRRST。
+  * @retval 1 表示置位（TRUE），0 表示未置位（FALSE）。
   */
 #define RCC_FLAG_MASK  ((uint8_t)0x1FU)
 #define __HAL_RCC_GET_FLAG(__FLAG__) (((((((__FLAG__) >> 5U)\
@@ -1232,7 +1104,7 @@ typedef struct
   * @}
   */
 
-/* Exported functions --------------------------------------------------------*/
+/* 导出函数 ------------------------------------------------------------------*/
 /** @addtogroup RCC_Exported_Functions
   * @{
  */
@@ -1240,7 +1112,7 @@ typedef struct
 /** @addtogroup RCC_Exported_Functions_Group1
   * @{
   */
-/* Initialization and de-initialization functions  ******************************/
+/* 初始化与反初始化函数 *******************************************************/
 HAL_StatusTypeDef HAL_RCC_DeInit(void);
 HAL_StatusTypeDef HAL_RCC_OscConfig(const RCC_OscInitTypeDef *RCC_OscInitStruct);
 HAL_StatusTypeDef HAL_RCC_ClockConfig(const RCC_ClkInitTypeDef *RCC_ClkInitStruct, uint32_t FLatency);
@@ -1251,7 +1123,7 @@ HAL_StatusTypeDef HAL_RCC_ClockConfig(const RCC_ClkInitTypeDef *RCC_ClkInitStruc
 /** @addtogroup RCC_Exported_Functions_Group2
   * @{
   */
-/* Peripheral Control functions  ************************************************/
+/* 外设控制函数 ***************************************************************/
 void     HAL_RCC_MCOConfig(uint32_t RCC_MCOx, uint32_t RCC_MCOSource, uint32_t RCC_MCODiv);
 void     HAL_RCC_EnableCSS(void);
 void     HAL_RCC_DisableCSS(void);
@@ -1262,10 +1134,10 @@ uint32_t HAL_RCC_GetPCLK2Freq(void);
 void     HAL_RCC_GetOscConfig(RCC_OscInitTypeDef *RCC_OscInitStruct);
 void     HAL_RCC_GetClockConfig(RCC_ClkInitTypeDef *RCC_ClkInitStruct, uint32_t *pFLatency);
 
-/* CSS NMI IRQ handler */
+/* CSS NMI 中断处理函数 */
 void HAL_RCC_NMI_IRQHandler(void);
 
-/* User Callbacks in non blocking mode (IT mode) */
+/* 非阻塞模式（中断模式）用户回调函数 */
 void HAL_RCC_CSSCallback(void);
 
 /**
@@ -1276,55 +1148,55 @@ void HAL_RCC_CSSCallback(void);
   * @}
   */
 
-/* Private types -------------------------------------------------------------*/
-/* Private variables ---------------------------------------------------------*/
-/* Private constants ---------------------------------------------------------*/
-/** @defgroup RCC_Private_Constants RCC Private Constants
+/* 私有类型 ------------------------------------------------------------------*/
+/* 私有变量 ------------------------------------------------------------------*/
+/* 私有常量 ------------------------------------------------------------------*/
+/** @defgroup RCC_Private_Constants RCC 私有常量
   * @{
   */
 
-/** @defgroup RCC_BitAddress_AliasRegion RCC BitAddress AliasRegion
-  * @brief RCC registers bit address in the alias region
+/** @defgroup RCC_BitAddress_AliasRegion RCC 位带别名区地址
+  * @brief RCC 寄存器位带别名区地址定义
   * @{
   */
 #define RCC_OFFSET                 (RCC_BASE - PERIPH_BASE)
-/* --- CR Register --- */
-/* Alias word address of HSION bit */
+/* --- CR 寄存器 --- */
+/* HSION 位的位带别名地址 */
 #define RCC_CR_OFFSET              (RCC_OFFSET + 0x00U)
 #define RCC_HSION_BIT_NUMBER       0x00U
 #define RCC_CR_HSION_BB            (PERIPH_BB_BASE + (RCC_CR_OFFSET * 32U) + (RCC_HSION_BIT_NUMBER * 4U))
-/* Alias word address of CSSON bit */
+/* CSSON 位的位带别名地址 */
 #define RCC_CSSON_BIT_NUMBER       0x13U
 #define RCC_CR_CSSON_BB            (PERIPH_BB_BASE + (RCC_CR_OFFSET * 32U) + (RCC_CSSON_BIT_NUMBER * 4U))
-/* Alias word address of PLLON bit */
+/* PLLON 位的位带别名地址 */
 #define RCC_PLLON_BIT_NUMBER       0x18U
 #define RCC_CR_PLLON_BB            (PERIPH_BB_BASE + (RCC_CR_OFFSET * 32U) + (RCC_PLLON_BIT_NUMBER * 4U))
 
-/* --- BDCR Register --- */
-/* Alias word address of RTCEN bit */
+/* --- BDCR 寄存器 --- */
+/* RTCEN 位的位带别名地址 */
 #define RCC_BDCR_OFFSET            (RCC_OFFSET + 0x70U)
 #define RCC_RTCEN_BIT_NUMBER       0x0FU
 #define RCC_BDCR_RTCEN_BB          (PERIPH_BB_BASE + (RCC_BDCR_OFFSET * 32U) + (RCC_RTCEN_BIT_NUMBER * 4U))
-/* Alias word address of BDRST bit */
+/* BDRST 位的位带别名地址 */
 #define RCC_BDRST_BIT_NUMBER       0x10U
 #define RCC_BDCR_BDRST_BB          (PERIPH_BB_BASE + (RCC_BDCR_OFFSET * 32U) + (RCC_BDRST_BIT_NUMBER * 4U))
 
-/* --- CSR Register --- */
-/* Alias word address of LSION bit */
+/* --- CSR 寄存器 --- */
+/* LSION 位的位带别名地址 */
 #define RCC_CSR_OFFSET             (RCC_OFFSET + 0x74U)
 #define RCC_LSION_BIT_NUMBER        0x00U
 #define RCC_CSR_LSION_BB           (PERIPH_BB_BASE + (RCC_CSR_OFFSET * 32U) + (RCC_LSION_BIT_NUMBER * 4U))
 
-/* CR register byte 3 (Bits[23:16]) base address */
+/* CR 寄存器第 3 字节（Bits[23:16]）基地址 */
 #define RCC_CR_BYTE2_ADDRESS       0x40023802U
 
-/* CIR register byte 2 (Bits[15:8]) base address */
+/* CIR 寄存器第 2 字节（Bits[15:8]）基地址 */
 #define RCC_CIR_BYTE1_ADDRESS      ((uint32_t)(RCC_BASE + 0x0CU + 0x01U))
 
-/* CIR register byte 3 (Bits[23:16]) base address */
+/* CIR 寄存器第 3 字节（Bits[23:16]）基地址 */
 #define RCC_CIR_BYTE2_ADDRESS      ((uint32_t)(RCC_BASE + 0x0CU + 0x02U))
 
-/* BDCR register base address */
+/* BDCR 寄存器基地址 */
 #define RCC_BDCR_BYTE0_ADDRESS     (PERIPH_BASE + RCC_BDCR_OFFSET)
 
 #define RCC_DBP_TIMEOUT_VALUE      2U
@@ -1343,12 +1215,12 @@ void HAL_RCC_CSSCallback(void);
   * @}
   */
 
-/* Private macros ------------------------------------------------------------*/
-/** @defgroup RCC_Private_Macros RCC Private Macros
+/* 私有宏 --------------------------------------------------------------------*/
+/** @defgroup RCC_Private_Macros RCC 私有宏
   * @{
   */
 
-/** @defgroup RCC_IS_RCC_Definitions RCC Private macros to check input parameters
+/** @defgroup RCC_IS_RCC_Definitions RCC 输入参数校验宏
   * @{
   */
 #define IS_RCC_OSCILLATORTYPE(OSCILLATOR) ((OSCILLATOR) <= 15U)

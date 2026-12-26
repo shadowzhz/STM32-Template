@@ -2,20 +2,26 @@
   ******************************************************************************
   * @file    stm32f4xx_hal_pwr_ex.h
   * @author  MCD Application Team
-  * @brief   Header file of PWR HAL Extension module.
+  * @brief   PWR HAL 扩展模块头文件。
+  * @note    STM32F407 关键电源配置要点：
+  *          - 运行在 168 MHz 主频时，必须先调用 `__HAL_RCC_PWR_CLK_ENABLE()` 开启 PWR 时钟，
+  *            并配置为 **Voltage Scale 1**（`PWR_REGULATOR_VOLTAGE_SCALE1`）。
+  *          - F407 具备 Backup Regulator（备份稳压器），支持 4 KB 备份 SRAM 掉电保持
+  *            （通过 `HAL_PWREx_EnableBkUpReg()` 使能）。
+  *          - 本头文件仅对公共部分与 `STM32F407xx` 生效分支进行了中文化；
+  *            F429/F446/F469 等系列的 OverDrive/UnderDrive 等无效分支保持原文不变。
   ******************************************************************************
   * @attention
   *
-  * Copyright (c) 2017 STMicroelectronics.
-  * All rights reserved.
+  * 版权所有 (c) 2017 STMicroelectronics。
+  * 保留所有权利。
   *
-  * This software is licensed under terms that can be found in the LICENSE file in
-  * the root directory of this software component.
-  * If no LICENSE file comes with this software, it is provided AS-IS.
+  * 本软件根据可在该软件组件根目录的 LICENSE 文件中找到的条款进行许可。
+  * 若未随附 LICENSE 文件，则按原样提供。
   ******************************************************************************
-  */ 
+  */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 防止递归包含 -------------------------------------------------------------*/
 #ifndef __STM32F4xx_HAL_PWR_EX_H
 #define __STM32F4xx_HAL_PWR_EX_H
 
@@ -23,7 +29,7 @@
  extern "C" {
 #endif
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件 --------------------------------------------------------------------*/
 #include "stm32f4xx_hal_def.h"
 
 /** @addtogroup STM32F4xx_HAL_Driver
@@ -32,11 +38,11 @@
 
 /** @addtogroup PWREx
   * @{
-  */ 
+  */
 
-/* Exported types ------------------------------------------------------------*/ 
-/* Exported constants --------------------------------------------------------*/
-/** @defgroup PWREx_Exported_Constants PWREx Exported Constants
+/* 导出类型 ------------------------------------------------------------------*/
+/* 导出常量 ------------------------------------------------------------------*/
+/** @defgroup PWREx_Exported_Constants PWREx 导出常量
   * @{
   */
 #if defined(STM32F427xx) || defined(STM32F437xx) || defined(STM32F429xx) || defined(STM32F439xx) ||\
@@ -62,12 +68,15 @@
   */
 #endif /* STM32F427xx || STM32F437xx || STM32F429xx || STM32F439xx || STM32F446xx || STM32F469xx || STM32F479xx */
 
-/** @defgroup PWREx_Regulator_Voltage_Scale PWREx Regulator Voltage Scale
+/** @defgroup PWREx_Regulator_Voltage_Scale PWREx 主稳压器电压缩放等级
+  * @note    F407 运行在 168 MHz 之前必须开启 PWR 时钟并配置为 Scale 1。
   * @{
   */
-#if defined(STM32F405xx) || defined(STM32F407xx) || defined(STM32F415xx) || defined(STM32F417xx)   
-#define PWR_REGULATOR_VOLTAGE_SCALE1         PWR_CR_VOS             /* Scale 1 mode(default value at reset): the maximum value of fHCLK = 168 MHz. */
-#define PWR_REGULATOR_VOLTAGE_SCALE2         0x00000000U            /* Scale 2 mode: the maximum value of fHCLK = 144 MHz. */
+#if defined(STM32F405xx) || defined(STM32F407xx) || defined(STM32F415xx) || defined(STM32F417xx)
+/** @brief Scale 1 模式（复位默认值）：最高允许 fHCLK = 168 MHz */
+#define PWR_REGULATOR_VOLTAGE_SCALE1         PWR_CR_VOS
+/** @brief Scale 2 模式（低功耗档）：最高允许 fHCLK = 144 MHz */
+#define PWR_REGULATOR_VOLTAGE_SCALE2         0x00000000U
 #else
 #define PWR_REGULATOR_VOLTAGE_SCALE1         PWR_CR_VOS             /* Scale 1 mode(default value at reset): the maximum value of fHCLK is 168 MHz. It can be extended to
                                                                        180 MHz by activating the over-drive mode. */
@@ -99,25 +108,23 @@
   * @}
   */ 
   
-/* Exported macro ------------------------------------------------------------*/
-/** @defgroup PWREx_Exported_Constants PWREx Exported Constants
-  *  @{
+/* 导出宏 --------------------------------------------------------------------*/
+/** @defgroup PWREx_Exported_Constants PWREx 导出宏
+  * @{
   */
 
 #if defined(STM32F405xx) || defined(STM32F407xx) || defined(STM32F415xx) || defined(STM32F417xx)
-/** @brief  macros configure the main internal regulator output voltage.
-  * @param  __REGULATOR__ specifies the regulator output voltage to achieve
-  *         a tradeoff between performance and power consumption when the device does
-  *         not operate at the maximum frequency (refer to the datasheets for more details).
-  *          This parameter can be one of the following values:
-  *            @arg PWR_REGULATOR_VOLTAGE_SCALE1: Regulator voltage output Scale 1 mode
-  *            @arg PWR_REGULATOR_VOLTAGE_SCALE2: Regulator voltage output Scale 2 mode
-  * @retval None
+/** @brief  配置主内部稳压器输出电压缩放等级（Voltage Scale）。
+  * @param  __REGULATOR__ 指定稳压器输出电压等级，用于在未运行于最高主频时平衡性能与功耗：
+  *            @arg PWR_REGULATOR_VOLTAGE_SCALE1：Scale 1 模式（F407 最高 168 MHz 必选）
+  *            @arg PWR_REGULATOR_VOLTAGE_SCALE2：Scale 2 模式（最高 144 MHz）
+  * @note   调用本宏前必须先调用 `__HAL_RCC_PWR_CLK_ENABLE()` 开启 PWR 时钟。
+  * @retval 无
   */
 #define __HAL_PWR_VOLTAGESCALING_CONFIG(__REGULATOR__) do {                                                     \
                                                             __IO uint32_t tmpreg = 0x00U;                        \
                                                             MODIFY_REG(PWR->CR, PWR_CR_VOS, (__REGULATOR__));   \
-                                                            /* Delay after an RCC peripheral clock enabling */  \
+                                                            /* RCC 外设时钟使能或写寄存器后的读回延时 */        \
                                                             tmpreg = READ_BIT(PWR->CR, PWR_CR_VOS);             \
                                                             UNUSED(tmpreg);                                     \
                                                           } while(0U)
@@ -192,12 +199,13 @@
   * @}
   */
 
-/* Exported functions --------------------------------------------------------*/
-/** @addtogroup PWREx_Exported_Functions PWREx Exported Functions
-  *  @{
+/* 导出函数 ------------------------------------------------------------------*/
+/** @addtogroup PWREx_Exported_Functions PWREx 导出函数
+  * @{
   */
- 
+
 /** @addtogroup PWREx_Exported_Functions_Group1
+  * @brief  Flash 掉电、备份稳压器（F407 4 KB 备份 SRAM）与电压缩放控制函数。
   * @{
   */
 void HAL_PWREx_EnableFlashPowerDown(void);
@@ -231,19 +239,19 @@ HAL_StatusTypeDef HAL_PWREx_EnterUnderDriveSTOPMode(uint32_t Regulator, uint8_t 
 /**
   * @}
   */
-/* Private types -------------------------------------------------------------*/
-/* Private variables ---------------------------------------------------------*/
-/* Private constants ---------------------------------------------------------*/
-/** @defgroup PWREx_Private_Constants PWREx Private Constants
+/* 私有类型 ------------------------------------------------------------------*/
+/* 私有变量 ------------------------------------------------------------------*/
+/* 私有常量 ------------------------------------------------------------------*/
+/** @defgroup PWREx_Private_Constants PWREx 私有常量
   * @{
   */
 
-/** @defgroup PWREx_register_alias_address PWREx Register alias address
+/** @defgroup PWREx_register_alias_address PWREx 寄存器位带别名地址
   * @{
   */
-/* ------------- PWR registers bit address in the alias region ---------------*/
-/* --- CR Register ---*/
-/* Alias word address of FPDS bit */
+/* ------------- PWR 寄存器在位带别名区的偏移地址 ----------------------------*/
+/* --- CR 寄存器 ---*/
+/* FPDS 位的别名地址 */
 #define FPDS_BIT_NUMBER          PWR_CR_FPDS_Pos
 #define CR_FPDS_BB               (uint32_t)(PERIPH_BB_BASE + (PWR_CR_OFFSET_BB * 32U) + (FPDS_BIT_NUMBER * 4U))
 
@@ -267,11 +275,11 @@ HAL_StatusTypeDef HAL_PWREx_EnterUnderDriveSTOPMode(uint32_t Regulator, uint8_t 
   * @}
   */
 
-/** @defgroup PWREx_CSR_register_alias PWRx CSR Register alias address
+/** @defgroup PWREx_CSR_register_alias PWREx CSR 寄存器位带别名地址
   * @{
-  */  
-/* --- CSR Register ---*/
-/* Alias word address of BRE bit */
+  */
+/* --- CSR 寄存器 ---*/
+/* BRE（备份稳压器使能）位的别名地址 */
 #define BRE_BIT_NUMBER   PWR_CSR_BRE_Pos
 #define CSR_BRE_BB      (uint32_t)(PERIPH_BB_BASE + (PWR_CSR_OFFSET_BB * 32U) + (BRE_BIT_NUMBER * 4U))
 
@@ -283,12 +291,12 @@ HAL_StatusTypeDef HAL_PWREx_EnterUnderDriveSTOPMode(uint32_t Regulator, uint8_t 
   * @}
   */
 
-/* Private macros ------------------------------------------------------------*/
-/** @defgroup PWREx_Private_Macros PWREx Private Macros
+/* 私有宏 --------------------------------------------------------------------*/
+/** @defgroup PWREx_Private_Macros PWREx 私有宏
   * @{
   */
 
-/** @defgroup PWREx_IS_PWR_Definitions PWREx Private macros to check input parameters
+/** @defgroup PWREx_IS_PWR_Definitions PWREx 输入参数断言检查私有宏
   * @{
   */
 #if defined(STM32F427xx) || defined(STM32F437xx) || defined(STM32F429xx) || defined(STM32F439xx) ||\

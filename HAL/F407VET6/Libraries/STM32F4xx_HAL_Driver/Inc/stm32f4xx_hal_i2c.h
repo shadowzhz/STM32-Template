@@ -2,21 +2,29 @@
   ******************************************************************************
   * @file    stm32f4xx_hal_i2c.h
   * @author  MCD Application Team
-  * @brief   Header file of I2C HAL module.
+  * @brief   I2C HAL 模块头文件。
+  * @note    【STM32F407 时钟域与实战避坑】
+  *          - I2C1 / I2C2 / I2C3 均挂载于 APB1 总线（最高 PCLK1 = 42MHz）；
+  *          - GPIO 必须配置为复用开漏输出（GPIO_MODE_AF_OD），并在外部硬件接上拉电阻
+  *            （常用 2.2kΩ~4.7kΩ，芯片内部弱上拉不足以满足 100kHz/400kHz 上升沿要求）；
+  *          - HAL I2C API 的 7 位从机地址参数（DevAddress）必须左移 1 位传入
+  *            （例如手册 7 位地址 0x50 应传 0x50 << 1 = 0xA0）；
+  *          - 总线死锁排查：若异常复位导致从机拉低 SDA 使 BUSY 位长期置位，可临时将
+  *            SCL/SDA 切为 GPIO 开漏输出并发送 9 个 SCL 时钟脉冲加 STOP 条件释放总线，
+  *            再重新执行 HAL_I2C_DeInit()/HAL_I2C_Init()。
   ******************************************************************************
   * @attention
   *
   * Copyright (c) 2016 STMicroelectronics.
-  * All rights reserved.
+  * 保留所有权利。
   *
-  * This software is licensed under terms that can be found in the LICENSE file
-  * in the root directory of this software component.
-  * If no LICENSE file comes with this software, it is provided AS-IS.
+  * 本软件根据可在该软件组件根目录下的 LICENSE 文件中找到的条款获得许可。
+  * 如果本软件未随附 LICENSE 文件，则按“原样 (AS-IS)”提供。
   *
   ******************************************************************************
   */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 防止递归包含的宏定义 ------------------------------------------------------*/
 #ifndef __STM32F4xx_HAL_I2C_H
 #define __STM32F4xx_HAL_I2C_H
 
@@ -24,7 +32,7 @@
 extern "C" {
 #endif
 
-/* Includes ------------------------------------------------------------------*/
+/* 包含的头文件 --------------------------------------------------------------*/
 #include "stm32f4xx_hal_def.h"
 
 /** @addtogroup STM32F4xx_HAL_Driver
@@ -35,40 +43,40 @@ extern "C" {
   * @{
   */
 
-/* Exported types ------------------------------------------------------------*/
-/** @defgroup I2C_Exported_Types I2C Exported Types
+/* 导出类型 ------------------------------------------------------------------*/
+/** @defgroup I2C_Exported_Types I2C 导出类型
   * @{
   */
 
-/** @defgroup I2C_Configuration_Structure_definition I2C Configuration Structure definition
-  * @brief  I2C Configuration Structure definition
+/** @defgroup I2C_Configuration_Structure_definition I2C 配置结构体定义
+  * @brief  I2C 配置结构体定义
   * @{
   */
 typedef struct
 {
-  uint32_t ClockSpeed;       /*!< Specifies the clock frequency.
-                                  This parameter must be set to a value lower than 400kHz */
+  uint32_t ClockSpeed;       /*!< 指定 I2C SCL 时钟频率。
+                                  该参数必须小于或等于 400kHz（标准模式 ≤100kHz，快速模式 ≤400kHz）。
+                                  F407 下 I2C1/2/3 均挂载 APB1（典型 42MHz）。 */
 
-  uint32_t DutyCycle;        /*!< Specifies the I2C fast mode duty cycle.
-                                  This parameter can be a value of @ref I2C_duty_cycle_in_fast_mode */
+  uint32_t DutyCycle;        /*!< 指定 I2C 快速模式（>100kHz）下的占空比。
+                                  该参数可以是 @ref I2C_duty_cycle_in_fast_mode 的取值之一 */
 
-  uint32_t OwnAddress1;      /*!< Specifies the first device own address.
-                                  This parameter can be a 7-bit or 10-bit address. */
+  uint32_t OwnAddress1;      /*!< 指定本机第一从机地址（7 位或 10 位地址）。
+                                  @note 7 位模式下需按左移 1 位格式对齐至位 [7:1]。 */
 
-  uint32_t AddressingMode;   /*!< Specifies if 7-bit or 10-bit addressing mode is selected.
-                                  This parameter can be a value of @ref I2C_addressing_mode */
+  uint32_t AddressingMode;   /*!< 指定选择 7 位还是 10 位寻址模式。
+                                  该参数可以是 @ref I2C_addressing_mode 的取值之一 */
 
-  uint32_t DualAddressMode;  /*!< Specifies if dual addressing mode is selected.
-                                  This parameter can be a value of @ref I2C_dual_addressing_mode */
+  uint32_t DualAddressMode;  /*!< 指定是否使能双地址模式。
+                                  该参数可以是 @ref I2C_dual_addressing_mode 的取值之一 */
 
-  uint32_t OwnAddress2;      /*!< Specifies the second device own address if dual addressing mode is selected
-                                  This parameter can be a 7-bit address. */
+  uint32_t OwnAddress2;      /*!< 使能双地址模式时指定本机第二从机地址（7 位地址，左移 1 位格式）。 */
 
-  uint32_t GeneralCallMode;  /*!< Specifies if general call mode is selected.
-                                  This parameter can be a value of @ref I2C_general_call_addressing_mode */
+  uint32_t GeneralCallMode;  /*!< 指定是否使能广播呼叫（General Call）寻址模式。
+                                  该参数可以是 @ref I2C_general_call_addressing_mode 的取值之一 */
 
-  uint32_t NoStretchMode;    /*!< Specifies if nostretch mode is selected.
-                                  This parameter can be a value of @ref I2C_nostretch_mode */
+  uint32_t NoStretchMode;    /*!< 指定是否使能禁止时钟延展（No-Stretch）模式。
+                                  该参数可以是 @ref I2C_nostretch_mode 的取值之一 */
 
 } I2C_InitTypeDef;
 
@@ -76,48 +84,46 @@ typedef struct
   * @}
   */
 
-/** @defgroup HAL_state_structure_definition HAL state structure definition
-  * @brief  HAL State structure definition
-  * @note  HAL I2C State value coding follow below described bitmap :
-  *          b7-b6  Error information
-  *             00 : No Error
-  *             01 : Abort (Abort user request on going)
-  *             10 : Timeout
-  *             11 : Error
-  *          b5     Peripheral initialization status
-  *             0  : Reset (Peripheral not initialized)
-  *             1  : Init done (Peripheral initialized and ready to use. HAL I2C Init function called)
-  *          b4     (not used)
-  *             x  : Should be set to 0
-  *          b3
-  *             0  : Ready or Busy (No Listen mode ongoing)
-  *             1  : Listen (Peripheral in Address Listen Mode)
-  *          b2     Intrinsic process state
-  *             0  : Ready
-  *             1  : Busy (Peripheral busy with some configuration or internal operations)
-  *          b1     Rx state
-  *             0  : Ready (no Rx operation ongoing)
-  *             1  : Busy (Rx operation ongoing)
-  *          b0     Tx state
-  *             0  : Ready (no Tx operation ongoing)
-  *             1  : Busy (Tx operation ongoing)
+/** @defgroup HAL_state_structure_definition HAL 状态结构体定义
+  * @brief  HAL 状态结构体定义
+  * @note  HAL I2C 状态值编码遵循以下位图描述：
+  *          b7-b6  错误信息
+  *             00 : 无错误
+  *             01 : 中止（正在执行用户中止请求）
+  *             10 : 超时
+  *             11 : 错误
+  *          b5     外设初始化状态
+  *             0  : 复位（外设未初始化）
+  *             1  : 初始化完成（外设已初始化并就绪可用，已调用 HAL I2C Init）
+  *          b4     （未使用）
+  *             x  : 应设置为 0
+  *          b3     监听状态
+  *             0  : 就绪或忙（未处于监听模式）
+  *             1  : 监听（外设处于地址监听模式）
+  *          b2     内部处理状态
+  *             0  : 就绪
+  *             1  : 忙（外设正忙于某些配置或内部操作）
+  *          b1     Rx 状态
+  *             0  : 就绪（无正在进行的 Rx 操作）
+  *             1  : 忙（Rx 操作正在进行）
+  *          b0     Tx 状态
+  *             0  : 就绪（无正在进行的 Tx 操作）
+  *             1  : 忙（Tx 操作正在进行）
   * @{
   */
 typedef enum
 {
-  HAL_I2C_STATE_RESET             = 0x00U,   /*!< Peripheral is not yet Initialized         */
-  HAL_I2C_STATE_READY             = 0x20U,   /*!< Peripheral Initialized and ready for use  */
-  HAL_I2C_STATE_BUSY              = 0x24U,   /*!< An internal process is ongoing            */
-  HAL_I2C_STATE_BUSY_TX           = 0x21U,   /*!< Data Transmission process is ongoing      */
-  HAL_I2C_STATE_BUSY_RX           = 0x22U,   /*!< Data Reception process is ongoing         */
-  HAL_I2C_STATE_LISTEN            = 0x28U,   /*!< Address Listen Mode is ongoing            */
-  HAL_I2C_STATE_BUSY_TX_LISTEN    = 0x29U,   /*!< Address Listen Mode and Data Transmission
-                                                 process is ongoing                         */
-  HAL_I2C_STATE_BUSY_RX_LISTEN    = 0x2AU,   /*!< Address Listen Mode and Data Reception
-                                                 process is ongoing                         */
-  HAL_I2C_STATE_ABORT             = 0x60U,   /*!< Abort user request ongoing                */
-  HAL_I2C_STATE_TIMEOUT           = 0xA0U,   /*!< Timeout state                             */
-  HAL_I2C_STATE_ERROR             = 0xE0U    /*!< Error                                     */
+  HAL_I2C_STATE_RESET             = 0x00U,   /*!< 外设尚未初始化                             */
+  HAL_I2C_STATE_READY             = 0x20U,   /*!< 外设已初始化并就绪可用                     */
+  HAL_I2C_STATE_BUSY              = 0x24U,   /*!< 内部处理正在进行中                         */
+  HAL_I2C_STATE_BUSY_TX           = 0x21U,   /*!< 数据发送处理正在进行中                     */
+  HAL_I2C_STATE_BUSY_RX           = 0x22U,   /*!< 数据接收处理正在进行中                     */
+  HAL_I2C_STATE_LISTEN            = 0x28U,   /*!< 地址监听模式正在进行中                     */
+  HAL_I2C_STATE_BUSY_TX_LISTEN    = 0x29U,   /*!< 地址监听模式及数据发送处理正在进行中       */
+  HAL_I2C_STATE_BUSY_RX_LISTEN    = 0x2AU,   /*!< 地址监听模式及数据接收处理正在进行中       */
+  HAL_I2C_STATE_ABORT             = 0x60U,   /*!< 正在执行用户中止请求                       */
+  HAL_I2C_STATE_TIMEOUT           = 0xA0U,   /*!< 超时状态                                   */
+  HAL_I2C_STATE_ERROR             = 0xE0U    /*!< 错误状态                                   */
 
 } HAL_I2C_StateTypeDef;
 
@@ -125,30 +131,30 @@ typedef enum
   * @}
   */
 
-/** @defgroup HAL_mode_structure_definition HAL mode structure definition
-  * @brief  HAL Mode structure definition
-  * @note  HAL I2C Mode value coding follow below described bitmap :\n
-  *          b7     (not used)\n
-  *             x  : Should be set to 0\n
+/** @defgroup HAL_mode_structure_definition HAL 模式结构体定义
+  * @brief  HAL 模式结构体定义
+  * @note  HAL I2C 模式值编码遵循以下位图描述：\n
+  *          b7     （未使用）\n
+  *             x  : 应设置为 0\n
   *          b6\n
-  *             0  : None\n
-  *             1  : Memory (HAL I2C communication is in Memory Mode)\n
+  *             0  : 无\n
+  *             1  : 存储器模式（HAL I2C 通信处于 Memory 模式）\n
   *          b5\n
-  *             0  : None\n
-  *             1  : Slave (HAL I2C communication is in Slave Mode)\n
+  *             0  : 无\n
+  *             1  : 从机模式（HAL I2C 通信处于 Slave 模式）\n
   *          b4\n
-  *             0  : None\n
-  *             1  : Master (HAL I2C communication is in Master Mode)\n
-  *          b3-b2-b1-b0  (not used)\n
-  *             xxxx : Should be set to 0000
+  *             0  : 无\n
+  *             1  : 主机模式（HAL I2C 通信处于 Master 模式）\n
+  *          b3-b2-b1-b0  （未使用）\n
+  *             xxxx : 应设置为 0000
   * @{
   */
 typedef enum
 {
-  HAL_I2C_MODE_NONE               = 0x00U,   /*!< No I2C communication on going             */
-  HAL_I2C_MODE_MASTER             = 0x10U,   /*!< I2C communication is in Master Mode       */
-  HAL_I2C_MODE_SLAVE              = 0x20U,   /*!< I2C communication is in Slave Mode        */
-  HAL_I2C_MODE_MEM                = 0x40U    /*!< I2C communication is in Memory Mode       */
+  HAL_I2C_MODE_NONE               = 0x00U,   /*!< 当前无 I2C 通信在进行                      */
+  HAL_I2C_MODE_MASTER             = 0x10U,   /*!< I2C 通信处于主机模式                       */
+  HAL_I2C_MODE_SLAVE              = 0x20U,   /*!< I2C 通信处于从机模式                       */
+  HAL_I2C_MODE_MEM                = 0x40U    /*!< I2C 通信处于存储器读写模式                 */
 
 } HAL_I2C_ModeTypeDef;
 
@@ -156,29 +162,40 @@ typedef enum
   * @}
   */
 
-/** @defgroup I2C_Error_Code_definition I2C Error Code definition
-  * @brief  I2C Error Code definition
+/** @defgroup I2C_Error_Code_definition I2C 错误代码定义
+  * @brief  I2C 错误代码定义
   * @{
   */
-#define HAL_I2C_ERROR_NONE              0x00000000U    /*!< No error              */
-#define HAL_I2C_ERROR_BERR              0x00000001U    /*!< BERR error            */
-#define HAL_I2C_ERROR_ARLO              0x00000002U    /*!< ARLO error            */
-#define HAL_I2C_ERROR_AF                0x00000004U    /*!< AF error              */
-#define HAL_I2C_ERROR_OVR               0x00000008U    /*!< OVR error             */
-#define HAL_I2C_ERROR_DMA               0x00000010U    /*!< DMA transfer error    */
-#define HAL_I2C_ERROR_TIMEOUT           0x00000020U    /*!< Timeout Error         */
-#define HAL_I2C_ERROR_SIZE              0x00000040U    /*!< Size Management error */
-#define HAL_I2C_ERROR_DMA_PARAM         0x00000080U    /*!< DMA Parameter Error   */
-#define HAL_I2C_WRONG_START             0x00000200U    /*!< Wrong start Error     */
+/** @brief 无错误 */
+#define HAL_I2C_ERROR_NONE              0x00000000U
+/** @brief 总线错误（BERR，出现非法起始/停止条件） */
+#define HAL_I2C_ERROR_BERR              0x00000001U
+/** @brief 仲裁丢失错误（ARLO） */
+#define HAL_I2C_ERROR_ARLO              0x00000002U
+/** @brief 应答失败错误（AF，收到 NACK，常见于地址未左移 1 位或从机离线/无上拉） */
+#define HAL_I2C_ERROR_AF                0x00000004U
+/** @brief 过载/欠载错误（OVR） */
+#define HAL_I2C_ERROR_OVR               0x00000008U
+/** @brief DMA 传输错误 */
+#define HAL_I2C_ERROR_DMA               0x00000010U
+/** @brief 超时错误（总线死锁或从机长期拉低 SCL/SDA 时易触发） */
+#define HAL_I2C_ERROR_TIMEOUT           0x00000020U
+/** @brief 传输长度管理错误 */
+#define HAL_I2C_ERROR_SIZE              0x00000040U
+/** @brief DMA 参数错误 */
+#define HAL_I2C_ERROR_DMA_PARAM         0x00000080U
+/** @brief 错误的起始条件（Wrong Start） */
+#define HAL_I2C_WRONG_START             0x00000200U
 #if (USE_HAL_I2C_REGISTER_CALLBACKS == 1)
-#define HAL_I2C_ERROR_INVALID_CALLBACK  0x00000100U    /*!< Invalid Callback error */
+/** @brief 无效回调错误 */
+#define HAL_I2C_ERROR_INVALID_CALLBACK  0x00000100U
 #endif /* USE_HAL_I2C_REGISTER_CALLBACKS */
 /**
   * @}
   */
 
-/** @defgroup I2C_handle_Structure_definition I2C handle Structure definition
-  * @brief  I2C handle Structure definition
+/** @defgroup I2C_handle_Structure_definition I2C 句柄结构体定义
+  * @brief  I2C 句柄结构体定义
   * @{
   */
 #if (USE_HAL_I2C_REGISTER_CALLBACKS == 1)
@@ -187,87 +204,87 @@ typedef struct __I2C_HandleTypeDef
 typedef struct
 #endif  /* USE_HAL_I2C_REGISTER_CALLBACKS */
 {
-  I2C_TypeDef                *Instance;      /*!< I2C registers base address               */
+  I2C_TypeDef                *Instance;      /*!< I2C 寄存器基地址                           */
 
-  I2C_InitTypeDef            Init;           /*!< I2C communication parameters             */
+  I2C_InitTypeDef            Init;           /*!< I2C 通信参数                               */
 
-  uint8_t                    *pBuffPtr;      /*!< Pointer to I2C transfer buffer           */
+  uint8_t                    *pBuffPtr;      /*!< 指向 I2C 传输缓冲区的指针
+                                                  @warning 使用 DMA 时缓冲区不可位于 CCMRAM */
 
-  uint16_t                   XferSize;       /*!< I2C transfer size                        */
+  uint16_t                   XferSize;       /*!< I2C 传输大小                               */
 
-  __IO uint16_t              XferCount;      /*!< I2C transfer counter                     */
+  __IO uint16_t              XferCount;      /*!< I2C 传输计数器                             */
 
-  __IO uint32_t              XferOptions;    /*!< I2C transfer options                     */
+  __IO uint32_t              XferOptions;    /*!< I2C 传输选项                               */
 
-  __IO uint32_t              PreviousState;  /*!< I2C communication Previous state and mode
-                                                  context for internal usage               */
+  __IO uint32_t              PreviousState;  /*!< 内部使用的上一次 I2C 通信状态与模式上下文  */
 
-  DMA_HandleTypeDef          *hdmatx;        /*!< I2C Tx DMA handle parameters             */
+  DMA_HandleTypeDef          *hdmatx;        /*!< I2C 发送 DMA 句柄参数                      */
 
-  DMA_HandleTypeDef          *hdmarx;        /*!< I2C Rx DMA handle parameters             */
+  DMA_HandleTypeDef          *hdmarx;        /*!< I2C 接收 DMA 句柄参数                      */
 
-  HAL_LockTypeDef            Lock;           /*!< I2C locking object                       */
+  HAL_LockTypeDef            Lock;           /*!< I2C 锁对象                                 */
 
-  __IO HAL_I2C_StateTypeDef  State;          /*!< I2C communication state                  */
+  __IO HAL_I2C_StateTypeDef  State;          /*!< I2C 通信状态                               */
 
-  __IO HAL_I2C_ModeTypeDef   Mode;           /*!< I2C communication mode                   */
+  __IO HAL_I2C_ModeTypeDef   Mode;           /*!< I2C 通信模式                               */
 
-  __IO uint32_t              ErrorCode;      /*!< I2C Error code                           */
+  __IO uint32_t              ErrorCode;      /*!< I2C 错误代码                               */
 
-  __IO uint32_t              Devaddress;     /*!< I2C Target device address                */
+  __IO uint32_t              Devaddress;     /*!< I2C 目标从机地址                           */
 
-  __IO uint32_t              Memaddress;     /*!< I2C Target memory address                */
+  __IO uint32_t              Memaddress;     /*!< I2C 目标存储器/寄存器地址                  */
 
-  __IO uint32_t              MemaddSize;     /*!< I2C Target memory address  size          */
+  __IO uint32_t              MemaddSize;     /*!< I2C 目标存储器地址长度                     */
 
-  __IO uint32_t              EventCount;     /*!< I2C Event counter                        */
+  __IO uint32_t              EventCount;     /*!< I2C 事件计数器                             */
 
 
 #if (USE_HAL_I2C_REGISTER_CALLBACKS == 1)
-  void (* MasterTxCpltCallback)(struct __I2C_HandleTypeDef *hi2c);           /*!< I2C Master Tx Transfer completed callback */
-  void (* MasterRxCpltCallback)(struct __I2C_HandleTypeDef *hi2c);           /*!< I2C Master Rx Transfer completed callback */
-  void (* SlaveTxCpltCallback)(struct __I2C_HandleTypeDef *hi2c);            /*!< I2C Slave Tx Transfer completed callback  */
-  void (* SlaveRxCpltCallback)(struct __I2C_HandleTypeDef *hi2c);            /*!< I2C Slave Rx Transfer completed callback  */
-  void (* ListenCpltCallback)(struct __I2C_HandleTypeDef *hi2c);             /*!< I2C Listen Complete callback              */
-  void (* MemTxCpltCallback)(struct __I2C_HandleTypeDef *hi2c);              /*!< I2C Memory Tx Transfer completed callback */
-  void (* MemRxCpltCallback)(struct __I2C_HandleTypeDef *hi2c);              /*!< I2C Memory Rx Transfer completed callback */
-  void (* ErrorCallback)(struct __I2C_HandleTypeDef *hi2c);                  /*!< I2C Error callback                        */
-  void (* AbortCpltCallback)(struct __I2C_HandleTypeDef *hi2c);              /*!< I2C Abort callback                        */
+  void (* MasterTxCpltCallback)(struct __I2C_HandleTypeDef *hi2c);           /*!< I2C 主机发送完成回调函数           */
+  void (* MasterRxCpltCallback)(struct __I2C_HandleTypeDef *hi2c);           /*!< I2C 主机接收完成回调函数           */
+  void (* SlaveTxCpltCallback)(struct __I2C_HandleTypeDef *hi2c);            /*!< I2C 从机发送完成回调函数           */
+  void (* SlaveRxCpltCallback)(struct __I2C_HandleTypeDef *hi2c);            /*!< I2C 从机接收完成回调函数           */
+  void (* ListenCpltCallback)(struct __I2C_HandleTypeDef *hi2c);             /*!< I2C 监听完成回调函数               */
+  void (* MemTxCpltCallback)(struct __I2C_HandleTypeDef *hi2c);              /*!< I2C 存储器写完成回调函数           */
+  void (* MemRxCpltCallback)(struct __I2C_HandleTypeDef *hi2c);              /*!< I2C 存储器读完成回调函数           */
+  void (* ErrorCallback)(struct __I2C_HandleTypeDef *hi2c);                  /*!< I2C 错误回调函数                   */
+  void (* AbortCpltCallback)(struct __I2C_HandleTypeDef *hi2c);              /*!< I2C 中止完成回调函数               */
 
-  void (* AddrCallback)(struct __I2C_HandleTypeDef *hi2c, uint8_t TransferDirection, uint16_t AddrMatchCode);  /*!< I2C Slave Address Match callback */
+  void (* AddrCallback)(struct __I2C_HandleTypeDef *hi2c, uint8_t TransferDirection, uint16_t AddrMatchCode);  /*!< I2C 从机地址匹配回调函数 */
 
-  void (* MspInitCallback)(struct __I2C_HandleTypeDef *hi2c);                /*!< I2C Msp Init callback                     */
-  void (* MspDeInitCallback)(struct __I2C_HandleTypeDef *hi2c);              /*!< I2C Msp DeInit callback                   */
+  void (* MspInitCallback)(struct __I2C_HandleTypeDef *hi2c);                /*!< I2C Msp 初始化回调函数             */
+  void (* MspDeInitCallback)(struct __I2C_HandleTypeDef *hi2c);              /*!< I2C Msp 反初始化回调函数           */
 
 #endif  /* USE_HAL_I2C_REGISTER_CALLBACKS */
 } I2C_HandleTypeDef;
 
 #if (USE_HAL_I2C_REGISTER_CALLBACKS == 1)
 /**
-  * @brief  HAL I2C Callback ID enumeration definition
+  * @brief  HAL I2C 回调函数 ID 枚举定义
   */
 typedef enum
 {
-  HAL_I2C_MASTER_TX_COMPLETE_CB_ID      = 0x00U,    /*!< I2C Master Tx Transfer completed callback ID  */
-  HAL_I2C_MASTER_RX_COMPLETE_CB_ID      = 0x01U,    /*!< I2C Master Rx Transfer completed callback ID  */
-  HAL_I2C_SLAVE_TX_COMPLETE_CB_ID       = 0x02U,    /*!< I2C Slave Tx Transfer completed callback ID   */
-  HAL_I2C_SLAVE_RX_COMPLETE_CB_ID       = 0x03U,    /*!< I2C Slave Rx Transfer completed callback ID   */
-  HAL_I2C_LISTEN_COMPLETE_CB_ID         = 0x04U,    /*!< I2C Listen Complete callback ID               */
-  HAL_I2C_MEM_TX_COMPLETE_CB_ID         = 0x05U,    /*!< I2C Memory Tx Transfer callback ID            */
-  HAL_I2C_MEM_RX_COMPLETE_CB_ID         = 0x06U,    /*!< I2C Memory Rx Transfer completed callback ID  */
-  HAL_I2C_ERROR_CB_ID                   = 0x07U,    /*!< I2C Error callback ID                         */
-  HAL_I2C_ABORT_CB_ID                   = 0x08U,    /*!< I2C Abort callback ID                         */
+  HAL_I2C_MASTER_TX_COMPLETE_CB_ID      = 0x00U,    /*!< I2C 主机发送完成回调函数 ID           */
+  HAL_I2C_MASTER_RX_COMPLETE_CB_ID      = 0x01U,    /*!< I2C 主机接收完成回调函数 ID           */
+  HAL_I2C_SLAVE_TX_COMPLETE_CB_ID       = 0x02U,    /*!< I2C 从机发送完成回调函数 ID           */
+  HAL_I2C_SLAVE_RX_COMPLETE_CB_ID       = 0x03U,    /*!< I2C 从机接收完成回调函数 ID           */
+  HAL_I2C_LISTEN_COMPLETE_CB_ID         = 0x04U,    /*!< I2C 监听完成回调函数 ID               */
+  HAL_I2C_MEM_TX_COMPLETE_CB_ID         = 0x05U,    /*!< I2C 存储器写完成回调函数 ID           */
+  HAL_I2C_MEM_RX_COMPLETE_CB_ID         = 0x06U,    /*!< I2C 存储器读完成回调函数 ID           */
+  HAL_I2C_ERROR_CB_ID                   = 0x07U,    /*!< I2C 错误回调函数 ID                   */
+  HAL_I2C_ABORT_CB_ID                   = 0x08U,    /*!< I2C 中止回调函数 ID                   */
 
-  HAL_I2C_MSPINIT_CB_ID                 = 0x09U,    /*!< I2C Msp Init callback ID                      */
-  HAL_I2C_MSPDEINIT_CB_ID               = 0x0AU     /*!< I2C Msp DeInit callback ID                    */
+  HAL_I2C_MSPINIT_CB_ID                 = 0x09U,    /*!< I2C Msp 初始化回调函数 ID             */
+  HAL_I2C_MSPDEINIT_CB_ID               = 0x0AU     /*!< I2C Msp 反初始化回调函数 ID           */
 
 } HAL_I2C_CallbackIDTypeDef;
 
 /**
-  * @brief  HAL I2C Callback pointer definition
+  * @brief  HAL I2C 回调函数指针定义
   */
-typedef  void (*pI2C_CallbackTypeDef)(I2C_HandleTypeDef *hi2c); /*!< pointer to an I2C callback function */
-typedef  void (*pI2C_AddrCallbackTypeDef)(I2C_HandleTypeDef *hi2c, uint8_t TransferDirection, uint16_t AddrMatchCode); /*!< pointer to an I2C Address Match callback function */
+typedef  void (*pI2C_CallbackTypeDef)(I2C_HandleTypeDef *hi2c); /*!< 指向 I2C 回调函数的指针 */
+typedef  void (*pI2C_AddrCallbackTypeDef)(I2C_HandleTypeDef *hi2c, uint8_t TransferDirection, uint16_t AddrMatchCode); /*!< 指向 I2C 地址匹配回调函数的指针 */
 
 #endif /* USE_HAL_I2C_REGISTER_CALLBACKS */
 /**
@@ -277,126 +294,166 @@ typedef  void (*pI2C_AddrCallbackTypeDef)(I2C_HandleTypeDef *hi2c, uint8_t Trans
 /**
   * @}
   */
-/* Exported constants --------------------------------------------------------*/
+/* 导出常量 ------------------------------------------------------------------*/
 
-/** @defgroup I2C_Exported_Constants I2C Exported Constants
+/** @defgroup I2C_Exported_Constants I2C 导出常量
   * @{
   */
 
-/** @defgroup I2C_duty_cycle_in_fast_mode I2C duty cycle in fast mode
+/** @defgroup I2C_duty_cycle_in_fast_mode I2C 快速模式占空比
   * @{
   */
+/** @brief 快速模式占空比 Tlow/Thigh = 2 */
 #define I2C_DUTYCYCLE_2                 0x00000000U
+/** @brief 快速模式占空比 Tlow/Thigh = 16/9（更易凑出标准 400kHz） */
 #define I2C_DUTYCYCLE_16_9              I2C_CCR_DUTY
 /**
   * @}
   */
 
-/** @defgroup I2C_addressing_mode I2C addressing mode
+/** @defgroup I2C_addressing_mode I2C 寻址模式
   * @{
   */
+/** @brief 7 位寻址模式（最常用；API 传参需左移 1 位） */
 #define I2C_ADDRESSINGMODE_7BIT         0x00004000U
+/** @brief 10 位寻址模式 */
 #define I2C_ADDRESSINGMODE_10BIT        (I2C_OAR1_ADDMODE | 0x00004000U)
 /**
   * @}
   */
 
-/** @defgroup I2C_dual_addressing_mode  I2C dual addressing mode
+/** @defgroup I2C_dual_addressing_mode  I2C 双地址模式
   * @{
   */
+/** @brief 禁用双地址模式 */
 #define I2C_DUALADDRESS_DISABLE        0x00000000U
+/** @brief 使能双地址模式 */
 #define I2C_DUALADDRESS_ENABLE         I2C_OAR2_ENDUAL
 /**
   * @}
   */
 
-/** @defgroup I2C_general_call_addressing_mode I2C general call addressing mode
+/** @defgroup I2C_general_call_addressing_mode I2C 广播呼叫寻址模式
   * @{
   */
+/** @brief 禁用广播呼叫地址（0x00）响应 */
 #define I2C_GENERALCALL_DISABLE        0x00000000U
+/** @brief 使能广播呼叫地址（0x00）响应 */
 #define I2C_GENERALCALL_ENABLE         I2C_CR1_ENGC
 /**
   * @}
   */
 
-/** @defgroup I2C_nostretch_mode I2C nostretch mode
+/** @defgroup I2C_nostretch_mode I2C 禁止时钟延展模式
   * @{
   */
+/** @brief 允许从机时钟延展（默认） */
 #define I2C_NOSTRETCH_DISABLE          0x00000000U
+/** @brief 禁止从机时钟延展（仅从机模式有效） */
 #define I2C_NOSTRETCH_ENABLE           I2C_CR1_NOSTRETCH
 /**
   * @}
   */
 
-/** @defgroup I2C_Memory_Address_Size I2C Memory Address Size
+/** @defgroup I2C_Memory_Address_Size I2C 存储器/寄存器地址长度
   * @{
   */
+/** @brief 8 位内部寄存器/存储器地址 */
 #define I2C_MEMADD_SIZE_8BIT            0x00000001U
+/** @brief 16 位内部寄存器/存储器地址（如大容量 EEPROM） */
 #define I2C_MEMADD_SIZE_16BIT           0x00000010U
 /**
   * @}
   */
 
-/** @defgroup I2C_XferDirection_definition I2C XferDirection definition
+/** @defgroup I2C_XferDirection_definition I2C 传输方向定义
   * @{
   */
+/** @brief 接收方向 */
 #define I2C_DIRECTION_RECEIVE           0x00000000U
+/** @brief 发送方向 */
 #define I2C_DIRECTION_TRANSMIT          0x00000001U
 /**
   * @}
   */
 
-/** @defgroup I2C_XferOptions_definition I2C XferOptions definition
+/** @defgroup I2C_XferOptions_definition I2C 顺序传输选项定义
   * @{
   */
+/** @brief 首帧（产生 START，不产生 STOP） */
 #define  I2C_FIRST_FRAME                0x00000001U
+/** @brief 首帧且后续仍有帧（产生 START，不产生 STOP） */
 #define  I2C_FIRST_AND_NEXT_FRAME       0x00000002U
+/** @brief 中间帧（无 START，无 STOP） */
 #define  I2C_NEXT_FRAME                 0x00000004U
+/** @brief 单帧完成（产生 START 和 STOP） */
 #define  I2C_FIRST_AND_LAST_FRAME       0x00000008U
+/** @brief 尾帧但不发 STOP（用于后续重起始 Re-START） */
 #define  I2C_LAST_FRAME_NO_STOP         0x00000010U
+/** @brief 尾帧（产生 STOP） */
 #define  I2C_LAST_FRAME                 0x00000020U
 
-/* List of XferOptions in usage of :
- * 1- Restart condition in all use cases (direction change or not)
+/* 用于以下场景的 XferOptions 选项：
+ * 1- 所有用例中的重起始（Restart）条件（无论传输方向是否改变）
  */
+/** @brief 带重起始条件的中间帧（不产生 STOP） */
 #define  I2C_OTHER_FRAME                (0x00AA0000U)
+/** @brief 带重起始条件的尾帧（产生 STOP） */
 #define  I2C_OTHER_AND_LAST_FRAME       (0xAA000000U)
 /**
   * @}
   */
 
-/** @defgroup I2C_Interrupt_configuration_definition I2C Interrupt configuration definition
-  * @brief I2C Interrupt definition
-  *        Elements values convention: 0xXXXXXXXX
-  *           - XXXXXXXX  : Interrupt control mask
+/** @defgroup I2C_Interrupt_configuration_definition I2C 中断配置定义
+  * @brief I2C 中断定义
+  *        元素取值约定：0xXXXXXXXX
+  *           - XXXXXXXX  : 中断控制掩码
   * @{
   */
+/** @brief 缓冲区中断使能（TXE/RXNE） */
 #define I2C_IT_BUF                      I2C_CR2_ITBUFEN
+/** @brief 事件中断使能（SB/ADDR/ADD10/STOPF/BTF 等） */
 #define I2C_IT_EVT                      I2C_CR2_ITEVTEN
+/** @brief 错误中断使能（BERR/ARLO/AF/OVR 等） */
 #define I2C_IT_ERR                      I2C_CR2_ITERREN
 /**
   * @}
   */
 
-/** @defgroup I2C_Flag_definition I2C Flag definition
+/** @defgroup I2C_Flag_definition I2C 标志位定义
   * @{
   */
-
+/** @brief 过载/欠载标志位（SR1） */
 #define I2C_FLAG_OVR                    0x00010800U
+/** @brief 应答失败（NACK）标志位（SR1） */
 #define I2C_FLAG_AF                     0x00010400U
+/** @brief 仲裁丢失标志位（SR1） */
 #define I2C_FLAG_ARLO                   0x00010200U
+/** @brief 总线错误标志位（SR1） */
 #define I2C_FLAG_BERR                   0x00010100U
+/** @brief 数据寄存器空标志位（SR1） */
 #define I2C_FLAG_TXE                    0x00010080U
+/** @brief 数据寄存器非空标志位（SR1） */
 #define I2C_FLAG_RXNE                   0x00010040U
+/** @brief 停止条件检测标志位（SR1） */
 #define I2C_FLAG_STOPF                  0x00010010U
+/** @brief 10 位地址头已发送标志位（SR1） */
 #define I2C_FLAG_ADD10                  0x00010008U
+/** @brief 字节传输完成标志位（SR1） */
 #define I2C_FLAG_BTF                    0x00010004U
+/** @brief 地址已发送（主机）/ 地址匹配（从机）标志位（SR1） */
 #define I2C_FLAG_ADDR                   0x00010002U
+/** @brief 起始位（START）已生成标志位（SR1） */
 #define I2C_FLAG_SB                     0x00010001U
+/** @brief 双地址匹配标志位（SR2） */
 #define I2C_FLAG_DUALF                  0x00100080U
+/** @brief 广播呼叫头接收标志位（SR2） */
 #define I2C_FLAG_GENCALL                0x00100010U
+/** @brief 发送/接收状态标志位（SR2） */
 #define I2C_FLAG_TRA                    0x00100004U
+/** @brief 总线忙标志位（SR2） */
 #define I2C_FLAG_BUSY                   0x00100002U
+/** @brief 主机/从机状态标志位（SR2） */
 #define I2C_FLAG_MSL                    0x00100001U
 /**
   * @}
@@ -406,15 +463,15 @@ typedef  void (*pI2C_AddrCallbackTypeDef)(I2C_HandleTypeDef *hi2c, uint8_t Trans
   * @}
   */
 
-/* Exported macros -----------------------------------------------------------*/
+/* 导出宏 --------------------------------------------------------------------*/
 
-/** @defgroup I2C_Exported_Macros I2C Exported Macros
+/** @defgroup I2C_Exported_Macros I2C 导出宏
   * @{
   */
 
-/** @brief Reset I2C handle state.
-  * @param  __HANDLE__ specifies the I2C Handle.
-  * @retval None
+/** @brief 复位 I2C 句柄状态。
+  * @param  __HANDLE__ 指定 I2C 句柄。
+  * @retval 无
   */
 #if (USE_HAL_I2C_REGISTER_CALLBACKS == 1)
 #define __HAL_I2C_RESET_HANDLE_STATE(__HANDLE__)                do{                                                   \
@@ -426,72 +483,71 @@ typedef  void (*pI2C_AddrCallbackTypeDef)(I2C_HandleTypeDef *hi2c, uint8_t Trans
 #define __HAL_I2C_RESET_HANDLE_STATE(__HANDLE__)                ((__HANDLE__)->State = HAL_I2C_STATE_RESET)
 #endif
 
-/** @brief  Enable or disable the specified I2C interrupts.
-  * @param  __HANDLE__ specifies the I2C Handle.
-  * @param  __INTERRUPT__ specifies the interrupt source to enable or disable.
-  *         This parameter can be one of the following values:
-  *            @arg I2C_IT_BUF: Buffer interrupt enable
-  *            @arg I2C_IT_EVT: Event interrupt enable
-  *            @arg I2C_IT_ERR: Error interrupt enable
-  * @retval None
+/** @brief  使能或禁用指定的 I2C 中断。
+  * @param  __HANDLE__ 指定 I2C 句柄。
+  * @param  __INTERRUPT__ 指定要使能或禁用的中断源。
+  *         该参数可以是以下取值之一：
+  *            @arg I2C_IT_BUF: 缓冲区中断使能
+  *            @arg I2C_IT_EVT: 事件中断使能
+  *            @arg I2C_IT_ERR: 错误中断使能
+  * @retval 无
   */
 #define __HAL_I2C_ENABLE_IT(__HANDLE__, __INTERRUPT__)   SET_BIT((__HANDLE__)->Instance->CR2,(__INTERRUPT__))
 #define __HAL_I2C_DISABLE_IT(__HANDLE__, __INTERRUPT__)  CLEAR_BIT((__HANDLE__)->Instance->CR2, (__INTERRUPT__))
 
-/** @brief  Checks if the specified I2C interrupt source is enabled or disabled.
-  * @param  __HANDLE__ specifies the I2C Handle.
-  * @param  __INTERRUPT__ specifies the I2C interrupt source to check.
-  *          This parameter can be one of the following values:
-  *            @arg I2C_IT_BUF: Buffer interrupt enable
-  *            @arg I2C_IT_EVT: Event interrupt enable
-  *            @arg I2C_IT_ERR: Error interrupt enable
-  * @retval The new state of __INTERRUPT__ (TRUE or FALSE).
+/** @brief  检查指定的 I2C 中断源是否已使能。
+  * @param  __HANDLE__ 指定 I2C 句柄。
+  * @param  __INTERRUPT__ 指定要检查的 I2C 中断源。
+  *          该参数可以是以下取值之一：
+  *            @arg I2C_IT_BUF: 缓冲区中断使能
+  *            @arg I2C_IT_EVT: 事件中断使能
+  *            @arg I2C_IT_ERR: 错误中断使能
+  * @retval __INTERRUPT__ 的新状态（TRUE 或 FALSE）。
   */
 #define __HAL_I2C_GET_IT_SOURCE(__HANDLE__, __INTERRUPT__) ((((__HANDLE__)->Instance->CR2 & (__INTERRUPT__)) == (__INTERRUPT__)) ? SET : RESET)
 
-/** @brief  Checks whether the specified I2C flag is set or not.
-  * @param  __HANDLE__ specifies the I2C Handle.
-  * @param  __FLAG__ specifies the flag to check.
-  *         This parameter can be one of the following values:
-  *            @arg I2C_FLAG_OVR: Overrun/Underrun flag
-  *            @arg I2C_FLAG_AF: Acknowledge failure flag
-  *            @arg I2C_FLAG_ARLO: Arbitration lost flag
-  *            @arg I2C_FLAG_BERR: Bus error flag
-  *            @arg I2C_FLAG_TXE: Data register empty flag
-  *            @arg I2C_FLAG_RXNE: Data register not empty flag
-  *            @arg I2C_FLAG_STOPF: Stop detection flag
-  *            @arg I2C_FLAG_ADD10: 10-bit header sent flag
-  *            @arg I2C_FLAG_BTF: Byte transfer finished flag
-  *            @arg I2C_FLAG_ADDR: Address sent flag
-  *                                Address matched flag
-  *            @arg I2C_FLAG_SB: Start bit flag
-  *            @arg I2C_FLAG_DUALF: Dual flag
-  *            @arg I2C_FLAG_GENCALL: General call header flag
-  *            @arg I2C_FLAG_TRA: Transmitter/Receiver flag
-  *            @arg I2C_FLAG_BUSY: Bus busy flag
-  *            @arg I2C_FLAG_MSL: Master/Slave flag
-  * @retval The new state of __FLAG__ (TRUE or FALSE).
+/** @brief  检查指定的 I2C 标志位是否置位。
+  * @param  __HANDLE__ 指定 I2C 句柄。
+  * @param  __FLAG__ 指定要检查的标志位。
+  *         该参数可以是以下取值之一：
+  *            @arg I2C_FLAG_OVR:     过载/欠载标志位
+  *            @arg I2C_FLAG_AF:      应答失败标志位
+  *            @arg I2C_FLAG_ARLO:    仲裁丢失标志位
+  *            @arg I2C_FLAG_BERR:    总线错误标志位
+  *            @arg I2C_FLAG_TXE:     数据寄存器空标志位
+  *            @arg I2C_FLAG_RXNE:    数据寄存器非空标志位
+  *            @arg I2C_FLAG_STOPF:   停止条件检测标志位
+  *            @arg I2C_FLAG_ADD10:   10 位地址头已发送标志位
+  *            @arg I2C_FLAG_BTF:     字节传输完成标志位
+  *            @arg I2C_FLAG_ADDR:    地址已发送/地址匹配标志位
+  *            @arg I2C_FLAG_SB:      起始位标志位
+  *            @arg I2C_FLAG_DUALF:   双地址标志位
+  *            @arg I2C_FLAG_GENCALL: 广播呼叫头标志位
+  *            @arg I2C_FLAG_TRA:     发送/接收标志位
+  *            @arg I2C_FLAG_BUSY:    总线忙标志位
+  *            @arg I2C_FLAG_MSL:     主/从标志位
+  * @retval __FLAG__ 的新状态（TRUE 或 FALSE）。
   */
 #define __HAL_I2C_GET_FLAG(__HANDLE__, __FLAG__) ((((uint8_t)((__FLAG__) >> 16U)) == 0x01U) ? \
                                                   (((((__HANDLE__)->Instance->SR1) & ((__FLAG__) & I2C_FLAG_MASK)) == ((__FLAG__) & I2C_FLAG_MASK)) ? SET : RESET) : \
                                                   (((((__HANDLE__)->Instance->SR2) & ((__FLAG__) & I2C_FLAG_MASK)) == ((__FLAG__) & I2C_FLAG_MASK)) ? SET : RESET))
 
-/** @brief  Clears the I2C pending flags which are cleared by writing 0 in a specific bit.
-  * @param  __HANDLE__ specifies the I2C Handle.
-  * @param  __FLAG__ specifies the flag to clear.
-  *         This parameter can be any combination of the following values:
-  *            @arg I2C_FLAG_OVR: Overrun/Underrun flag (Slave mode)
-  *            @arg I2C_FLAG_AF: Acknowledge failure flag
-  *            @arg I2C_FLAG_ARLO: Arbitration lost flag (Master mode)
-  *            @arg I2C_FLAG_BERR: Bus error flag
-  * @retval None
+/** @brief  清除通过向指定位写 0 来清零的 I2C 挂起标志位。
+  * @param  __HANDLE__ 指定 I2C 句柄。
+  * @param  __FLAG__ 指定要清除的标志位。
+  *         该参数可以是以下取值的任意组合：
+  *            @arg I2C_FLAG_OVR:  过载/欠载标志位（从机模式）
+  *            @arg I2C_FLAG_AF:   应答失败标志位
+  *            @arg I2C_FLAG_ARLO: 仲裁丢失标志位（主机模式）
+  *            @arg I2C_FLAG_BERR: 总线错误标志位
+  * @retval 无
   */
 #define __HAL_I2C_CLEAR_FLAG(__HANDLE__, __FLAG__) ((__HANDLE__)->Instance->SR1 = ~((__FLAG__) & I2C_FLAG_MASK))
 
-/** @brief  Clears the I2C ADDR pending flag.
-  * @param  __HANDLE__ specifies the I2C Handle.
-  *         This parameter can be I2C where x: 1, 2, or 3 to select the I2C peripheral.
-  * @retval None
+/** @brief  清除 I2C ADDR 挂起标志位（依次读取 SR1 和 SR2）。
+  * @param  __HANDLE__ 指定 I2C 句柄。
+  *         该参数可为 I2Cx（x 为 1、2 或 3），用于选择 I2C 外设。
+  * @retval 无
   */
 #define __HAL_I2C_CLEAR_ADDRFLAG(__HANDLE__)    \
   do{                                           \
@@ -501,9 +557,9 @@ typedef  void (*pI2C_AddrCallbackTypeDef)(I2C_HandleTypeDef *hi2c, uint8_t Trans
     UNUSED(tmpreg);                             \
   } while(0)
 
-/** @brief  Clears the I2C STOPF pending flag.
-  * @param  __HANDLE__ specifies the I2C Handle.
-  * @retval None
+/** @brief  清除 I2C STOPF 挂起标志位（读 SR1 后写 CR1）。
+  * @param  __HANDLE__ 指定 I2C 句柄。
+  * @retval 无
   */
 #define __HAL_I2C_CLEAR_STOPFLAG(__HANDLE__)           \
   do{                                                  \
@@ -513,15 +569,15 @@ typedef  void (*pI2C_AddrCallbackTypeDef)(I2C_HandleTypeDef *hi2c, uint8_t Trans
     UNUSED(tmpreg);                                    \
   } while(0)
 
-/** @brief  Enable the specified I2C peripheral.
-  * @param  __HANDLE__ specifies the I2C Handle.
-  * @retval None
+/** @brief  使能指定的 I2C 外设。
+  * @param  __HANDLE__ 指定 I2C 句柄。
+  * @retval 无
   */
 #define __HAL_I2C_ENABLE(__HANDLE__)                  SET_BIT((__HANDLE__)->Instance->CR1, I2C_CR1_PE)
 
-/** @brief  Disable the specified I2C peripheral.
-  * @param  __HANDLE__ specifies the I2C Handle.
-  * @retval None
+/** @brief  禁用指定的 I2C 外设。
+  * @param  __HANDLE__ 指定 I2C 句柄。
+  * @retval 无
   */
 #define __HAL_I2C_DISABLE(__HANDLE__)                 CLEAR_BIT((__HANDLE__)->Instance->CR1, I2C_CR1_PE)
 
@@ -529,24 +585,24 @@ typedef  void (*pI2C_AddrCallbackTypeDef)(I2C_HandleTypeDef *hi2c, uint8_t Trans
   * @}
   */
 
-/* Include I2C HAL Extension module */
+/* 包含 I2C HAL 扩展模块 */
 #include "stm32f4xx_hal_i2c_ex.h"
 
-/* Exported functions --------------------------------------------------------*/
+/* 导出函数 ------------------------------------------------------------------*/
 /** @addtogroup I2C_Exported_Functions
   * @{
   */
 
-/** @addtogroup I2C_Exported_Functions_Group1 Initialization and de-initialization functions
+/** @addtogroup I2C_Exported_Functions_Group1 初始化与反初始化函数
   * @{
   */
-/* Initialization and de-initialization functions******************************/
+/* 初始化与反初始化函数 *******************************************************/
 HAL_StatusTypeDef HAL_I2C_Init(I2C_HandleTypeDef *hi2c);
 HAL_StatusTypeDef HAL_I2C_DeInit(I2C_HandleTypeDef *hi2c);
 void HAL_I2C_MspInit(I2C_HandleTypeDef *hi2c);
 void HAL_I2C_MspDeInit(I2C_HandleTypeDef *hi2c);
 
-/* Callbacks Register/UnRegister functions  ***********************************/
+/* 回调函数注册/注销函数 ******************************************************/
 #if (USE_HAL_I2C_REGISTER_CALLBACKS == 1)
 HAL_StatusTypeDef HAL_I2C_RegisterCallback(I2C_HandleTypeDef *hi2c, HAL_I2C_CallbackIDTypeDef CallbackID, pI2C_CallbackTypeDef pCallback);
 HAL_StatusTypeDef HAL_I2C_UnRegisterCallback(I2C_HandleTypeDef *hi2c, HAL_I2C_CallbackIDTypeDef CallbackID);
@@ -558,11 +614,18 @@ HAL_StatusTypeDef HAL_I2C_UnRegisterAddrCallback(I2C_HandleTypeDef *hi2c);
   * @}
   */
 
-/** @addtogroup I2C_Exported_Functions_Group2 Input and Output operation functions
+/** @addtogroup I2C_Exported_Functions_Group2 输入输出操作函数
   * @{
   */
-/* IO operation functions  ****************************************************/
-/******* Blocking mode: Polling */
+/* IO 操作函数 ****************************************************************/
+/**
+  * @note 【I2C 传参与调试提示】
+  *       - 所有带 DevAddress 参数的函数在 7 位寻址模式下均要求将 7 位地址左移 1 位传入
+  *         （如从机地址 0x68 应传 0x68 << 1 = 0xD0）。
+  *       - 若返回 HAL_ERROR 且 ErrorCode 含 HAL_I2C_ERROR_AF，优先核对地址是否左移、
+  *         外部上拉电阻及引脚复用开漏配置；若长期返回 HAL_BUSY，请检查总线是否死锁。
+  */
+/******* 阻塞模式：轮询 */
 HAL_StatusTypeDef HAL_I2C_Master_Transmit(I2C_HandleTypeDef *hi2c, uint16_t DevAddress, uint8_t *pData, uint16_t Size, uint32_t Timeout);
 HAL_StatusTypeDef HAL_I2C_Master_Receive(I2C_HandleTypeDef *hi2c, uint16_t DevAddress, uint8_t *pData, uint16_t Size, uint32_t Timeout);
 HAL_StatusTypeDef HAL_I2C_Slave_Transmit(I2C_HandleTypeDef *hi2c, uint8_t *pData, uint16_t Size, uint32_t Timeout);
@@ -571,7 +634,7 @@ HAL_StatusTypeDef HAL_I2C_Mem_Write(I2C_HandleTypeDef *hi2c, uint16_t DevAddress
 HAL_StatusTypeDef HAL_I2C_Mem_Read(I2C_HandleTypeDef *hi2c, uint16_t DevAddress, uint16_t MemAddress, uint16_t MemAddSize, uint8_t *pData, uint16_t Size, uint32_t Timeout);
 HAL_StatusTypeDef HAL_I2C_IsDeviceReady(I2C_HandleTypeDef *hi2c, uint16_t DevAddress, uint32_t Trials, uint32_t Timeout);
 
-/******* Non-Blocking mode: Interrupt */
+/******* 非阻塞模式：中断 */
 HAL_StatusTypeDef HAL_I2C_Master_Transmit_IT(I2C_HandleTypeDef *hi2c, uint16_t DevAddress, uint8_t *pData, uint16_t Size);
 HAL_StatusTypeDef HAL_I2C_Master_Receive_IT(I2C_HandleTypeDef *hi2c, uint16_t DevAddress, uint8_t *pData, uint16_t Size);
 HAL_StatusTypeDef HAL_I2C_Slave_Transmit_IT(I2C_HandleTypeDef *hi2c, uint8_t *pData, uint16_t Size);
@@ -587,7 +650,7 @@ HAL_StatusTypeDef HAL_I2C_EnableListen_IT(I2C_HandleTypeDef *hi2c);
 HAL_StatusTypeDef HAL_I2C_DisableListen_IT(I2C_HandleTypeDef *hi2c);
 HAL_StatusTypeDef HAL_I2C_Master_Abort_IT(I2C_HandleTypeDef *hi2c, uint16_t DevAddress);
 
-/******* Non-Blocking mode: DMA */
+/******* 非阻塞模式：DMA */
 HAL_StatusTypeDef HAL_I2C_Master_Transmit_DMA(I2C_HandleTypeDef *hi2c, uint16_t DevAddress, uint8_t *pData, uint16_t Size);
 HAL_StatusTypeDef HAL_I2C_Master_Receive_DMA(I2C_HandleTypeDef *hi2c, uint16_t DevAddress, uint8_t *pData, uint16_t Size);
 HAL_StatusTypeDef HAL_I2C_Slave_Transmit_DMA(I2C_HandleTypeDef *hi2c, uint8_t *pData, uint16_t Size);
@@ -603,10 +666,10 @@ HAL_StatusTypeDef HAL_I2C_Slave_Seq_Receive_DMA(I2C_HandleTypeDef *hi2c, uint8_t
   * @}
   */
 
-/** @addtogroup I2C_IRQ_Handler_and_Callbacks IRQ Handler and Callbacks
+/** @addtogroup I2C_IRQ_Handler_and_Callbacks 中断处理函数与回调函数
  * @{
  */
-/******* I2C IRQHandler and Callbacks used in non blocking modes (Interrupt and DMA) */
+/******* 非阻塞模式（中断与 DMA）使用的 I2C IRQHandler 与回调函数 */
 void HAL_I2C_EV_IRQHandler(I2C_HandleTypeDef *hi2c);
 void HAL_I2C_ER_IRQHandler(I2C_HandleTypeDef *hi2c);
 void HAL_I2C_MasterTxCpltCallback(I2C_HandleTypeDef *hi2c);
@@ -623,10 +686,10 @@ void HAL_I2C_AbortCpltCallback(I2C_HandleTypeDef *hi2c);
   * @}
   */
 
-/** @addtogroup I2C_Exported_Functions_Group3 Peripheral State, Mode and Error functions
+/** @addtogroup I2C_Exported_Functions_Group3 外设状态、模式与错误函数
   * @{
   */
-/* Peripheral State, Mode and Error functions  *********************************/
+/* 外设状态、模式与错误函数 ***************************************************/
 HAL_I2C_StateTypeDef HAL_I2C_GetState(I2C_HandleTypeDef *hi2c);
 HAL_I2C_ModeTypeDef HAL_I2C_GetMode(I2C_HandleTypeDef *hi2c);
 uint32_t HAL_I2C_GetError(I2C_HandleTypeDef *hi2c);
@@ -638,21 +701,23 @@ uint32_t HAL_I2C_GetError(I2C_HandleTypeDef *hi2c);
 /**
   * @}
   */
-/* Private types -------------------------------------------------------------*/
-/* Private variables ---------------------------------------------------------*/
-/* Private constants ---------------------------------------------------------*/
-/** @defgroup I2C_Private_Constants I2C Private Constants
+/* 私有类型 ------------------------------------------------------------------*/
+/* 私有变量 ------------------------------------------------------------------*/
+/* 私有常量 ------------------------------------------------------------------*/
+/** @defgroup I2C_Private_Constants I2C 私有常量
   * @{
   */
 #define I2C_FLAG_MASK                    0x0000FFFFU
-#define I2C_MIN_PCLK_FREQ_STANDARD       2000000U     /*!< 2 MHz                     */
-#define I2C_MIN_PCLK_FREQ_FAST           4000000U     /*!< 4 MHz                     */
+/** @brief 标准模式最小 APB 时钟频率：2 MHz */
+#define I2C_MIN_PCLK_FREQ_STANDARD       2000000U
+/** @brief 快速模式最小 APB 时钟频率：4 MHz */
+#define I2C_MIN_PCLK_FREQ_FAST           4000000U
 /**
   * @}
   */
 
-/* Private macros ------------------------------------------------------------*/
-/** @defgroup I2C_Private_Macros I2C Private Macros
+/* 私有宏 --------------------------------------------------------------------*/
+/** @defgroup I2C_Private_Macros I2C 私有宏
   * @{
   */
 
@@ -676,7 +741,7 @@ uint32_t HAL_I2C_GetError(I2C_HandleTypeDef *hi2c);
 #define I2C_MEM_ADD_MSB(__ADDRESS__)                       ((uint8_t)((uint16_t)(((uint16_t)((__ADDRESS__) & (uint16_t)0xFF00)) >> 8)))
 #define I2C_MEM_ADD_LSB(__ADDRESS__)                       ((uint8_t)((uint16_t)((__ADDRESS__) & (uint16_t)0x00FF)))
 
-/** @defgroup I2C_IS_RTC_Definitions I2C Private macros to check input parameters
+/** @defgroup I2C_IS_RTC_Definitions I2C 输入参数检查私有宏
   * @{
   */
 #define IS_I2C_DUTY_CYCLE(CYCLE) (((CYCLE) == I2C_DUTYCYCLE_2) || \
@@ -715,8 +780,8 @@ uint32_t HAL_I2C_GetError(I2C_HandleTypeDef *hi2c);
   * @}
   */
 
-/* Private functions ---------------------------------------------------------*/
-/** @defgroup I2C_Private_Functions I2C Private Functions
+/* 私有函数 ------------------------------------------------------------------*/
+/** @defgroup I2C_Private_Functions I2C 私有函数
   * @{
   */
 
@@ -738,4 +803,3 @@ uint32_t HAL_I2C_GetError(I2C_HandleTypeDef *hi2c);
 
 
 #endif /* __STM32F4xx_HAL_I2C_H */
-

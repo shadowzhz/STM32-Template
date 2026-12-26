@@ -2,22 +2,20 @@
   ******************************************************************************
   * @file    stm32f4xx_hal.h
   * @author  MCD Application Team
-  * @brief   This file contains all the functions prototypes for the HAL 
-  *          module driver.
+  * @brief   本文件包含 HAL 模块驱动的所有函数原型、常量与导出宏。
   ******************************************************************************
   * @attention
   *
-  * Copyright (c) 2017 STMicroelectronics.
-  * All rights reserved.
+  * 版权所有 (c) 2017 STMicroelectronics。
+  * 保留所有权利。
   *
-  * This software is licensed under terms that can be found in the LICENSE file
-  * in the root directory of this software component.
-  * If no LICENSE file comes with this software, it is provided AS-IS.
+  * 本软件根据可在该软件组件根目录的 LICENSE 文件中找到的条款进行许可。
+  * 若未随附 LICENSE 文件，则按原样提供。
   *
   ******************************************************************************
-  */ 
+  */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 防止递归包含 -------------------------------------------------------------*/
 #ifndef __STM32F4xx_HAL_H
 #define __STM32F4xx_HAL_H
 
@@ -25,7 +23,7 @@
  extern "C" {
 #endif
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件 --------------------------------------------------------------------*/
 #include "stm32f4xx_hal_conf.h"
 
 /** @addtogroup STM32F4xx_HAL_Driver
@@ -34,24 +32,24 @@
 
 /** @addtogroup HAL
   * @{
-  */ 
+  */
 
-/* Exported types ------------------------------------------------------------*/
-/* Exported constants --------------------------------------------------------*/
+/* 导出类型 ------------------------------------------------------------------*/
+/* 导出常量 ------------------------------------------------------------------*/
 
-/** @defgroup HAL_Exported_Constants HAL Exported Constants
+/** @defgroup HAL_Exported_Constants HAL 导出常量
   * @{
   */
 
-/** @defgroup HAL_TICK_FREQ Tick Frequency
+/** @defgroup HAL_TICK_FREQ 滴答定时器频率
   * @{
   */
 typedef enum
 {
-  HAL_TICK_FREQ_10HZ         = 100U,
-  HAL_TICK_FREQ_100HZ        = 10U,
-  HAL_TICK_FREQ_1KHZ         = 1U,
-  HAL_TICK_FREQ_DEFAULT      = HAL_TICK_FREQ_1KHZ
+  HAL_TICK_FREQ_10HZ         = 100U,                /*!< 10 Hz（每 100 ms 一次中断） */
+  HAL_TICK_FREQ_100HZ        = 10U,                 /*!< 100 Hz（每 10 ms 一次中断） */
+  HAL_TICK_FREQ_1KHZ         = 1U,                  /*!< 1 kHz（每 1 ms 一次中断，推荐默认） */
+  HAL_TICK_FREQ_DEFAULT      = HAL_TICK_FREQ_1KHZ   /*!< 默认滴答频率：1 kHz */
 } HAL_TickFreqTypeDef;
 /**
   * @}
@@ -60,13 +58,13 @@ typedef enum
 /**
   * @}
   */
-   
-/* Exported macro ------------------------------------------------------------*/
-/** @defgroup HAL_Exported_Macros HAL Exported Macros
+
+/* 导出宏 --------------------------------------------------------------------*/
+/** @defgroup HAL_Exported_Macros HAL 导出宏
   * @{
   */
 
-/** @brief  Freeze/Unfreeze Peripherals in Debug mode 
+/** @brief  在调试模式下冻结/解冻外设时钟（避免断点暂停时定时器/看门狗继续计数）
   */
 #define __HAL_DBGMCU_FREEZE_TIM2()           (DBGMCU->APB1FZ |= (DBGMCU_APB1_FZ_DBG_TIM2_STOP))
 #define __HAL_DBGMCU_FREEZE_TIM3()           (DBGMCU->APB1FZ |= (DBGMCU_APB1_FZ_DBG_TIM3_STOP))
@@ -114,24 +112,28 @@ typedef enum
 #define __HAL_DBGMCU_UNFREEZE_TIM10()          (DBGMCU->APB2FZ &= ~(DBGMCU_APB2_FZ_DBG_TIM10_STOP))
 #define __HAL_DBGMCU_UNFREEZE_TIM11()          (DBGMCU->APB2FZ &= ~(DBGMCU_APB2_FZ_DBG_TIM11_STOP))
 
-/** @brief  Main Flash memory mapped at 0x00000000
+/** @brief  将主 Flash 存储器映射到 0x00000000 地址
+  * @note   操作 SYSCFG 寄存器前需先调用 __HAL_RCC_SYSCFG_CLK_ENABLE() 开启 SYSCFG 时钟。
   */
 #define __HAL_SYSCFG_REMAPMEMORY_FLASH()             (SYSCFG->MEMRMP &= ~(SYSCFG_MEMRMP_MEM_MODE))
 
-/** @brief  System Flash memory mapped at 0x00000000
+/** @brief  将系统 Flash（Bootloader）映射到 0x00000000 地址
+  * @note   操作 SYSCFG 寄存器前需先开启 SYSCFG 时钟。
   */
 #define __HAL_SYSCFG_REMAPMEMORY_SYSTEMFLASH()       do {SYSCFG->MEMRMP &= ~(SYSCFG_MEMRMP_MEM_MODE);\
                                                          SYSCFG->MEMRMP |= SYSCFG_MEMRMP_MEM_MODE_0;\
                                                         }while(0);
 
-/** @brief  Embedded SRAM mapped at 0x00000000
+/** @brief  将片上嵌入式 SRAM 映射到 0x00000000 地址
+  * @note   操作 SYSCFG 寄存器前需先开启 SYSCFG 时钟。
   */
 #define __HAL_SYSCFG_REMAPMEMORY_SRAM()       do {SYSCFG->MEMRMP &= ~(SYSCFG_MEMRMP_MEM_MODE);\
                                                   SYSCFG->MEMRMP |= (SYSCFG_MEMRMP_MEM_MODE_0 | SYSCFG_MEMRMP_MEM_MODE_1);\
                                                  }while(0);
 
 #if defined(STM32F405xx) || defined(STM32F415xx) || defined(STM32F407xx)|| defined(STM32F417xx)
-/** @brief  FSMC Bank1 (NOR/PSRAM 1 and 2) mapped at 0x00000000
+/** @brief  将 FSMC Bank1（NOR/PSRAM 1 和 2）映射到 0x00000000 地址
+  * @note   适用于 STM32F405/407/415/417 系列，操作前需先开启 SYSCFG 时钟。
   */
 #define __HAL_SYSCFG_REMAPMEMORY_FSMC()       do {SYSCFG->MEMRMP &= ~(SYSCFG_MEMRMP_MEM_MODE);\
                                                   SYSCFG->MEMRMP |= (SYSCFG_MEMRMP_MEM_MODE_1);\
@@ -151,7 +153,7 @@ typedef enum
 #define __HAL_SYSCFG_REMAPMEMORY_FMC_SDRAM()       do {SYSCFG->MEMRMP &= ~(SYSCFG_MEMRMP_MEM_MODE);\
                                                        SYSCFG->MEMRMP |= (SYSCFG_MEMRMP_MEM_MODE_2);\
                                                       }while(0);
-#endif /* STM32F427xx || STM32F437xx || STM32F429xx || STM32F439xx || STM32F469xx || STM32F479xx */ 
+#endif /* STM32F427xx || STM32F437xx || STM32F429xx || STM32F439xx || STM32F469xx || STM32F479xx */
 
 #if defined(STM32F410Tx) || defined(STM32F410Cx) || defined(STM32F410Rx) || defined(STM32F413xx) || defined(STM32F423xx)
 /** @defgroup Cortex_Lockup_Enable Cortex Lockup Enable
@@ -186,7 +188,7 @@ typedef enum
   * @}
   */
 
-/** @defgroup HAL_Private_Macros HAL Private Macros
+/** @defgroup HAL_Private_Macros HAL 私有宏
   * @{
   */
 #define IS_TICKFREQ(FREQ) (((FREQ) == HAL_TICK_FREQ_10HZ)  || \
@@ -196,7 +198,7 @@ typedef enum
   * @}
   */
 
-/* Exported variables --------------------------------------------------------*/
+/* 导出变量 ------------------------------------------------------------------*/
 
 /** @addtogroup HAL_Exported_Variables
   * @{
@@ -208,14 +210,14 @@ extern HAL_TickFreqTypeDef uwTickFreq;
   * @}
   */
 
-/* Exported functions --------------------------------------------------------*/
+/* 导出函数 ------------------------------------------------------------------*/
 /** @addtogroup HAL_Exported_Functions
   * @{
   */
 /** @addtogroup HAL_Exported_Functions_Group1
   * @{
   */
-/* Initialization and Configuration functions  ******************************/
+/* 初始化与反初始化函数 *******************************************************/
 HAL_StatusTypeDef HAL_Init(void);
 HAL_StatusTypeDef HAL_DeInit(void);
 void HAL_MspInit(void);
@@ -228,7 +230,7 @@ HAL_StatusTypeDef HAL_InitTick (uint32_t TickPriority);
 /** @addtogroup HAL_Exported_Functions_Group2
   * @{
   */
-/* Peripheral Control functions  ************************************************/
+/* 外设与系统控制函数 *********************************************************/
 void HAL_IncTick(void);
 void HAL_Delay(uint32_t Delay);
 uint32_t HAL_GetTick(void);
@@ -255,7 +257,7 @@ uint32_t HAL_GetUIDw2(void);
     defined(STM32F469xx) || defined(STM32F479xx)
 void HAL_EnableMemorySwappingBank(void);
 void HAL_DisableMemorySwappingBank(void);
-#endif /* STM32F427xx || STM32F437xx || STM32F429xx || STM32F439xx || STM32F469xx || STM32F479xx */ 
+#endif /* STM32F427xx || STM32F437xx || STM32F429xx || STM32F439xx || STM32F469xx || STM32F479xx */
 /**
   * @}
   */
@@ -263,31 +265,31 @@ void HAL_DisableMemorySwappingBank(void);
 /**
   * @}
   */
-/* Private types -------------------------------------------------------------*/
-/* Private variables ---------------------------------------------------------*/
-/** @defgroup HAL_Private_Variables HAL Private Variables
+/* 私有类型 ------------------------------------------------------------------*/
+/* 私有变量 ------------------------------------------------------------------*/
+/** @defgroup HAL_Private_Variables HAL 私有变量
   * @{
   */
 /**
   * @}
   */
-/* Private constants ---------------------------------------------------------*/
-/** @defgroup HAL_Private_Constants HAL Private Constants
+/* 私有常量 ------------------------------------------------------------------*/
+/** @defgroup HAL_Private_Constants HAL 私有常量
   * @{
   */
 /**
   * @}
   */
-/* Private macros ------------------------------------------------------------*/
-/* Private functions ---------------------------------------------------------*/
+/* 私有宏 --------------------------------------------------------------------*/
+/* 私有函数 ------------------------------------------------------------------*/
 /**
   * @}
   */
 
 /**
   * @}
-  */ 
-  
+  */
+
 #ifdef __cplusplus
 }
 #endif

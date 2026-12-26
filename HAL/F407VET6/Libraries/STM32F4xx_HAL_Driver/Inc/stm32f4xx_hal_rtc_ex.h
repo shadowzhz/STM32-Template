@@ -2,7 +2,12 @@
   ******************************************************************************
   * @file    stm32f4xx_hal_rtc_ex.h
   * @author  MCD Application Team
-  * @brief   Header file of RTC HAL Extended module.
+  * @brief   RTC HAL 扩展模块头文件（备份寄存器、时间戳、侵入检测、唤醒定时器与校准）。
+  * @note    【F407 硬件特性与翻译说明】
+  *          - F407 的 RTC 为 **硬件日历（年/月/日/星期/时/分/秒/亚秒）**，而非 F1 的 32 位秒计数器；
+  *            读取时间时务必在 `HAL_RTC_GetTime()` 后紧跟调用 `HAL_RTC_GetDate()` 以解锁影子寄存器。
+  *          - `stm32f407xx.h` 已定义 `RTC_TAMPER2_SUPPORT`、`RTC_AF2_SUPPORT` 与 `RTC_BKP_NUMBER = 0x14U`
+  *            （共 20 个 32 位备份寄存器 `RTC_BKP_DR0`~`RTC_BKP_DR19`），本文件中无其他 F4 型号专属屏蔽分支。
   ******************************************************************************
   * @attention
   *
@@ -16,7 +21,7 @@
   ******************************************************************************
   */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 防止头文件递归包含 ---------------------------------------------------------*/
 #ifndef STM32F4xx_HAL_RTC_EX_H
 #define STM32F4xx_HAL_RTC_EX_H
 
@@ -24,7 +29,7 @@
 extern "C" {
 #endif
 
-/* Includes ------------------------------------------------------------------*/
+/* 包含文件 -------------------------------------------------------------------*/
 
 #include "stm32f4xx_hal_def.h"
 
@@ -36,52 +41,53 @@ extern "C" {
   * @{
   */
 
-/* Exported types ------------------------------------------------------------*/
+/* 导出类型 -------------------------------------------------------------------*/
 
-/** @defgroup RTCEx_Exported_Types RTCEx Exported Types
+/** @defgroup RTCEx_Exported_Types RTCEx 导出类型
   * @{
   */
 
 /**
-  * @brief  RTC Tamper structure definition
+  * @brief  RTC 侵入检测（Tamper）配置结构体定义
   */
 typedef struct
 {
-  uint32_t Tamper;                      /*!< Specifies the Tamper Pin.
-                                             This parameter can be a value of @ref RTCEx_Tamper_Pin_Definitions */
+  uint32_t Tamper;                      /*!< 指定侵入检测通道引脚。
+                                             参数取值：@ref RTCEx_Tamper_Pin_Definitions 中的值。 */
 
-  uint32_t PinSelection;                /*!< Specifies the Tamper Pin.
-                                             This parameter can be a value of @ref RTCEx_Tamper_Pin_Selection */
+  uint32_t PinSelection;                /*!< 指定侵入检测引脚映射位置（F407 支持 AF1/AF2）。
+                                             参数取值：@ref RTCEx_Tamper_Pin_Selection 中的值。 */
 
-  uint32_t Trigger;                     /*!< Specifies the Tamper Trigger.
-                                             This parameter can be a value of @ref RTCEx_Tamper_Trigger_Definitions */
+  uint32_t Trigger;                     /*!< 指定侵入检测触发方式（边沿或电平）。
+                                             参数取值：@ref RTCEx_Tamper_Trigger_Definitions 中的值。 */
 
-  uint32_t Filter;                      /*!< Specifies the RTC Filter Tamper.
-                                             This parameter can be a value of @ref RTCEx_Tamper_Filter_Definitions */
+  uint32_t Filter;                      /*!< 指定侵入检测数字滤波次数（电平触发时需启用滤波）。
+                                             参数取值：@ref RTCEx_Tamper_Filter_Definitions 中的值。 */
 
-  uint32_t SamplingFrequency;           /*!< Specifies the sampling frequency.
-                                             This parameter can be a value of @ref RTCEx_Tamper_Sampling_Frequencies_Definitions */
+  uint32_t SamplingFrequency;           /*!< 指定侵入检测输入采样频率。
+                                             参数取值：@ref RTCEx_Tamper_Sampling_Frequencies_Definitions 中的值。 */
 
-  uint32_t PrechargeDuration;           /*!< Specifies the Precharge Duration .
-                                             This parameter can be a value of @ref RTCEx_Tamper_Pin_Precharge_Duration_Definitions */
+  uint32_t PrechargeDuration;           /*!< 指定采样前的引脚预充电时长。
+                                             参数取值：@ref RTCEx_Tamper_Pin_Precharge_Duration_Definitions 中的值。 */
 
-  uint32_t TamperPullUp;                /*!< Specifies the Tamper PullUp .
-                                             This parameter can be a value of @ref RTCEx_Tamper_Pull_Up_Definitions */
+  uint32_t TamperPullUp;                /*!< 指定是否使能侵入检测引脚内部上拉（预充电）。
+                                             参数取值：@ref RTCEx_Tamper_Pull_Up_Definitions 中的值。 */
 
-  uint32_t TimeStampOnTamperDetection;  /*!< Specifies the TimeStampOnTamperDetection.
-                                             This parameter can be a value of @ref RTCEx_Tamper_TimeStampOnTamperDetection_Definitions */
+  uint32_t TimeStampOnTamperDetection;  /*!< 指定检测到侵入事件时是否同时锁存时间戳。
+                                             参数取值：@ref RTCEx_Tamper_TimeStampOnTamperDetection_Definitions 中的值。 */
 } RTC_TamperTypeDef;
 /**
   * @}
   */
 
-/* Exported constants --------------------------------------------------------*/
+/* 导出常量 -------------------------------------------------------------------*/
 
-/** @defgroup RTCEx_Exported_Constants RTCEx Exported Constants
+/** @defgroup RTCEx_Exported_Constants RTCEx 导出常量
   * @{
   */
 
-/** @defgroup RTCEx_Backup_Registers_Definitions RTCEx Backup Registers Definitions
+/** @defgroup RTCEx_Backup_Registers_Definitions RTCEx 备份寄存器定义
+  * @brief F407 共提供 20 个 32 位备份寄存器（由 VBAT 保持，常用于保存日历已初始化标记）
   * @{
   */
 #define RTC_BKP_DR0                       0x00000000U
@@ -108,206 +114,237 @@ typedef struct
   * @}
   */
 
-/** @defgroup RTCEx_Timestamp_Edges_Definitions RTCEx Timestamp Edges Definitions
+/** @defgroup RTCEx_Timestamp_Edges_Definitions RTCEx 时间戳触发边沿定义
   * @{
   */
+/** @brief 上升沿触发时间戳锁存 */
 #define RTC_TIMESTAMPEDGE_RISING          0x00000000U
+/** @brief 下降沿触发时间戳锁存 */
 #define RTC_TIMESTAMPEDGE_FALLING         RTC_CR_TSEDGE
 /**
   * @}
   */
 
-/** @defgroup RTCEx_Timestamp_Pin_Selection RTC Timestamp Pin Selection
+/** @defgroup RTCEx_Timestamp_Pin_Selection RTC 时间戳引脚选择
   * @{
   */
+/** @brief 默认时间戳引脚（PC13 / RTC_AF1） */
 #define RTC_TIMESTAMPPIN_DEFAULT            0x00000000U
 #if defined(RTC_AF2_SUPPORT)
+/** @brief 备用时间戳引脚（PI8 / RTC_AF2，STM32F407 支持） */
 #define RTC_TIMESTAMPPIN_POS1               RTC_TAFCR_TSINSEL
 #endif /* RTC_AF2_SUPPORT */
 /**
   * @}
   */
 
-/** @defgroup RTCEx_Tamper_Pin_Definitions RTCEx Tamper Pins Definitions
+/** @defgroup RTCEx_Tamper_Pin_Definitions RTCEx 侵入检测引脚定义
   * @{
   */
+/** @brief 侵入检测通道 1 */
 #define RTC_TAMPER_1                    RTC_TAFCR_TAMP1E
 #if defined(RTC_TAMPER2_SUPPORT)
+/** @brief 侵入检测通道 2（STM32F407 支持） */
 #define RTC_TAMPER_2                    RTC_TAFCR_TAMP2E
 #endif /* RTC_TAMPER2_SUPPORT */
 /**
   * @}
   */
 
-/** @defgroup RTCEx_Tamper_Pin_Selection RTC tamper Pins Selection
+/** @defgroup RTCEx_Tamper_Pin_Selection RTC 侵入检测引脚映射选择
   * @{
   */
+/** @brief 默认侵入检测 1 引脚（PC13 / RTC_AF1） */
 #define RTC_TAMPERPIN_DEFAULT               0x00000000U
 #if defined(RTC_AF2_SUPPORT)
+/** @brief 备用侵入检测 1 引脚（PI8 / RTC_AF2，STM32F407 支持） */
 #define RTC_TAMPERPIN_POS1                  RTC_TAFCR_TAMP1INSEL
 #endif /* RTC_AF2_SUPPORT */
 /**
   * @}
   */
 
-/** @defgroup RTCEx_Tamper_Interrupt_Definitions RTCEx Tamper Interrupt Definitions
+/** @defgroup RTCEx_Tamper_Interrupt_Definitions RTCEx 侵入检测中断定义
   * @{
   */
-#define RTC_IT_TAMP                       RTC_TAFCR_TAMPIE   /*!< Enable global Tamper Interrupt           */
+/** @brief 使能全局侵入检测中断 */
+#define RTC_IT_TAMP                       RTC_TAFCR_TAMPIE
 /**
   * @}
   */
 
-/** @defgroup RTCEx_Tamper_Trigger_Definitions RTCEx Tamper Triggers Definitions
+/** @defgroup RTCEx_Tamper_Trigger_Definitions RTCEx 侵入检测触发方式定义
   * @{
   */
+/** @brief 上升沿触发（禁用滤波时生效） */
 #define RTC_TAMPERTRIGGER_RISINGEDGE       0x00000000U
+/** @brief 下降沿触发（禁用滤波时生效） */
 #define RTC_TAMPERTRIGGER_FALLINGEDGE      0x00000002U
+/** @brief 低电平触发（启用滤波时生效） */
 #define RTC_TAMPERTRIGGER_LOWLEVEL         RTC_TAMPERTRIGGER_RISINGEDGE
+/** @brief 高电平触发（启用滤波时生效） */
 #define RTC_TAMPERTRIGGER_HIGHLEVEL        RTC_TAMPERTRIGGER_FALLINGEDGE
 /**
   * @}
   */
 
-/** @defgroup RTCEx_Tamper_Filter_Definitions RTCEx Tamper Filter Definitions
+/** @defgroup RTCEx_Tamper_Filter_Definitions RTCEx 侵入检测滤波定义
   * @{
   */
-#define RTC_TAMPERFILTER_DISABLE   0x00000000U             /*!< Tamper filter is disabled */
+/** @brief 禁用侵入检测数字滤波（仅边沿触发） */
+#define RTC_TAMPERFILTER_DISABLE   0x00000000U
 
-#define RTC_TAMPERFILTER_2SAMPLE   RTC_TAFCR_TAMPFLT_0    /*!< Tamper is activated after 2
-                                                                 consecutive samples at the active level */
-#define RTC_TAMPERFILTER_4SAMPLE   RTC_TAFCR_TAMPFLT_1    /*!< Tamper is activated after 4
-                                                                 consecutive samples at the active level */
-#define RTC_TAMPERFILTER_8SAMPLE   RTC_TAFCR_TAMPFLT      /*!< Tamper is activated after 8
-                                                                 consecutive samples at the active level */
-#define RTC_TAMPERFILTER_MASK      RTC_TAFCR_TAMPFLT      /*!< Masking all bits except those of
-                                                                 field TAMPFLT                           */
+/** @brief 连续 2 次采样均为有效电平时触发侵入事件 */
+#define RTC_TAMPERFILTER_2SAMPLE   RTC_TAFCR_TAMPFLT_0
+/** @brief 连续 4 次采样均为有效电平时触发侵入事件 */
+#define RTC_TAMPERFILTER_4SAMPLE   RTC_TAFCR_TAMPFLT_1
+/** @brief 连续 8 次采样均为有效电平时触发侵入事件 */
+#define RTC_TAMPERFILTER_8SAMPLE   RTC_TAFCR_TAMPFLT
+/** @brief 屏蔽除 TAMPFLT 字段外的其他位 */
+#define RTC_TAMPERFILTER_MASK      RTC_TAFCR_TAMPFLT
 /**
   * @}
   */
 
-/** @defgroup RTCEx_Tamper_Sampling_Frequencies_Definitions RTCEx Tamper Sampling Frequencies Definitions
+/** @defgroup RTCEx_Tamper_Sampling_Frequencies_Definitions RTCEx 侵入检测采样频率定义
   * @{
   */
-#define RTC_TAMPERSAMPLINGFREQ_RTCCLK_DIV32768  0x00000000U                                     /*!< Each of the tamper inputs are sampled
-                                                                                                      with a frequency =  RTCCLK / 32768 */
-#define RTC_TAMPERSAMPLINGFREQ_RTCCLK_DIV16384  RTC_TAFCR_TAMPFREQ_0                           /*!< Each of the tamper inputs are sampled
-                                                                                                      with a frequency =  RTCCLK / 16384 */
-#define RTC_TAMPERSAMPLINGFREQ_RTCCLK_DIV8192   RTC_TAFCR_TAMPFREQ_1                           /*!< Each of the tamper inputs are sampled
-                                                                                                      with a frequency =  RTCCLK / 8192  */
-#define RTC_TAMPERSAMPLINGFREQ_RTCCLK_DIV4096   (RTC_TAFCR_TAMPFREQ_0 | RTC_TAFCR_TAMPFREQ_1) /*!< Each of the tamper inputs are sampled
-                                                                                                      with a frequency =  RTCCLK / 4096  */
-#define RTC_TAMPERSAMPLINGFREQ_RTCCLK_DIV2048   RTC_TAFCR_TAMPFREQ_2                           /*!< Each of the tamper inputs are sampled
-                                                                                                      with a frequency =  RTCCLK / 2048  */
-#define RTC_TAMPERSAMPLINGFREQ_RTCCLK_DIV1024   (RTC_TAFCR_TAMPFREQ_0 | RTC_TAFCR_TAMPFREQ_2) /*!< Each of the tamper inputs are sampled
-                                                                                                      with a frequency =  RTCCLK / 1024  */
-#define RTC_TAMPERSAMPLINGFREQ_RTCCLK_DIV512    (RTC_TAFCR_TAMPFREQ_1 | RTC_TAFCR_TAMPFREQ_2) /*!< Each of the tamper inputs are sampled
-                                                                                                      with a frequency =  RTCCLK / 512   */
-#define RTC_TAMPERSAMPLINGFREQ_RTCCLK_DIV256    RTC_TAFCR_TAMPFREQ                             /*!< Each of the tamper inputs are sampled
-                                                                                                      with a frequency =  RTCCLK / 256   */
-#define RTC_TAMPERSAMPLINGFREQ_RTCCLK_MASK      RTC_TAFCR_TAMPFREQ                             /*!< Masking all bits except those of
-                                                                                                      field TAMPFREQ                     */
+/** @brief 侵入输入采样频率 = RTCCLK / 32768（LSE 32.768kHz 时为 1Hz） */
+#define RTC_TAMPERSAMPLINGFREQ_RTCCLK_DIV32768  0x00000000U
+/** @brief 侵入输入采样频率 = RTCCLK / 16384（LSE 时为 2Hz） */
+#define RTC_TAMPERSAMPLINGFREQ_RTCCLK_DIV16384  RTC_TAFCR_TAMPFREQ_0
+/** @brief 侵入输入采样频率 = RTCCLK / 8192（LSE 时为 4Hz） */
+#define RTC_TAMPERSAMPLINGFREQ_RTCCLK_DIV8192   RTC_TAFCR_TAMPFREQ_1
+/** @brief 侵入输入采样频率 = RTCCLK / 4096（LSE 时为 8Hz） */
+#define RTC_TAMPERSAMPLINGFREQ_RTCCLK_DIV4096   (RTC_TAFCR_TAMPFREQ_0 | RTC_TAFCR_TAMPFREQ_1)
+/** @brief 侵入输入采样频率 = RTCCLK / 2048（LSE 时为 16Hz） */
+#define RTC_TAMPERSAMPLINGFREQ_RTCCLK_DIV2048   RTC_TAFCR_TAMPFREQ_2
+/** @brief 侵入输入采样频率 = RTCCLK / 1024（LSE 时为 32Hz） */
+#define RTC_TAMPERSAMPLINGFREQ_RTCCLK_DIV1024   (RTC_TAFCR_TAMPFREQ_0 | RTC_TAFCR_TAMPFREQ_2)
+/** @brief 侵入输入采样频率 = RTCCLK / 512（LSE 时为 64Hz） */
+#define RTC_TAMPERSAMPLINGFREQ_RTCCLK_DIV512    (RTC_TAFCR_TAMPFREQ_1 | RTC_TAFCR_TAMPFREQ_2)
+/** @brief 侵入输入采样频率 = RTCCLK / 256（LSE 时为 128Hz） */
+#define RTC_TAMPERSAMPLINGFREQ_RTCCLK_DIV256    RTC_TAFCR_TAMPFREQ
+/** @brief 屏蔽除 TAMPFREQ 字段外的其他位 */
+#define RTC_TAMPERSAMPLINGFREQ_RTCCLK_MASK      RTC_TAFCR_TAMPFREQ
 /**
   * @}
   */
 
-/** @defgroup RTCEx_Tamper_Pin_Precharge_Duration_Definitions RTCEx Tamper Pin Precharge Duration Definitions
+/** @defgroup RTCEx_Tamper_Pin_Precharge_Duration_Definitions RTCEx 侵入引脚预充电时长定义
   * @{
   */
-#define RTC_TAMPERPRECHARGEDURATION_1RTCCLK     0x00000000U             /*!< Tamper pins are pre-charged before
-                                                                              sampling during 1 RTCCLK cycle  */
-#define RTC_TAMPERPRECHARGEDURATION_2RTCCLK     RTC_TAFCR_TAMPPRCH_0   /*!< Tamper pins are pre-charged before
-                                                                              sampling during 2 RTCCLK cycles */
-#define RTC_TAMPERPRECHARGEDURATION_4RTCCLK     RTC_TAFCR_TAMPPRCH_1   /*!< Tamper pins are pre-charged before
-                                                                              sampling during 4 RTCCLK cycles */
-#define RTC_TAMPERPRECHARGEDURATION_8RTCCLK     RTC_TAFCR_TAMPPRCH     /*!< Tamper pins are pre-charged before
-                                                                              sampling during 8 RTCCLK cycles */
-#define RTC_TAMPERPRECHARGEDURATION_MASK        RTC_TAFCR_TAMPPRCH     /*!< Masking all bits except those of
-                                                                              field TAMPPRCH                  */
+/** @brief 采样前预充电 1 个 RTCCLK 周期 */
+#define RTC_TAMPERPRECHARGEDURATION_1RTCCLK     0x00000000U
+/** @brief 采样前预充电 2 个 RTCCLK 周期 */
+#define RTC_TAMPERPRECHARGEDURATION_2RTCCLK     RTC_TAFCR_TAMPPRCH_0
+/** @brief 采样前预充电 4 个 RTCCLK 周期 */
+#define RTC_TAMPERPRECHARGEDURATION_4RTCCLK     RTC_TAFCR_TAMPPRCH_1
+/** @brief 采样前预充电 8 个 RTCCLK 周期 */
+#define RTC_TAMPERPRECHARGEDURATION_8RTCCLK     RTC_TAFCR_TAMPPRCH
+/** @brief 屏蔽除 TAMPPRCH 字段外的其他位 */
+#define RTC_TAMPERPRECHARGEDURATION_MASK        RTC_TAFCR_TAMPPRCH
 /**
   * @}
   */
 
-/** @defgroup  RTCEx_Tamper_Pull_Up_Definitions RTCEx Tamper Pull Up Definitions
+/** @defgroup  RTCEx_Tamper_Pull_Up_Definitions RTCEx 侵入引脚上拉定义
   * @{
   */
-#define RTC_TAMPER_PULLUP_ENABLE  0x00000000U           /*!< Tamper pins are pre-charged before sampling     */
-#define RTC_TAMPER_PULLUP_DISABLE RTC_TAFCR_TAMPPUDIS   /*!< Tamper pins are not pre-charged before sampling */
-#define RTC_TAMPER_PULLUP_MASK    RTC_TAFCR_TAMPPUDIS   /*!< Masking all bits except bit TAMPPUDIS           */
+/** @brief 采样前对侵入检测引脚进行内部预充电（使能上拉） */
+#define RTC_TAMPER_PULLUP_ENABLE  0x00000000U
+/** @brief 采样前不对侵入检测引脚进行预充电（禁用上拉） */
+#define RTC_TAMPER_PULLUP_DISABLE RTC_TAFCR_TAMPPUDIS
+/** @brief 屏蔽除 TAMPPUDIS 位外的其他位 */
+#define RTC_TAMPER_PULLUP_MASK    RTC_TAFCR_TAMPPUDIS
 /**
   * @}
   */
 
-/** @defgroup RTCEx_Tamper_TimeStampOnTamperDetection_Definitions RTCEx Tamper TimeStamp On Tamper Detection Definitions
+/** @defgroup RTCEx_Tamper_TimeStampOnTamperDetection_Definitions RTCEx 侵入时保存时间戳定义
   * @{
   */
-#define RTC_TIMESTAMPONTAMPERDETECTION_ENABLE  RTC_TAFCR_TAMPTS  /*!< TimeStamp on Tamper Detection event saved        */
-#define RTC_TIMESTAMPONTAMPERDETECTION_DISABLE 0x00000000U       /*!< TimeStamp on Tamper Detection event is not saved */
-#define RTC_TIMESTAMPONTAMPERDETECTION_MASK    RTC_TAFCR_TAMPTS  /*!< Masking all bits except bit TAMPTS               */
+/** @brief 检测到侵入事件时自动锁存当前时间戳 */
+#define RTC_TIMESTAMPONTAMPERDETECTION_ENABLE  RTC_TAFCR_TAMPTS
+/** @brief 检测到侵入事件时不保存时间戳 */
+#define RTC_TIMESTAMPONTAMPERDETECTION_DISABLE 0x00000000U
+/** @brief 屏蔽除 TAMPTS 位外的其他位 */
+#define RTC_TIMESTAMPONTAMPERDETECTION_MASK    RTC_TAFCR_TAMPTS
 /**
   * @}
   */
 
-/** @defgroup RTCEx_Wakeup_Timer_Definitions RTCEx Wakeup Timer Definitions
+/** @defgroup RTCEx_Wakeup_Timer_Definitions RTCEx 唤醒定时器时钟源定义
   * @{
   */
+/** @brief 唤醒计数器时钟 = RTCCLK / 16 */
 #define RTC_WAKEUPCLOCK_RTCCLK_DIV16        0x00000000U
+/** @brief 唤醒计数器时钟 = RTCCLK / 8 */
 #define RTC_WAKEUPCLOCK_RTCCLK_DIV8         RTC_CR_WUCKSEL_0
+/** @brief 唤醒计数器时钟 = RTCCLK / 4 */
 #define RTC_WAKEUPCLOCK_RTCCLK_DIV4         RTC_CR_WUCKSEL_1
+/** @brief 唤醒计数器时钟 = RTCCLK / 2 */
 #define RTC_WAKEUPCLOCK_RTCCLK_DIV2         (RTC_CR_WUCKSEL_0 | RTC_CR_WUCKSEL_1)
+/** @brief 唤醒计数器时钟 = ck_spre（通常为 1Hz），16 位计数范围（1s ~ 65536s） */
 #define RTC_WAKEUPCLOCK_CK_SPRE_16BITS      RTC_CR_WUCKSEL_2
+/** @brief 唤醒计数器时钟 = ck_spre（通常为 1Hz），等效 17 位计数范围（65537s ~ 131072s） */
 #define RTC_WAKEUPCLOCK_CK_SPRE_17BITS      (RTC_CR_WUCKSEL_1 | RTC_CR_WUCKSEL_2)
 /**
   * @}
   */
 
-/** @defgroup RTCEx_Coarse_Calibration_Definitions RTCEx Coarse Calib Definitions
+/** @defgroup RTCEx_Coarse_Calibration_Definitions RTCEx 粗校准符号定义
   * @{
   */
+/** @brief 正向粗校准（加快 RTC 时钟） */
 #define RTC_CALIBSIGN_POSITIVE            0x00000000U
+/** @brief 负向粗校准（减慢 RTC 时钟） */
 #define RTC_CALIBSIGN_NEGATIVE            RTC_CALIBR_DCS
 /**
   * @}
   */
 
-/** @defgroup RTCEx_Smooth_calib_period_Definitions RTCEx Smooth Calib Period Definitions
+/** @defgroup RTCEx_Smooth_calib_period_Definitions RTCEx 平滑校准周期定义
   * @{
   */
-#define RTC_SMOOTHCALIB_PERIOD_32SEC   0x00000000U      /*!< If RTCCLK = 32768 Hz, smooth calibration
-                                                              period is 32s, otherwise 2^20 RTCCLK pulses */
-#define RTC_SMOOTHCALIB_PERIOD_16SEC   RTC_CALR_CALW16  /*!< If RTCCLK = 32768 Hz, smooth calibration
-                                                              period is 16s, otherwise 2^19 RTCCLK pulses */
-#define RTC_SMOOTHCALIB_PERIOD_8SEC    RTC_CALR_CALW8   /*!< If RTCCLK = 32768 Hz, smooth calibration
-                                                              period is 8s, otherwise 2^18 RTCCLK pulses  */
+/** @brief 若 RTCCLK = 32768Hz，平滑校准窗口周期为 32 秒（否则为 2^20 个 RTCCLK 脉冲） */
+#define RTC_SMOOTHCALIB_PERIOD_32SEC   0x00000000U
+/** @brief 若 RTCCLK = 32768Hz，平滑校准窗口周期为 16 秒（否则为 2^19 个 RTCCLK 脉冲） */
+#define RTC_SMOOTHCALIB_PERIOD_16SEC   RTC_CALR_CALW16
+/** @brief 若 RTCCLK = 32768Hz，平滑校准窗口周期为 8 秒（否则为 2^18 个 RTCCLK 脉冲） */
+#define RTC_SMOOTHCALIB_PERIOD_8SEC    RTC_CALR_CALW8
 /**
   * @}
   */
 
-/** @defgroup RTCEx_Smooth_calib_Plus_pulses_Definitions RTCEx Smooth Calib Plus Pulses Definitions
+/** @defgroup RTCEx_Smooth_calib_Plus_pulses_Definitions RTCEx 平滑校准加脉冲定义
   * @{
   */
-#define RTC_SMOOTHCALIB_PLUSPULSES_SET    RTC_CALR_CALP           /*!< The number of RTCCLK pulses added
-                                                                        during a X -second window = Y - CALM[8:0]
-                                                                        with Y = 512, 256, 128 when X = 32, 16, 8 */
-#define RTC_SMOOTHCALIB_PLUSPULSES_RESET  0x00000000U             /*!< The number of RTCCLK pulses subbstited
-                                                                        during a 32-second window = CALM[8:0] */
+/** @brief 在 X 秒窗口内额外插入 Y - CALM[8:0] 个 RTCCLK 脉冲（X=32/16/8 时对应 Y=512/256/128） */
+#define RTC_SMOOTHCALIB_PLUSPULSES_SET    RTC_CALR_CALP
+/** @brief 在 32 秒窗口内扣除 CALM[8:0] 个 RTCCLK 脉冲 */
+#define RTC_SMOOTHCALIB_PLUSPULSES_RESET  0x00000000U
 /**
   * @}
   */
 
-/** @defgroup RTCEx_Add_1_Second_Parameter_Definitions RTCEx Add 1 Second Parameter Definitions
+/** @defgroup RTCEx_Add_1_Second_Parameter_Definitions RTCEx 移位微调加 1 秒参数定义
   * @{
   */
+/** @brief 不加 1 秒，仅按 SUBFS 执行向后微调 */
 #define RTC_SHIFTADD1S_RESET      0x00000000U
+/** @brief 先加 1 秒再按 SUBFS 扣除亚秒（等效向前调快） */
 #define RTC_SHIFTADD1S_SET        RTC_SHIFTR_ADD1S
 /**
   * @}
   */
 
-/** @defgroup RTCEx_Calib_Output_selection_Definitions RTCEx Calib Output Selection Definitions
+/** @defgroup RTCEx_Calib_Output_selection_Definitions RTCEx 校准输出频率选择定义
   * @{
   */
+/** @brief 校准引脚输出 512Hz 方波 */
 #define RTC_CALIBOUTPUT_512HZ            0x00000000U
+/** @brief 校准引脚输出 1Hz 方波 */
 #define RTC_CALIBOUTPUT_1HZ              RTC_CR_COSEL
 /**
   * @}
@@ -317,143 +354,137 @@ typedef struct
   * @}
   */
 
-/* Exported macros -----------------------------------------------------------*/
+/* 导出宏 ---------------------------------------------------------------------*/
 
-/** @defgroup RTCEx_Exported_Macros RTCEx Exported Macros
+/** @defgroup RTCEx_Exported_Macros RTCEx 导出宏
   * @{
   */
 
 /* ---------------------------------WAKEUPTIMER-------------------------------*/
 
-/** @defgroup RTCEx_WakeUp_Timer RTCEx WakeUp Timer
+/** @defgroup RTCEx_WakeUp_Timer RTCEx 唤醒定时器宏
   * @{
   */
 
 /**
-  * @brief  Enable the RTC WakeUp Timer peripheral.
-  * @param  __HANDLE__ specifies the RTC handle.
+  * @brief  使能 RTC 唤醒定时器。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
   * @retval None
   */
 #define __HAL_RTC_WAKEUPTIMER_ENABLE(__HANDLE__)                      ((__HANDLE__)->Instance->CR |= (RTC_CR_WUTE))
 
 /**
-  * @brief  Disable the RTC Wakeup Timer peripheral.
-  * @param  __HANDLE__ specifies the RTC handle.
+  * @brief  禁用 RTC 唤醒定时器。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
   * @retval None
   */
 #define __HAL_RTC_WAKEUPTIMER_DISABLE(__HANDLE__)                     ((__HANDLE__)->Instance->CR &= ~(RTC_CR_WUTE))
 
 /**
-  * @brief  Enable the RTC Wakeup Timer interrupt.
-  * @param  __HANDLE__ specifies the RTC handle.
-  * @param  __INTERRUPT__ specifies the RTC Wakeup Timer interrupt sources to be enabled or disabled.
-  *         This parameter can be:
-  *            @arg RTC_IT_WUT: Wakeup Timer interrupt
+  * @brief  使能 RTC 唤醒定时器中断。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
+  * @param  __INTERRUPT__ 指定待使能的中断源：
+  *            @arg RTC_IT_WUT: 唤醒定时器中断
   * @retval None
   */
 #define __HAL_RTC_WAKEUPTIMER_ENABLE_IT(__HANDLE__, __INTERRUPT__)    ((__HANDLE__)->Instance->CR |= (__INTERRUPT__))
 
 /**
-  * @brief  Disable the RTC Wakeup Timer interrupt.
-  * @param  __HANDLE__ specifies the RTC handle.
-  * @param  __INTERRUPT__ specifies the RTC Wakeup Timer interrupt sources to be enabled or disabled.
-  *         This parameter can be:
-  *            @arg RTC_IT_WUT: Wakeup Timer interrupt
+  * @brief  禁用 RTC 唤醒定时器中断。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
+  * @param  __INTERRUPT__ 指定待禁用的中断源：
+  *            @arg RTC_IT_WUT: 唤醒定时器中断
   * @retval None
   */
 #define __HAL_RTC_WAKEUPTIMER_DISABLE_IT(__HANDLE__, __INTERRUPT__)   ((__HANDLE__)->Instance->CR &= ~(__INTERRUPT__))
 
 /**
-  * @brief  Check whether the specified RTC Wakeup Timer interrupt has occurred or not.
-  * @param  __HANDLE__ specifies the RTC handle.
-  * @param  __INTERRUPT__ specifies the RTC Wakeup Timer interrupt to check.
-  *         This parameter can be:
-  *            @arg RTC_IT_WUT: Wakeup Timer interrupt
-  * @retval None
+  * @brief  检查指定的 RTC 唤醒定时器中断是否发生。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
+  * @param  __INTERRUPT__ 指定待检查的中断：
+  *            @arg RTC_IT_WUT: 唤醒定时器中断
+  * @retval 1 表示已发生，0 表示未发生。
   */
 #define __HAL_RTC_WAKEUPTIMER_GET_IT(__HANDLE__, __INTERRUPT__)          (((((__HANDLE__)->Instance->ISR) & ((__INTERRUPT__) >> 4U)) != 0U) ? 1U : 0U)
 
 /**
-  * @brief  Check whether the specified RTC Wakeup timer interrupt has been enabled or not.
-  * @param  __HANDLE__ specifies the RTC handle.
-  * @param  __INTERRUPT__ specifies the RTC Wakeup timer interrupt sources to check.
-  *         This parameter can be:
-  *            @arg RTC_IT_WUT: WakeUpTimer interrupt
-  * @retval None
+  * @brief  检查指定的 RTC 唤醒定时器中断源是否已使能。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
+  * @param  __INTERRUPT__ 指定待检查的中断源：
+  *            @arg RTC_IT_WUT: 唤醒定时器中断
+  * @retval 1 表示已使能，0 表示未使能。
   */
 #define __HAL_RTC_WAKEUPTIMER_GET_IT_SOURCE(__HANDLE__, __INTERRUPT__)   (((((__HANDLE__)->Instance->CR) & (__INTERRUPT__)) != 0U) ? 1U : 0U)
 
 /**
-  * @brief  Get the selected RTC Wakeup Timer's flag status.
-  * @param  __HANDLE__ specifies the RTC handle.
-  * @param  __FLAG__ specifies the RTC Wakeup Timer flag to check.
-  *          This parameter can be:
-  *             @arg RTC_FLAG_WUTF: Wakeup Timer interrupt flag
-  *             @arg RTC_FLAG_WUTWF: Wakeup Timer 'write allowed' flag
-  * @retval None
+  * @brief  获取指定的 RTC 唤醒定时器状态标志。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
+  * @param  __FLAG__ 指定待检查的标志：
+  *             @arg RTC_FLAG_WUTF:  唤醒定时器中断标志
+  *             @arg RTC_FLAG_WUTWF: 唤醒定时器允许写入标志
+  * @retval 1 表示置位，0 表示清零。
   */
 #define __HAL_RTC_WAKEUPTIMER_GET_FLAG(__HANDLE__, __FLAG__)          (((((__HANDLE__)->Instance->ISR) & (__FLAG__)) != 0U)? 1U : 0U)
 
 /**
-  * @brief  Clear the RTC Wakeup timer's pending flags.
-  * @param  __HANDLE__ specifies the RTC handle.
-  * @param  __FLAG__ specifies the RTC Wakeup Timer Flag to clear.
-  *         This parameter can be:
-  *             @arg RTC_FLAG_WUTF: Wakeup Timer interrupt Flag
+  * @brief  清除 RTC 唤醒定时器挂起标志（保留 ISR 的 INIT 位）。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
+  * @param  __FLAG__ 指定待清除的标志：
+  *             @arg RTC_FLAG_WUTF: 唤醒定时器中断标志
   * @retval None
   */
 #define __HAL_RTC_WAKEUPTIMER_CLEAR_FLAG(__HANDLE__, __FLAG__)            ((__HANDLE__)->Instance->ISR) = (~((__FLAG__) | RTC_ISR_INIT)|((__HANDLE__)->Instance->ISR & RTC_ISR_INIT))
 
 /**
-  * @brief  Enable interrupt on the RTC Wakeup Timer associated EXTI line.
+  * @brief  使能 RTC 唤醒定时器关联 EXTI 线（EXTI 线 22）的中断。
   * @retval None
   */
 #define __HAL_RTC_WAKEUPTIMER_EXTI_ENABLE_IT()       (EXTI->IMR |= RTC_EXTI_LINE_WAKEUPTIMER_EVENT)
 
 /**
-  * @brief  Disable interrupt on the RTC Wakeup Timer associated EXTI line.
+  * @brief  禁用 RTC 唤醒定时器关联 EXTI 线（EXTI 线 22）的中断。
   * @retval None
   */
 #define __HAL_RTC_WAKEUPTIMER_EXTI_DISABLE_IT()      (EXTI->IMR &= ~RTC_EXTI_LINE_WAKEUPTIMER_EVENT)
 
 /**
-  * @brief  Enable event on the RTC Wakeup Timer associated EXTI line.
+  * @brief  使能 RTC 唤醒定时器关联 EXTI 线的事件。
   * @retval None.
   */
 #define __HAL_RTC_WAKEUPTIMER_EXTI_ENABLE_EVENT()    (EXTI->EMR |= RTC_EXTI_LINE_WAKEUPTIMER_EVENT)
 
 /**
-  * @brief  Disable event on the RTC Wakeup Timer associated EXTI line.
+  * @brief  禁用 RTC 唤醒定时器关联 EXTI 线的事件。
   * @retval None.
   */
 #define __HAL_RTC_WAKEUPTIMER_EXTI_DISABLE_EVENT()   (EXTI->EMR &= ~RTC_EXTI_LINE_WAKEUPTIMER_EVENT)
 
 /**
-  * @brief  Enable falling edge trigger on the RTC Wakeup Timer associated EXTI line.
+  * @brief  使能 RTC 唤醒定时器关联 EXTI 线的下降沿触发。
   * @retval None.
   */
 #define __HAL_RTC_WAKEUPTIMER_EXTI_ENABLE_FALLING_EDGE()   (EXTI->FTSR |= RTC_EXTI_LINE_WAKEUPTIMER_EVENT)
 
 /**
-  * @brief  Disable falling edge trigger on the RTC Wakeup Timer associated EXTI line.
+  * @brief  禁用 RTC 唤醒定时器关联 EXTI 线的下降沿触发。
   * @retval None.
   */
 #define __HAL_RTC_WAKEUPTIMER_EXTI_DISABLE_FALLING_EDGE()  (EXTI->FTSR &= ~RTC_EXTI_LINE_WAKEUPTIMER_EVENT)
 
 /**
-  * @brief  Enable rising edge trigger on the RTC Wakeup Timer associated EXTI line.
+  * @brief  使能 RTC 唤醒定时器关联 EXTI 线的上升沿触发。
   * @retval None.
   */
 #define __HAL_RTC_WAKEUPTIMER_EXTI_ENABLE_RISING_EDGE()    (EXTI->RTSR |= RTC_EXTI_LINE_WAKEUPTIMER_EVENT)
 
 /**
-  * @brief  Disable rising edge trigger on the RTC Wakeup Timer associated EXTI line.
+  * @brief  禁用 RTC 唤醒定时器关联 EXTI 线的上升沿触发。
   * @retval None.
   */
 #define __HAL_RTC_WAKEUPTIMER_EXTI_DISABLE_RISING_EDGE()   (EXTI->RTSR &= ~RTC_EXTI_LINE_WAKEUPTIMER_EVENT)
 
 /**
-  * @brief  Enable rising & falling edge trigger on the RTC Wakeup Timer associated EXTI line.
+  * @brief  使能 RTC 唤醒定时器关联 EXTI 线的双边沿触发。
   * @retval None.
   */
 #define __HAL_RTC_WAKEUPTIMER_EXTI_ENABLE_RISING_FALLING_EDGE() do {                                                   \
@@ -462,8 +493,7 @@ typedef struct
                                                                    } while(0U)
 
 /**
-  * @brief  Disable rising & falling edge trigger on the RTC Wakeup Timer associated EXTI line.
-  * This parameter can be:
+  * @brief  禁用 RTC 唤醒定时器关联 EXTI 线的双边沿触发。
   * @retval None.
   */
 #define __HAL_RTC_WAKEUPTIMER_EXTI_DISABLE_RISING_FALLING_EDGE() do {                                                    \
@@ -472,19 +502,19 @@ typedef struct
                                                                     } while(0U)
 
 /**
-  * @brief Check whether the RTC Wakeup Timer associated EXTI line interrupt flag is set or not.
-  * @retval Line Status.
+  * @brief 检查 RTC 唤醒定时器关联 EXTI 线的中断挂起标志是否置位。
+  * @retval EXTI 线标志状态。
   */
 #define __HAL_RTC_WAKEUPTIMER_EXTI_GET_FLAG()              (EXTI->PR & RTC_EXTI_LINE_WAKEUPTIMER_EVENT)
 
 /**
-  * @brief Clear the RTC Wakeup Timer associated EXTI line flag.
+  * @brief 清除 RTC 唤醒定时器关联 EXTI 线的中断挂起标志。
   * @retval None.
   */
 #define __HAL_RTC_WAKEUPTIMER_EXTI_CLEAR_FLAG()            (EXTI->PR = RTC_EXTI_LINE_WAKEUPTIMER_EVENT)
 
 /**
-  * @brief Generate a Software interrupt on the RTC Wakeup Timer associated EXTI line.
+  * @brief 在 RTC 唤醒定时器关联 EXTI 线上产生一次软件中断。
   * @retval None.
   */
 #define __HAL_RTC_WAKEUPTIMER_EXTI_GENERATE_SWIT()         (EXTI->SWIER |= RTC_EXTI_LINE_WAKEUPTIMER_EVENT)
@@ -495,82 +525,76 @@ typedef struct
 
 /* ---------------------------------TIMESTAMP---------------------------------*/
 
-/** @defgroup RTCEx_Timestamp RTCEx Timestamp
+/** @defgroup RTCEx_Timestamp RTCEx 时间戳宏
   * @{
   */
 
 /**
-  * @brief  Enable the RTC Timestamp peripheral.
-  * @param  __HANDLE__ specifies the RTC handle.
+  * @brief  使能 RTC 时间戳外设功能。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
   * @retval None
   */
 #define __HAL_RTC_TIMESTAMP_ENABLE(__HANDLE__)                        ((__HANDLE__)->Instance->CR |= (RTC_CR_TSE))
 
 /**
-  * @brief  Disable the RTC Timestamp peripheral.
-  * @param  __HANDLE__ specifies the RTC handle.
+  * @brief  禁用 RTC 时间戳外设功能。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
   * @retval None
   */
 #define __HAL_RTC_TIMESTAMP_DISABLE(__HANDLE__)                       ((__HANDLE__)->Instance->CR &= ~(RTC_CR_TSE))
 
 /**
-  * @brief  Enable the RTC Timestamp interrupt.
-  * @param  __HANDLE__ specifies the RTC handle.
-  * @param  __INTERRUPT__ specifies the RTC Timestamp interrupt sources to be enabled or disabled.
-  *         This parameter can be:
-  *            @arg RTC_IT_TS: TimeStamp interrupt
+  * @brief  使能 RTC 时间戳中断。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
+  * @param  __INTERRUPT__ 指定待使能的中断源：
+  *            @arg RTC_IT_TS: 时间戳中断
   * @retval None
   */
 #define __HAL_RTC_TIMESTAMP_ENABLE_IT(__HANDLE__, __INTERRUPT__)      ((__HANDLE__)->Instance->CR |= (__INTERRUPT__))
 
 /**
-  * @brief  Disable the RTC Timestamp interrupt.
-  * @param  __HANDLE__ specifies the RTC handle.
-  * @param  __INTERRUPT__ specifies the RTC Timestamp interrupt sources to be enabled or disabled.
-  *         This parameter can be:
-  *            @arg RTC_IT_TS: TimeStamp interrupt
+  * @brief  禁用 RTC 时间戳中断。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
+  * @param  __INTERRUPT__ 指定待禁用的中断源：
+  *            @arg RTC_IT_TS: 时间戳中断
   * @retval None
   */
 #define __HAL_RTC_TIMESTAMP_DISABLE_IT(__HANDLE__, __INTERRUPT__)     ((__HANDLE__)->Instance->CR &= ~(__INTERRUPT__))
 
 /**
-  * @brief  Check whether the specified RTC Timestamp interrupt has occurred or not.
-  * @param  __HANDLE__ specifies the RTC handle.
-  * @param  __INTERRUPT__ specifies the RTC Timestamp interrupt to check.
-  *         This parameter can be:
-  *            @arg RTC_IT_TS: TimeStamp interrupt
-  * @retval None
+  * @brief  检查指定的 RTC 时间戳中断是否发生。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
+  * @param  __INTERRUPT__ 指定待检查的中断：
+  *            @arg RTC_IT_TS: 时间戳中断
+  * @retval 1 表示已发生，0 表示未发生。
   */
 #define __HAL_RTC_TIMESTAMP_GET_IT(__HANDLE__, __INTERRUPT__)         (((((__HANDLE__)->Instance->ISR) & ((__INTERRUPT__) >> 4U)) != 0U) ? 1U : 0U)
 
 /**
-  * @brief  Check whether the specified RTC Timestamp interrupt has been enabled or not.
-  * @param  __HANDLE__ specifies the RTC handle.
-  * @param  __INTERRUPT__ specifies the RTC Timestamp interrupt source to check.
-  *         This parameter can be:
-  *            @arg RTC_IT_TS: TimeStamp interrupt
-  * @retval None
+  * @brief  检查指定的 RTC 时间戳中断源是否已使能。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
+  * @param  __INTERRUPT__ 指定待检查的中断源：
+  *            @arg RTC_IT_TS: 时间戳中断
+  * @retval 1 表示已使能，0 表示未使能。
   */
 #define __HAL_RTC_TIMESTAMP_GET_IT_SOURCE(__HANDLE__, __INTERRUPT__)     (((((__HANDLE__)->Instance->CR) & (__INTERRUPT__)) != 0U) ? 1U : 0U)
 
 /**
-  * @brief  Get the selected RTC Timestamp's flag status.
-  * @param  __HANDLE__ specifies the RTC handle.
-  * @param  __FLAG__ specifies the RTC Timestamp flag to check.
-  *         This parameter can be:
-  *            @arg RTC_FLAG_TSF: Timestamp interrupt flag
-  *            @arg RTC_FLAG_TSOVF: Timestamp overflow flag
-  * @retval None
+  * @brief  获取指定的 RTC 时间戳状态标志。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
+  * @param  __FLAG__ 指定待检查的标志：
+  *            @arg RTC_FLAG_TSF:   时间戳中断标志
+  *            @arg RTC_FLAG_TSOVF: 时间戳溢出标志
+  * @retval 1 表示置位，0 表示清零。
   */
 #define __HAL_RTC_TIMESTAMP_GET_FLAG(__HANDLE__, __FLAG__)            (((((__HANDLE__)->Instance->ISR) & (__FLAG__)) != 0U)? 1U : 0U)
 
 /**
-  * @brief  Clear the RTC Timestamp's pending flags.
-  * @param  __HANDLE__ specifies the RTC handle.
-  * @param  __FLAG__ specifies the RTC Timestamp flag to clear.
-  *         This parameter can be:
-  *            @arg RTC_FLAG_TSF: Timestamp interrupt flag
-  *            @arg RTC_FLAG_TSOVF: Timestamp overflow flag
+  * @brief  清除 RTC 时间戳挂起标志（保留 ISR 的 INIT 位）。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
+  * @param  __FLAG__ 指定待清除的标志：
+  *            @arg RTC_FLAG_TSF:   时间戳中断标志
+  *            @arg RTC_FLAG_TSOVF: 时间戳溢出标志
   * @retval None
   */
 #define __HAL_RTC_TIMESTAMP_CLEAR_FLAG(__HANDLE__, __FLAG__)          ((__HANDLE__)->Instance->ISR) = (~((__FLAG__) | RTC_ISR_INIT)|((__HANDLE__)->Instance->ISR & RTC_ISR_INIT))
@@ -581,92 +605,83 @@ typedef struct
 
 /* ---------------------------------TAMPER------------------------------------*/
 
-/** @defgroup RTCEx_Tamper RTCEx Tamper
+/** @defgroup RTCEx_Tamper RTCEx 侵入检测宏
   * @{
   */
 
 /**
-  * @brief  Enable the RTC Tamper1 input detection.
-  * @param  __HANDLE__ specifies the RTC handle.
+  * @brief  使能 RTC 侵入检测通道 1 输入。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
   * @retval None
   */
 #define __HAL_RTC_TAMPER1_ENABLE(__HANDLE__)                         ((__HANDLE__)->Instance->TAFCR |= (RTC_TAFCR_TAMP1E))
 
 /**
-  * @brief  Disable the RTC Tamper1 input detection.
-  * @param  __HANDLE__ specifies the RTC handle.
+  * @brief  禁用 RTC 侵入检测通道 1 输入。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
   * @retval None
   */
 #define __HAL_RTC_TAMPER1_DISABLE(__HANDLE__)                        ((__HANDLE__)->Instance->TAFCR &= ~(RTC_TAFCR_TAMP1E))
 
 #if defined(RTC_TAMPER2_SUPPORT)
 /**
-  * @brief  Enable the RTC Tamper2 input detection.
-  * @param  __HANDLE__ specifies the RTC handle.
+  * @brief  使能 RTC 侵入检测通道 2 输入（STM32F407 支持）。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
   * @retval None
   */
 #define __HAL_RTC_TAMPER2_ENABLE(__HANDLE__)                         ((__HANDLE__)->Instance->TAFCR |= (RTC_TAFCR_TAMP2E))
 
 /**
-  * @brief  Disable the RTC Tamper2 input detection.
-  * @param  __HANDLE__ specifies the RTC handle.
+  * @brief  禁用 RTC 侵入检测通道 2 输入（STM32F407 支持）。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
   * @retval None
   */
 #define __HAL_RTC_TAMPER2_DISABLE(__HANDLE__)                        ((__HANDLE__)->Instance->TAFCR &= ~(RTC_TAFCR_TAMP2E))
 #endif /* RTC_TAMPER2_SUPPORT */
 
 /**
-  * @brief  Enable the RTC Tamper interrupt.
-  * @param  __HANDLE__ specifies the RTC handle.
-  * @param  __INTERRUPT__ specifies the RTC Tamper interrupt sources to be enabled.
-  *          This parameter can be any combination of the following values:
-  *            @arg RTC_IT_TAMP: Tamper global interrupt
+  * @brief  使能 RTC 侵入检测中断。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
+  * @param  __INTERRUPT__ 指定待使能的侵入中断源：
+  *            @arg RTC_IT_TAMP: 侵入检测全局中断
   * @retval None
   */
 #define __HAL_RTC_TAMPER_ENABLE_IT(__HANDLE__, __INTERRUPT__)        ((__HANDLE__)->Instance->TAFCR |= (__INTERRUPT__))
 
 /**
-  * @brief  Disable the RTC Tamper interrupt.
-  * @param  __HANDLE__ specifies the RTC handle.
-  * @param  __INTERRUPT__ specifies the RTC Tamper interrupt sources to be disabled.
-  *         This parameter can be any combination of the following values:
-  *            @arg RTC_IT_TAMP: Tamper global interrupt
+  * @brief  禁用 RTC 侵入检测中断。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
+  * @param  __INTERRUPT__ 指定待禁用的侵入中断源：
+  *            @arg RTC_IT_TAMP: 侵入检测全局中断
   * @retval None
   */
 #define __HAL_RTC_TAMPER_DISABLE_IT(__HANDLE__, __INTERRUPT__)       ((__HANDLE__)->Instance->TAFCR &= ~(__INTERRUPT__))
 
 /**
-  * @brief  Check whether the specified RTC Tamper interrupt has been enabled or not.
-  * @param  __HANDLE__ specifies the RTC handle.
-  * @param  __INTERRUPT__ specifies the RTC Tamper interrupt source to check.
-  *         This parameter can be:
-  *            @arg RTC_IT_TAMP: Tamper global interrupt
-  * @retval None
+  * @brief  检查指定的 RTC 侵入检测中断源是否已使能。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
+  * @param  __INTERRUPT__ 指定待检查的侵入中断源：
+  *            @arg RTC_IT_TAMP: 侵入检测全局中断
+  * @retval 1 表示已使能，0 表示未使能。
   */
 #define __HAL_RTC_TAMPER_GET_IT_SOURCE(__HANDLE__, __INTERRUPT__)     (((((__HANDLE__)->Instance->TAFCR) & (__INTERRUPT__)) != 0U) ? 1U : 0U)
 
 /**
-  * @brief  Get the selected RTC Tamper's flag status.
-  * @param  __HANDLE__ specifies the RTC handle.
-  * @param  __FLAG__ specifies the RTC Tamper flag to be checked.
-  *          This parameter can be:
-  *             @arg RTC_FLAG_TAMP1F: Tamper 1 interrupt flag
-  *             @arg RTC_FLAG_TAMP2F: Tamper 2 interrupt flag (*)
-  *
-  *         (*) value not applicable to all devices.
-  * @retval None
+  * @brief  获取指定的 RTC 侵入检测状态标志。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
+  * @param  __FLAG__ 指定待检查的标志：
+  *             @arg RTC_FLAG_TAMP1F: 侵入检测 1 中断标志
+  *             @arg RTC_FLAG_TAMP2F: 侵入检测 2 中断标志（STM32F407 支持）
+  * @retval 1 表示置位，0 表示清零。
   */
 #define __HAL_RTC_TAMPER_GET_FLAG(__HANDLE__, __FLAG__)               (((((__HANDLE__)->Instance->ISR) & (__FLAG__)) != 0U)? 1U : 0U)
 
 /**
-  * @brief  Clear the RTC Tamper's pending flags.
-  * @param  __HANDLE__ specifies the RTC handle.
-  * @param  __FLAG__ specifies the RTC Tamper Flag to clear.
-  *          This parameter can be:
-  *             @arg RTC_FLAG_TAMP1F: Tamper 1 interrupt flag
-  *             @arg RTC_FLAG_TAMP2F: Tamper 2 interrupt flag (*)
-  *
-  *         (*) value not applicable to all devices.
+  * @brief  清除 RTC 侵入检测挂起标志（保留 ISR 的 INIT 位）。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
+  * @param  __FLAG__ 指定待清除的标志：
+  *             @arg RTC_FLAG_TAMP1F: 侵入检测 1 中断标志
+  *             @arg RTC_FLAG_TAMP2F: 侵入检测 2 中断标志（STM32F407 支持）
   * @retval None
   */
 #define __HAL_RTC_TAMPER_CLEAR_FLAG(__HANDLE__, __FLAG__)         ((__HANDLE__)->Instance->ISR) = (~((__FLAG__) | RTC_ISR_INIT)|((__HANDLE__)->Instance->ISR & RTC_ISR_INIT))
@@ -675,60 +690,60 @@ typedef struct
   */
 
 /* --------------------------TAMPER/TIMESTAMP---------------------------------*/
-/** @defgroup RTCEx_Tamper_Timestamp EXTI RTC Tamper Timestamp EXTI
+/** @defgroup RTCEx_Tamper_Timestamp EXTI RTC 侵入检测与时间戳 EXTI 宏
   * @{
   */
 
 /**
-  * @brief  Enable interrupt on the RTC Tamper and Timestamp associated EXTI line.
+  * @brief  使能 RTC 侵入检测与时间戳关联 EXTI 线（EXTI 线 21）的中断。
   * @retval None
   */
 #define __HAL_RTC_TAMPER_TIMESTAMP_EXTI_ENABLE_IT()        (EXTI->IMR |= RTC_EXTI_LINE_TAMPER_TIMESTAMP_EVENT)
 
 /**
-  * @brief  Disable interrupt on the RTC Tamper and Timestamp associated EXTI line.
+  * @brief  禁用 RTC 侵入检测与时间戳关联 EXTI 线（EXTI 线 21）的中断。
   * @retval None
   */
 #define __HAL_RTC_TAMPER_TIMESTAMP_EXTI_DISABLE_IT()       (EXTI->IMR &= ~RTC_EXTI_LINE_TAMPER_TIMESTAMP_EVENT)
 
 /**
-  * @brief  Enable event on the RTC Tamper and Timestamp associated EXTI line.
+  * @brief  使能 RTC 侵入检测与时间戳关联 EXTI 线的事件。
   * @retval None.
   */
 #define __HAL_RTC_TAMPER_TIMESTAMP_EXTI_ENABLE_EVENT()     (EXTI->EMR |= RTC_EXTI_LINE_TAMPER_TIMESTAMP_EVENT)
 
 /**
-  * @brief  Disable event on the RTC Tamper and Timestamp associated EXTI line.
+  * @brief  禁用 RTC 侵入检测与时间戳关联 EXTI 线的事件。
   * @retval None.
   */
 #define __HAL_RTC_TAMPER_TIMESTAMP_EXTI_DISABLE_EVENT()    (EXTI->EMR &= ~RTC_EXTI_LINE_TAMPER_TIMESTAMP_EVENT)
 
 /**
-  * @brief  Enable falling edge trigger on the RTC Tamper and Timestamp associated EXTI line.
+  * @brief  使能 RTC 侵入检测与时间戳关联 EXTI 线的下降沿触发。
   * @retval None.
   */
 #define __HAL_RTC_TAMPER_TIMESTAMP_EXTI_ENABLE_FALLING_EDGE()   (EXTI->FTSR |= RTC_EXTI_LINE_TAMPER_TIMESTAMP_EVENT)
 
 /**
-  * @brief  Disable falling edge trigger on the RTC Tamper and Timestamp associated EXTI line.
+  * @brief  禁用 RTC 侵入检测与时间戳关联 EXTI 线的下降沿触发。
   * @retval None.
   */
 #define __HAL_RTC_TAMPER_TIMESTAMP_EXTI_DISABLE_FALLING_EDGE()  (EXTI->FTSR &= ~RTC_EXTI_LINE_TAMPER_TIMESTAMP_EVENT)
 
 /**
-  * @brief  Enable rising edge trigger on the RTC Tamper and Timestamp associated EXTI line.
+  * @brief  使能 RTC 侵入检测与时间戳关联 EXTI 线的上升沿触发。
   * @retval None.
   */
 #define __HAL_RTC_TAMPER_TIMESTAMP_EXTI_ENABLE_RISING_EDGE()    (EXTI->RTSR |= RTC_EXTI_LINE_TAMPER_TIMESTAMP_EVENT)
 
 /**
-  * @brief  Disable rising edge trigger on the RTC Tamper and Timestamp associated EXTI line.
+  * @brief  禁用 RTC 侵入检测与时间戳关联 EXTI 线的上升沿触发。
   * @retval None.
   */
 #define __HAL_RTC_TAMPER_TIMESTAMP_EXTI_DISABLE_RISING_EDGE()   (EXTI->RTSR &= ~RTC_EXTI_LINE_TAMPER_TIMESTAMP_EVENT)
 
 /**
-  * @brief  Enable rising & falling edge trigger on the RTC Tamper and Timestamp associated EXTI line.
+  * @brief  使能 RTC 侵入检测与时间戳关联 EXTI 线的双边沿触发。
   * @retval None.
   */
 #define __HAL_RTC_TAMPER_TIMESTAMP_EXTI_ENABLE_RISING_FALLING_EDGE() do {                                                        \
@@ -737,8 +752,7 @@ typedef struct
                                                                         } while(0U)
 
 /**
-  * @brief  Disable rising & falling edge trigger on the RTC Tamper and Timestamp associated EXTI line.
-  * This parameter can be:
+  * @brief  禁用 RTC 侵入检测与时间戳关联 EXTI 线的双边沿触发。
   * @retval None.
   */
 #define __HAL_RTC_TAMPER_TIMESTAMP_EXTI_DISABLE_RISING_FALLING_EDGE() do {                                                         \
@@ -747,19 +761,19 @@ typedef struct
                                                                          } while(0U)
 
 /**
-  * @brief Check whether the RTC Tamper and Timestamp associated EXTI line interrupt flag is set or not.
-  * @retval Line Status.
+  * @brief 检查 RTC 侵入检测与时间戳关联 EXTI 线的中断挂起标志是否置位。
+  * @retval EXTI 线标志状态。
   */
 #define __HAL_RTC_TAMPER_TIMESTAMP_EXTI_GET_FLAG()         (EXTI->PR & RTC_EXTI_LINE_TAMPER_TIMESTAMP_EVENT)
 
 /**
-  * @brief Clear the RTC Tamper and Timestamp associated EXTI line flag.
+  * @brief 清除 RTC 侵入检测与时间戳关联 EXTI 线的中断挂起标志。
   * @retval None.
   */
 #define __HAL_RTC_TAMPER_TIMESTAMP_EXTI_CLEAR_FLAG()       (EXTI->PR = RTC_EXTI_LINE_TAMPER_TIMESTAMP_EVENT)
 
 /**
-  * @brief Generate a Software interrupt on the RTC Tamper and Timestamp associated EXTI line
+  * @brief 在 RTC 侵入检测与时间戳关联 EXTI 线上产生一次软件中断。
   * @retval None.
   */
 #define __HAL_RTC_TAMPER_TIMESTAMP_EXTI_GENERATE_SWIT()    (EXTI->SWIER |= RTC_EXTI_LINE_TAMPER_TIMESTAMP_EVENT)
@@ -769,59 +783,58 @@ typedef struct
 
 /* ------------------------------CALIBRATION----------------------------------*/
 
-/** @defgroup RTCEx_Calibration RTCEx Calibration
+/** @defgroup RTCEx_Calibration RTCEx 校准宏
   * @{
   */
 
 /**
-  * @brief  Enable the Coarse calibration process.
-  * @param  __HANDLE__ specifies the RTC handle.
+  * @brief  使能 RTC 粗校准（Coarse Calibration）。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
   * @retval None
   */
 #define __HAL_RTC_COARSE_CALIB_ENABLE(__HANDLE__)                       ((__HANDLE__)->Instance->CR |= (RTC_CR_DCE))
 
 /**
-  * @brief  Disable the Coarse calibration process.
-  * @param  __HANDLE__ specifies the RTC handle.
+  * @brief  禁用 RTC 粗校准。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
   * @retval None
   */
 #define __HAL_RTC_COARSE_CALIB_DISABLE(__HANDLE__)                      ((__HANDLE__)->Instance->CR &= ~(RTC_CR_DCE))
 
 /**
-  * @brief  Enable the RTC calibration output.
-  * @param  __HANDLE__ specifies the RTC handle.
+  * @brief  使能 RTC 校准时钟输出（512Hz 或 1Hz）。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
   * @retval None
   */
 #define __HAL_RTC_CALIBRATION_OUTPUT_ENABLE(__HANDLE__)                 ((__HANDLE__)->Instance->CR |= (RTC_CR_COE))
 
 /**
-  * @brief  Disable the calibration output.
-  * @param  __HANDLE__ specifies the RTC handle.
+  * @brief  禁用 RTC 校准时钟输出。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
   * @retval None
   */
 #define __HAL_RTC_CALIBRATION_OUTPUT_DISABLE(__HANDLE__)                ((__HANDLE__)->Instance->CR &= ~(RTC_CR_COE))
 
 /**
-  * @brief  Enable the clock reference detection.
-  * @param  __HANDLE__ specifies the RTC handle.
+  * @brief  使能参考时钟检测（50Hz/60Hz 外部工频同步）。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
   * @retval None
   */
 #define __HAL_RTC_CLOCKREF_DETECTION_ENABLE(__HANDLE__)                 ((__HANDLE__)->Instance->CR |= (RTC_CR_REFCKON))
 
 /**
-  * @brief  Disable the clock reference detection.
-  * @param  __HANDLE__ specifies the RTC handle.
+  * @brief  禁用参考时钟检测。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
   * @retval None
   */
 #define __HAL_RTC_CLOCKREF_DETECTION_DISABLE(__HANDLE__)                ((__HANDLE__)->Instance->CR &= ~(RTC_CR_REFCKON))
 
 /**
-  * @brief  Get the selected RTC shift operation's flag status.
-  * @param  __HANDLE__ specifies the RTC handle.
-  * @param  __FLAG__ specifies the RTC shift operation Flag is pending or not.
-  *          This parameter can be:
-  *             @arg RTC_FLAG_SHPF: Shift pending flag
-  * @retval None
+  * @brief  获取 RTC 移位微调操作挂起状态标志。
+  * @param  __HANDLE__ 指定 RTC 句柄指针。
+  * @param  __FLAG__ 指定待检查的标志：
+  *             @arg RTC_FLAG_SHPF: 移位操作挂起标志
+  * @retval 1 表示操作进行中，0 表示空闲。
   */
 #define __HAL_RTC_SHIFT_GET_FLAG(__HANDLE__, __FLAG__)                (((((__HANDLE__)->Instance->ISR) & (__FLAG__)) != 0U)? 1U : 0U)
 /**
@@ -832,16 +845,16 @@ typedef struct
   * @}
   */
 
-/* Exported functions --------------------------------------------------------*/
+/* 导出函数 -------------------------------------------------------------------*/
 
-/** @defgroup RTCEx_Exported_Functions RTCEx Exported Functions
+/** @defgroup RTCEx_Exported_Functions RTCEx 导出函数
   * @{
   */
 
 /** @addtogroup RTCEx_Exported_Functions_Group1
   * @{
   */
-/* RTC Timestamp and Tamper functions *****************************************/
+/* RTC 时间戳与侵入检测函数 ***************************************************/
 HAL_StatusTypeDef HAL_RTCEx_SetTimeStamp(RTC_HandleTypeDef *hrtc, uint32_t RTC_TimeStampEdge, uint32_t RTC_TimeStampPin);
 HAL_StatusTypeDef HAL_RTCEx_SetTimeStamp_IT(RTC_HandleTypeDef *hrtc, uint32_t RTC_TimeStampEdge, uint32_t RTC_TimeStampPin);
 HAL_StatusTypeDef HAL_RTCEx_DeactivateTimeStamp(RTC_HandleTypeDef *hrtc);
@@ -869,7 +882,7 @@ HAL_StatusTypeDef HAL_RTCEx_PollForTamper2Event(RTC_HandleTypeDef *hrtc, uint32_
 /** @addtogroup RTCEx_Exported_Functions_Group2
   * @{
   */
-/* RTC Wakeup functions ******************************************************/
+/* RTC 唤醒定时器函数 *********************************************************/
 HAL_StatusTypeDef HAL_RTCEx_SetWakeUpTimer(RTC_HandleTypeDef *hrtc, uint32_t WakeUpCounter, uint32_t WakeUpClock);
 HAL_StatusTypeDef HAL_RTCEx_SetWakeUpTimer_IT(RTC_HandleTypeDef *hrtc, uint32_t WakeUpCounter, uint32_t WakeUpClock);
 HAL_StatusTypeDef HAL_RTCEx_DeactivateWakeUpTimer(RTC_HandleTypeDef *hrtc);
@@ -884,7 +897,7 @@ HAL_StatusTypeDef HAL_RTCEx_PollForWakeUpTimerEvent(RTC_HandleTypeDef *hrtc, uin
 /** @addtogroup RTCEx_Exported_Functions_Group3
   * @{
   */
-/* Extended Control functions ************************************************/
+/* 扩展控制函数（备份寄存器读写、校准、移位微调、影子寄存器旁路） ***********/
 void              HAL_RTCEx_BKUPWrite(RTC_HandleTypeDef *hrtc, uint32_t BackupRegister, uint32_t Data);
 uint32_t          HAL_RTCEx_BKUPRead(RTC_HandleTypeDef *hrtc, uint32_t BackupRegister);
 
@@ -905,7 +918,7 @@ HAL_StatusTypeDef HAL_RTCEx_DisableBypassShadow(RTC_HandleTypeDef *hrtc);
 /** @addtogroup RTCEx_Exported_Functions_Group4
   * @{
   */
-/* Extended RTC features functions *******************************************/
+/* RTC 扩展闹钟 B 函数 ********************************************************/
 void              HAL_RTCEx_AlarmBEventCallback(RTC_HandleTypeDef *hrtc);
 HAL_StatusTypeDef HAL_RTCEx_PollForAlarmBEvent(RTC_HandleTypeDef *hrtc, uint32_t Timeout);
 /**
@@ -916,23 +929,25 @@ HAL_StatusTypeDef HAL_RTCEx_PollForAlarmBEvent(RTC_HandleTypeDef *hrtc, uint32_t
   * @}
   */
 
-/* Private types -------------------------------------------------------------*/
-/* Private variables ---------------------------------------------------------*/
-/* Private constants ---------------------------------------------------------*/
+/* 私有类型 -------------------------------------------------------------------*/
+/* 私有变量 -------------------------------------------------------------------*/
+/* 私有常量 -------------------------------------------------------------------*/
 
-/** @defgroup RTCEx_Private_Constants RTCEx Private Constants
+/** @defgroup RTCEx_Private_Constants RTCEx 私有常量
   * @{
   */
-#define RTC_EXTI_LINE_TAMPER_TIMESTAMP_EVENT  EXTI_IMR_MR21  /*!< External interrupt line 21 Connected to the RTC Tamper and Timestamp event */
-#define RTC_EXTI_LINE_WAKEUPTIMER_EVENT       EXTI_IMR_MR22  /*!< External interrupt line 22 Connected to the RTC Wakeup event */
+/** @brief 连接到 RTC 侵入检测与时间戳事件的外部中断线 21 */
+#define RTC_EXTI_LINE_TAMPER_TIMESTAMP_EVENT  EXTI_IMR_MR21
+/** @brief 连接到 RTC 唤醒定时器事件的外部中断线 22 */
+#define RTC_EXTI_LINE_WAKEUPTIMER_EVENT       EXTI_IMR_MR22
 /**
   * @}
   */
 
-/** @defgroup RTCEx_Private_Constants RTCEx Private Constants
+/** @defgroup RTCEx_Private_Constants RTCEx 私有常量
   * @{
   */
-/* Masks Definition */
+/* 掩码定义 */
 #if defined(RTC_TAMPER2_SUPPORT)
 #define RTC_TAMPER_ENABLE_BITS_MASK         ((uint32_t) (RTC_TAMPER_1 | \
                                                          RTC_TAMPER_2))
@@ -948,13 +963,13 @@ HAL_StatusTypeDef HAL_RTCEx_PollForAlarmBEvent(RTC_HandleTypeDef *hrtc, uint32_t
   * @}
   */
 
-/* Private macros ------------------------------------------------------------*/
+/* 私有宏 ---------------------------------------------------------------------*/
 
-/** @defgroup RTCEx_Private_Macros RTCEx Private Macros
+/** @defgroup RTCEx_Private_Macros RTCEx 私有宏
   * @{
   */
 
-/** @defgroup RTCEx_IS_RTC_Definitions Private macros to check input parameters
+/** @defgroup RTCEx_IS_RTC_Definitions RTCEx 输入参数校验私有宏
   * @{
   */
 #define IS_RTC_BKP(BKP)     ((BKP) < (uint32_t) RTC_BKP_NUMBER)

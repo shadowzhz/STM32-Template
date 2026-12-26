@@ -2,9 +2,8 @@
   ******************************************************************************
   * @file    stm32f4xx_hal_conf_template.h
   * @author  MCD Application Team
-  * @brief   HAL configuration template file. 
-  *          This file should be copied to the application folder and renamed
-  *          to stm32f4xx_hal_conf.h.
+  * @brief   HAL 库配置模板文件（STM32F4xx）。
+  *          将此文件复制到应用目录并重命名为 stm32f4xx_hal_conf.h 使用。
   ******************************************************************************
   * @attention
   *
@@ -31,7 +30,7 @@
 
 /* ########################## Module Selection ############################## */
 /**
-  * @brief This is the list of modules to be used in the HAL driver 
+  * @brief HAL 驱动中需要启用的外设模块列表（取消注释即可开启）
   */
 #define HAL_MODULE_ENABLED
 /* #define HAL_ADC_MODULE_ENABLED */        /* 模数转换器 (12-bit ADC) */
@@ -85,123 +84,116 @@
 /* #define HAL_LPTIM_MODULE_ENABLED */
 /* #define HAL_MMC_MODULE_ENABLED */
 
-/* ########################## HSE/HSI Values adaptation ##################### */
+/* ########################## HSE/HSI 晶振参数适配 ##################### */
 /**
-  * @brief Adjust the value of External High Speed oscillator (HSE) used in your application.
-  *        This value is used by the RCC HAL module to compute the system frequency
-  *        (when HSE is used as system clock source, directly or through the PLL).  
+  * @brief 配置应用程序使用的外部高速晶振 (HSE) 频率。
+  *        当 HSE 直接或通过 PLL 作为系统时钟源时，RCC HAL 模块用此值计算系统频率。
   */
-#if !defined  (HSE_VALUE) 
+#if !defined  (HSE_VALUE)
   #define HSE_VALUE              8000000U  /*!< 外部高速晶振频率(Hz)。常见 F407VET6 核心板为 8MHz；若板载 25MHz 请改此处与 PLL_M */
 #endif /* HSE_VALUE */
 
 #if !defined  (HSE_STARTUP_TIMEOUT)
-  #define HSE_STARTUP_TIMEOUT    100U      /*!< Time out for HSE start up, in ms */
+  #define HSE_STARTUP_TIMEOUT    100U      /*!< HSE 外部晶振起振超时时限（毫秒） */
 #endif /* HSE_STARTUP_TIMEOUT */
 
 /**
-  * @brief Internal High Speed oscillator (HSI) value.
-  *        This value is used by the RCC HAL module to compute the system frequency
-  *        (when HSI is used as system clock source, directly or through the PLL). 
+  * @brief 内部高速振荡器 (HSI) 频率值。
+  *        当 HSI 直接或通过 PLL 作为系统时钟源时，RCC HAL 模块用此值计算系统频率。
   */
 #if !defined  (HSI_VALUE)
-  #define HSI_VALUE              16000000U /*!< Value of the Internal oscillator in Hz */
+  #define HSI_VALUE              16000000U /*!< 内部高速振荡器频率 (Hz) */
 #endif /* HSI_VALUE */
 
 /**
-  * @brief Internal Low Speed oscillator (LSI) value.
+  * @brief 内部低速振荡器 (LSI) 典型频率值。
   */
-#if !defined  (LSI_VALUE) 
- #define LSI_VALUE               32000U    /*!< LSI Typical Value in Hz */
-#endif /* LSI_VALUE */                     /*!< Value of the Internal Low Speed oscillator in Hz
-                                                The real value may vary depending on the variations
-                                                in voltage and temperature. */
+#if !defined  (LSI_VALUE)
+ #define LSI_VALUE               32000U    /*!< LSI 典型频率 (Hz) */
+#endif /* LSI_VALUE */                     /*!< 内部低速振荡器频率 (Hz)，实际值可能随电压和温度变化而波动。 */
 /**
-  * @brief External Low Speed oscillator (LSE) value.
+  * @brief 外部低速晶振 (LSE) 频率值。
   */
 #if !defined  (LSE_VALUE)
- #define LSE_VALUE               32768U    /*!< Value of the External Low Speed oscillator in Hz */
+ #define LSE_VALUE               32768U    /*!< 外部低速晶振频率 (Hz) */
 #endif /* LSE_VALUE */
 
 #if !defined  (LSE_STARTUP_TIMEOUT)
-  #define LSE_STARTUP_TIMEOUT    5000U     /*!< Time out for LSE start up, in ms */
+  #define LSE_STARTUP_TIMEOUT    5000U     /*!< LSE 外部低速晶振起振超时时限（毫秒） */
 #endif /* LSE_STARTUP_TIMEOUT */
 
 /**
-  * @brief External clock source for I2S peripheral
-  *        This value is used by the I2S HAL module to compute the I2S clock source 
-  *        frequency, this source is inserted directly through I2S_CKIN pad. 
+  * @brief I2S 外设的外部时钟源频率。
+  *        I2S HAL 模块用此值计算 I2S 时钟源频率，该时钟直接从 I2S_CKIN 引脚输入。
   */
 #if !defined  (EXTERNAL_CLOCK_VALUE)
-  #define EXTERNAL_CLOCK_VALUE     12288000U /*!< Value of the External oscillator in Hz*/
+  #define EXTERNAL_CLOCK_VALUE     12288000U /*!< 外部 I2S 时钟源频率 (Hz) */
 #endif /* EXTERNAL_CLOCK_VALUE */
 
-/* Tip: To avoid modifying this file each time you need to use different HSE,
-   ===  you can define the HSE value in your toolchain compiler preprocessor. */
+/* 提示：为避免每次更换不同频率 HSE 都修改本文件，可在编译器预处理器宏中直接定义 HSE_VALUE。 */
 
-/* ########################### System Configuration ######################### */
+/* ########################### 系统基础配置 ######################### */
 /**
-  * @brief This is the HAL system configuration section
-  */     
-#define  VDD_VALUE                    3300U /*!< Value of VDD in mv */
-#define  TICK_INT_PRIORITY            0x0FU /*!< tick interrupt priority */
-#define  USE_RTOS                     0U
-#define  PREFETCH_ENABLE              1U
-#define  INSTRUCTION_CACHE_ENABLE     1U
-#define  DATA_CACHE_ENABLE            1U
+  * @brief HAL 系统级配置项
+  */
+#define  VDD_VALUE                    3300U /*!< 芯片供电电压（mV） */
+#define  TICK_INT_PRIORITY            0x0FU /*!< SysTick 滴答时基中断优先级（默认设为 15，最低优先级） */
+#define  USE_RTOS                     0U    /*!< 是否使用 RTOS（0：裸机，1：启用 RTOS 支持） */
+#define  PREFETCH_ENABLE              1U    /*!< Flash 预取缓冲使能（F407 运行于 168MHz 需 5WS 等待周期，开启预取可显著降低取指延迟） */
+#define  INSTRUCTION_CACHE_ENABLE     1U    /*!< Flash 指令缓存 I-Cache 使能（168MHz 下强烈建议开启以提升代码执行效率） */
+#define  DATA_CACHE_ENABLE            1U    /*!< Flash 数据缓存 D-Cache 使能（168MHz 下强烈建议开启以加速常量表与数据读取） */
 
-#define  USE_HAL_ADC_REGISTER_CALLBACKS         0U /* ADC register callback disabled       */
-#define  USE_HAL_CAN_REGISTER_CALLBACKS         0U /* CAN register callback disabled       */
-#define  USE_HAL_CEC_REGISTER_CALLBACKS         0U /* CEC register callback disabled       */
-#define  USE_HAL_CRYP_REGISTER_CALLBACKS        0U /* CRYP register callback disabled      */
-#define  USE_HAL_DAC_REGISTER_CALLBACKS         0U /* DAC register callback disabled       */
-#define  USE_HAL_DCMI_REGISTER_CALLBACKS        0U /* DCMI register callback disabled      */
-#define  USE_HAL_DFSDM_REGISTER_CALLBACKS       0U /* DFSDM register callback disabled     */
-#define  USE_HAL_DMA2D_REGISTER_CALLBACKS       0U /* DMA2D register callback disabled     */
-#define  USE_HAL_DSI_REGISTER_CALLBACKS         0U /* DSI register callback disabled       */
-#define  USE_HAL_ETH_REGISTER_CALLBACKS         0U /* ETH register callback disabled       */
-#define  USE_HAL_HASH_REGISTER_CALLBACKS        0U /* HASH register callback disabled      */
-#define  USE_HAL_HCD_REGISTER_CALLBACKS         0U /* HCD register callback disabled       */
-#define  USE_HAL_I2C_REGISTER_CALLBACKS         0U /* I2C register callback disabled       */
-#define  USE_HAL_FMPI2C_REGISTER_CALLBACKS      0U /* FMPI2C register callback disabled    */
-#define  USE_HAL_FMPSMBUS_REGISTER_CALLBACKS    0U /* FMPSMBUS register callback disabled  */
-#define  USE_HAL_I2S_REGISTER_CALLBACKS         0U /* I2S register callback disabled       */
-#define  USE_HAL_IRDA_REGISTER_CALLBACKS        0U /* IRDA register callback disabled      */
-#define  USE_HAL_LPTIM_REGISTER_CALLBACKS       0U /* LPTIM register callback disabled     */
-#define  USE_HAL_LTDC_REGISTER_CALLBACKS        0U /* LTDC register callback disabled      */
-#define  USE_HAL_MMC_REGISTER_CALLBACKS         0U /* MMC register callback disabled       */
-#define  USE_HAL_NAND_REGISTER_CALLBACKS        0U /* NAND register callback disabled      */
-#define  USE_HAL_NOR_REGISTER_CALLBACKS         0U /* NOR register callback disabled       */
-#define  USE_HAL_PCCARD_REGISTER_CALLBACKS      0U /* PCCARD register callback disabled    */
-#define  USE_HAL_PCD_REGISTER_CALLBACKS         0U /* PCD register callback disabled       */
-#define  USE_HAL_QSPI_REGISTER_CALLBACKS        0U /* QSPI register callback disabled      */
-#define  USE_HAL_RNG_REGISTER_CALLBACKS         0U /* RNG register callback disabled       */
-#define  USE_HAL_RTC_REGISTER_CALLBACKS         0U /* RTC register callback disabled       */
-#define  USE_HAL_SAI_REGISTER_CALLBACKS         0U /* SAI register callback disabled       */
-#define  USE_HAL_SD_REGISTER_CALLBACKS          0U /* SD register callback disabled        */
-#define  USE_HAL_SMARTCARD_REGISTER_CALLBACKS   0U /* SMARTCARD register callback disabled */
-#define  USE_HAL_SDRAM_REGISTER_CALLBACKS       0U /* SDRAM register callback disabled     */
-#define  USE_HAL_SRAM_REGISTER_CALLBACKS        0U /* SRAM register callback disabled      */
-#define  USE_HAL_SPDIFRX_REGISTER_CALLBACKS     0U /* SPDIFRX register callback disabled   */
-#define  USE_HAL_SMBUS_REGISTER_CALLBACKS       0U /* SMBUS register callback disabled     */
-#define  USE_HAL_SPI_REGISTER_CALLBACKS         0U /* SPI register callback disabled       */
-#define  USE_HAL_TIM_REGISTER_CALLBACKS         0U /* TIM register callback disabled       */
-#define  USE_HAL_UART_REGISTER_CALLBACKS        0U /* UART register callback disabled      */
-#define  USE_HAL_USART_REGISTER_CALLBACKS       0U /* USART register callback disabled     */
-#define  USE_HAL_WWDG_REGISTER_CALLBACKS        0U /* WWDG register callback disabled      */
+#define  USE_HAL_ADC_REGISTER_CALLBACKS         0U /* ADC 动态回调注册禁用       */
+#define  USE_HAL_CAN_REGISTER_CALLBACKS         0U /* CAN 动态回调注册禁用       */
+#define  USE_HAL_CEC_REGISTER_CALLBACKS         0U /* CEC 动态回调注册禁用       */
+#define  USE_HAL_CRYP_REGISTER_CALLBACKS        0U /* CRYP 动态回调注册禁用      */
+#define  USE_HAL_DAC_REGISTER_CALLBACKS         0U /* DAC 动态回调注册禁用       */
+#define  USE_HAL_DCMI_REGISTER_CALLBACKS        0U /* DCMI 动态回调注册禁用      */
+#define  USE_HAL_DFSDM_REGISTER_CALLBACKS       0U /* DFSDM 动态回调注册禁用     */
+#define  USE_HAL_DMA2D_REGISTER_CALLBACKS       0U /* DMA2D 动态回调注册禁用     */
+#define  USE_HAL_DSI_REGISTER_CALLBACKS         0U /* DSI 动态回调注册禁用       */
+#define  USE_HAL_ETH_REGISTER_CALLBACKS         0U /* ETH 动态回调注册禁用       */
+#define  USE_HAL_HASH_REGISTER_CALLBACKS        0U /* HASH 动态回调注册禁用      */
+#define  USE_HAL_HCD_REGISTER_CALLBACKS         0U /* HCD 动态回调注册禁用       */
+#define  USE_HAL_I2C_REGISTER_CALLBACKS         0U /* I2C 动态回调注册禁用       */
+#define  USE_HAL_FMPI2C_REGISTER_CALLBACKS      0U /* FMPI2C 动态回调注册禁用    */
+#define  USE_HAL_FMPSMBUS_REGISTER_CALLBACKS    0U /* FMPSMBUS 动态回调注册禁用  */
+#define  USE_HAL_I2S_REGISTER_CALLBACKS         0U /* I2S 动态回调注册禁用       */
+#define  USE_HAL_IRDA_REGISTER_CALLBACKS        0U /* IRDA 动态回调注册禁用      */
+#define  USE_HAL_LPTIM_REGISTER_CALLBACKS       0U /* LPTIM 动态回调注册禁用     */
+#define  USE_HAL_LTDC_REGISTER_CALLBACKS        0U /* LTDC 动态回调注册禁用      */
+#define  USE_HAL_MMC_REGISTER_CALLBACKS         0U /* MMC 动态回调注册禁用       */
+#define  USE_HAL_NAND_REGISTER_CALLBACKS        0U /* NAND 动态回调注册禁用      */
+#define  USE_HAL_NOR_REGISTER_CALLBACKS         0U /* NOR 动态回调注册禁用       */
+#define  USE_HAL_PCCARD_REGISTER_CALLBACKS      0U /* PCCARD 动态回调注册禁用    */
+#define  USE_HAL_PCD_REGISTER_CALLBACKS         0U /* PCD 动态回调注册禁用       */
+#define  USE_HAL_QSPI_REGISTER_CALLBACKS        0U /* QSPI 动态回调注册禁用      */
+#define  USE_HAL_RNG_REGISTER_CALLBACKS         0U /* RNG 动态回调注册禁用       */
+#define  USE_HAL_RTC_REGISTER_CALLBACKS         0U /* RTC 动态回调注册禁用       */
+#define  USE_HAL_SAI_REGISTER_CALLBACKS         0U /* SAI 动态回调注册禁用       */
+#define  USE_HAL_SD_REGISTER_CALLBACKS          0U /* SD 动态回调注册禁用        */
+#define  USE_HAL_SMARTCARD_REGISTER_CALLBACKS   0U /* SMARTCARD 动态回调注册禁用 */
+#define  USE_HAL_SDRAM_REGISTER_CALLBACKS       0U /* SDRAM 动态回调注册禁用     */
+#define  USE_HAL_SRAM_REGISTER_CALLBACKS        0U /* SRAM 动态回调注册禁用      */
+#define  USE_HAL_SPDIFRX_REGISTER_CALLBACKS     0U /* SPDIFRX 动态回调注册禁用   */
+#define  USE_HAL_SMBUS_REGISTER_CALLBACKS       0U /* SMBUS 动态回调注册禁用     */
+#define  USE_HAL_SPI_REGISTER_CALLBACKS         0U /* SPI 动态回调注册禁用       */
+#define  USE_HAL_TIM_REGISTER_CALLBACKS         0U /* TIM 动态回调注册禁用       */
+#define  USE_HAL_UART_REGISTER_CALLBACKS        0U /* UART 动态回调注册禁用      */
+#define  USE_HAL_USART_REGISTER_CALLBACKS       0U /* USART 动态回调注册禁用     */
+#define  USE_HAL_WWDG_REGISTER_CALLBACKS        0U /* WWDG 动态回调注册禁用      */
 
-/* ########################## Assert Selection ############################## */
+/* ########################## 断言开关选择 ############################## */
 /**
-  * @brief Uncomment the line below to expanse the "assert_param" macro in the 
-  *        HAL drivers code
+  * @brief 取消下面这行注释即可展开 HAL 驱动代码中的 "assert_param" 参数检查宏
   */
 /* #define USE_FULL_ASSERT    1U */
 
-/* ################## Ethernet peripheral configuration ##################### */
+/* ################## 以太网外设配置 ##################### */
 
-/* Section 1 : Ethernet peripheral configuration */
+/* 第 1 部分：以太网外设配置 */
 
-/* MAC ADDRESS: MAC_ADDR0:MAC_ADDR1:MAC_ADDR2:MAC_ADDR3:MAC_ADDR4:MAC_ADDR5 */
+/* MAC 地址：MAC_ADDR0:MAC_ADDR1:MAC_ADDR2:MAC_ADDR3:MAC_ADDR4:MAC_ADDR5 */
 #define MAC_ADDR0   2U
 #define MAC_ADDR1   0U
 #define MAC_ADDR2   0U
@@ -209,72 +201,72 @@
 #define MAC_ADDR4   0U
 #define MAC_ADDR5   0U
 
-/* Definition of the Ethernet driver buffers size and count */   
-#define ETH_RX_BUF_SIZE                1528U               /* ETH Max buffer size for receive       */
-#define ETH_TX_BUF_SIZE                1528U               /* ETH Max buffer size for transmit      */
-#define ETH_RXBUFNB                    4U                  /* 4 Rx buffers of size ETH_RX_BUF_SIZE  */
-#define ETH_TXBUFNB                    4U                  /* 4 Tx buffers of size ETH_TX_BUF_SIZE  */
+/* 以太网驱动收发缓冲区大小与数量定义 */
+#define ETH_RX_BUF_SIZE                1528U               /* 以太网接收缓冲区最大字节数 */
+#define ETH_TX_BUF_SIZE                1528U               /* 以太网发送缓冲区最大字节数 */
+#define ETH_RXBUFNB                    4U                  /* 4 个大小为 ETH_RX_BUF_SIZE 的接收缓冲区 */
+#define ETH_TXBUFNB                    4U                  /* 4 个大小为 ETH_TX_BUF_SIZE 的发送缓冲区 */
 
-/* Section 2: PHY configuration section */
+/* 第 2 部分：PHY 芯片配置 */
 
-/* DP83848 PHY Address*/ 
+/* DP83848 PHY 地址 */
 #define DP83848_PHY_ADDRESS             0x01U
-/* PHY Reset delay these values are based on a 1 ms Systick interrupt*/ 
+/* PHY 复位延时（基于 1 ms SysTick 中断） */
 #define PHY_RESET_DELAY                 0x000000FFU
-/* PHY Configuration delay */
+/* PHY 配置延时 */
 #define PHY_CONFIG_DELAY                0x00000FFFU
 
-#define PHY_READ_TO                     0x0000FFFFU
-#define PHY_WRITE_TO                    0x0000FFFFU
+#define PHY_READ_TO                     0x0000FFFFU        /* PHY 读寄存器超时计数 */
+#define PHY_WRITE_TO                    0x0000FFFFU        /* PHY 写寄存器超时计数 */
 
-/* Section 3: Common PHY Registers */
+/* 第 3 部分：通用 PHY 寄存器 */
 
-#define PHY_BCR                         ((uint16_t)0x0000)  /*!< Transceiver Basic Control Register   */
-#define PHY_BSR                         ((uint16_t)0x0001)  /*!< Transceiver Basic Status Register    */
- 
-#define PHY_RESET                       ((uint16_t)0x8000)  /*!< PHY Reset */
-#define PHY_LOOPBACK                    ((uint16_t)0x4000)  /*!< Select loop-back mode */
-#define PHY_FULLDUPLEX_100M             ((uint16_t)0x2100)  /*!< Set the full-duplex mode at 100 Mb/s */
-#define PHY_HALFDUPLEX_100M             ((uint16_t)0x2000)  /*!< Set the half-duplex mode at 100 Mb/s */
-#define PHY_FULLDUPLEX_10M              ((uint16_t)0x0100)  /*!< Set the full-duplex mode at 10 Mb/s  */
-#define PHY_HALFDUPLEX_10M              ((uint16_t)0x0000)  /*!< Set the half-duplex mode at 10 Mb/s  */
-#define PHY_AUTONEGOTIATION             ((uint16_t)0x1000)  /*!< Enable auto-negotiation function     */
-#define PHY_RESTART_AUTONEGOTIATION     ((uint16_t)0x0200)  /*!< Restart auto-negotiation function    */
-#define PHY_POWERDOWN                   ((uint16_t)0x0800)  /*!< Select the power down mode           */
-#define PHY_ISOLATE                     ((uint16_t)0x0400)  /*!< Isolate PHY from MII                 */
+#define PHY_BCR                         ((uint16_t)0x0000)  /*!< 收发器基本控制寄存器 */
+#define PHY_BSR                         ((uint16_t)0x0001)  /*!< 收发器基本状态寄存器 */
 
-#define PHY_AUTONEGO_COMPLETE           ((uint16_t)0x0020)  /*!< Auto-Negotiation process completed   */
-#define PHY_LINKED_STATUS               ((uint16_t)0x0004)  /*!< Valid link established               */
-#define PHY_JABBER_DETECTION            ((uint16_t)0x0002)  /*!< Jabber condition detected            */
-  
-/* Section 4: Extended PHY Registers */
+#define PHY_RESET                       ((uint16_t)0x8000)  /*!< PHY 复位 */
+#define PHY_LOOPBACK                    ((uint16_t)0x4000)  /*!< 选择回环模式 */
+#define PHY_FULLDUPLEX_100M             ((uint16_t)0x2100)  /*!< 设置为 100 Mb/s 全双工模式 */
+#define PHY_HALFDUPLEX_100M             ((uint16_t)0x2000)  /*!< 设置为 100 Mb/s 半双工模式 */
+#define PHY_FULLDUPLEX_10M              ((uint16_t)0x0100)  /*!< 设置为 10 Mb/s 全双工模式 */
+#define PHY_HALFDUPLEX_10M              ((uint16_t)0x0000)  /*!< 设置为 10 Mb/s 半双工模式 */
+#define PHY_AUTONEGOTIATION             ((uint16_t)0x1000)  /*!< 使能自动协商功能 */
+#define PHY_RESTART_AUTONEGOTIATION     ((uint16_t)0x0200)  /*!< 重启自动协商功能 */
+#define PHY_POWERDOWN                   ((uint16_t)0x0800)  /*!< 选择掉电模式 */
+#define PHY_ISOLATE                     ((uint16_t)0x0400)  /*!< 将 PHY 与 MII 接口隔离 */
 
-#define PHY_SR                          ((uint16_t)0x0010)  /*!< PHY status register Offset                      */
-#define PHY_MICR                        ((uint16_t)0x0011)  /*!< MII Interrupt Control Register                  */
-#define PHY_MISR                        ((uint16_t)0x0012)  /*!< MII Interrupt Status and Misc. Control Register */
- 
-#define PHY_LINK_STATUS                 ((uint16_t)0x0001)  /*!< PHY Link mask                                   */
-#define PHY_SPEED_STATUS                ((uint16_t)0x0002)  /*!< PHY Speed mask                                  */
-#define PHY_DUPLEX_STATUS               ((uint16_t)0x0004)  /*!< PHY Duplex mask                                 */
+#define PHY_AUTONEGO_COMPLETE           ((uint16_t)0x0020)  /*!< 自动协商过程完成 */
+#define PHY_LINKED_STATUS               ((uint16_t)0x0004)  /*!< 已建立有效链路连接 */
+#define PHY_JABBER_DETECTION            ((uint16_t)0x0002)  /*!< 检测到 Jabber 异常状态 */
 
-#define PHY_MICR_INT_EN                 ((uint16_t)0x0002)  /*!< PHY Enable interrupts                           */
-#define PHY_MICR_INT_OE                 ((uint16_t)0x0001)  /*!< PHY Enable output interrupt events              */
+/* 第 4 部分：扩展 PHY 寄存器 */
 
-#define PHY_MISR_LINK_INT_EN            ((uint16_t)0x0020)  /*!< Enable Interrupt on change of link status       */
-#define PHY_LINK_INTERRUPT              ((uint16_t)0x2000)  /*!< PHY link status interrupt mask                  */
+#define PHY_SR                          ((uint16_t)0x0010)  /*!< PHY 状态寄存器偏移地址 */
+#define PHY_MICR                        ((uint16_t)0x0011)  /*!< MII 中断控制寄存器 */
+#define PHY_MISR                        ((uint16_t)0x0012)  /*!< MII 中断状态与杂项控制寄存器 */
 
-/* ################## SPI peripheral configuration ########################## */
+#define PHY_LINK_STATUS                 ((uint16_t)0x0001)  /*!< PHY 链路状态掩码 */
+#define PHY_SPEED_STATUS                ((uint16_t)0x0002)  /*!< PHY 速率状态掩码 */
+#define PHY_DUPLEX_STATUS               ((uint16_t)0x0004)  /*!< PHY 双工状态掩码 */
 
-/* CRC FEATURE: Use to activate CRC feature inside HAL SPI Driver
-* Activated: CRC code is present inside driver
-* Deactivated: CRC code cleaned from driver
-*/
+#define PHY_MICR_INT_EN                 ((uint16_t)0x0002)  /*!< 使能 PHY 中断 */
+#define PHY_MICR_INT_OE                 ((uint16_t)0x0001)  /*!< 使能 PHY 输出中断事件 */
+
+#define PHY_MISR_LINK_INT_EN            ((uint16_t)0x0020)  /*!< 链路状态变化时使能中断 */
+#define PHY_LINK_INTERRUPT              ((uint16_t)0x2000)  /*!< PHY 链路状态中断掩码 */
+
+/* ################## SPI 外设配置 ########################## */
+
+/* CRC 特性开关：用于在 HAL SPI 驱动内部启用或关闭 CRC 校验代码
+ * 设为 1：驱动中包含 CRC 相关代码
+ * 设为 0：从驱动中裁剪移除 CRC 相关代码
+ */
 
 #define USE_SPI_CRC                     1U
 
 /* Includes ------------------------------------------------------------------*/
 /**
-  * @brief Include module's header file 
+  * @brief 按模块开关自动包含对应外设头文件
   */
 
 #ifdef HAL_RCC_MODULE_ENABLED
@@ -480,11 +472,9 @@
 /* Exported macro ------------------------------------------------------------*/
 #ifdef  USE_FULL_ASSERT
 /**
-  * @brief  The assert_param macro is used for function's parameters check.
-  * @param  expr If expr is false, it calls assert_failed function
-  *         which reports the name of the source file and the source
-  *         line number of the call that failed. 
-  *         If expr is true, it returns no value.
+  * @brief  assert_param 宏用于函数参数合法性检查。
+  * @param  expr 若 expr 为假，则调用 assert_failed 函数报告出错源文件名及行号；
+  *         若 expr 为真，则无返回值且继续执行。
   * @retval None
   */
   #define assert_param(expr) ((expr) ? (void)0U : assert_failed((uint8_t *)__FILE__, __LINE__))

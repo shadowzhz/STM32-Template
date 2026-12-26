@@ -2,7 +2,8 @@
   ******************************************************************************
   * @file    stm32f4xx_hal_gpio_ex.h
   * @author  MCD Application Team
-  * @brief   Header file of GPIO HAL Extension module.
+  * @brief   GPIO HAL 扩展模块头文件。
+  *          包含 STM32F4 系列各子型号的引脚复用功能映射（AF0~AF15）及端口索引宏。
   ******************************************************************************
   * @attention
   *
@@ -16,7 +17,7 @@
   ******************************************************************************
   */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 防止头文件重复包含 --------------------------------------------------------*/
 #ifndef __STM32F4xx_HAL_GPIO_EX_H
 #define __STM32F4xx_HAL_GPIO_EX_H
 
@@ -24,7 +25,7 @@
  extern "C" {
 #endif
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件包含 ----------------------------------------------------------------*/
 #include "stm32f4xx_hal_def.h"
 
 /** @addtogroup STM32F4xx_HAL_Driver
@@ -35,13 +36,15 @@
   * @{
   */
 
-/* Exported types ------------------------------------------------------------*/
-/* Exported constants --------------------------------------------------------*/
-/** @defgroup GPIOEx_Exported_Constants GPIO Exported Constants
+/* 导出类型 ------------------------------------------------------------------*/
+/* 导出常量 ------------------------------------------------------------------*/
+/** @defgroup GPIOEx_Exported_Constants GPIO 扩展导出常量
   * @{
   */
 
-/** @defgroup GPIO_Alternate_function_selection GPIO Alternate Function Selection
+/** @defgroup GPIO_Alternate_function_selection GPIO 复用功能选择（AF0~AF15）
+  * @note STM32F407 通过 GPIO_InitTypeDef.Alternate 指定 AF 编号（无 F1 的 AFIO 重映射机制），
+  *       具体引脚支持的 AF 组合请查阅芯片数据手册引脚复用功能表。
   * @{
   */
 
@@ -282,106 +285,106 @@
 /*---------------------------------- STM32F407xx/STM32F417xx------------------*/
 #if defined(STM32F407xx) || defined(STM32F417xx)
 /**
-  * @brief   AF 0 selection
+  * @brief   复用功能 AF 0 选择（系统/调试/时钟输出）
   */
-#define GPIO_AF0_RTC_50Hz      ((uint8_t)0x00)  /* RTC_50Hz Alternate Function mapping                       */
-#define GPIO_AF0_MCO           ((uint8_t)0x00)  /* MCO (MCO1 and MCO2) Alternate Function mapping            */
-#define GPIO_AF0_TAMPER        ((uint8_t)0x00)  /* TAMPER (TAMPER_1 and TAMPER_2) Alternate Function mapping */
-#define GPIO_AF0_SWJ           ((uint8_t)0x00)  /* SWJ (SWD and JTAG) Alternate Function mapping             */
-#define GPIO_AF0_TRACE         ((uint8_t)0x00)  /* TRACE Alternate Function mapping                          */
+#define GPIO_AF0_RTC_50Hz      ((uint8_t)0x00)  /* RTC_50Hz 复用功能映射                       */
+#define GPIO_AF0_MCO           ((uint8_t)0x00)  /* MCO（MCO1 与 MCO2）复用功能映射             */
+#define GPIO_AF0_TAMPER        ((uint8_t)0x00)  /* TAMPER（TAMPER_1 与 TAMPER_2）复用功能映射  */
+#define GPIO_AF0_SWJ           ((uint8_t)0x00)  /* SWJ（SWD 与 JTAG）复用功能映射              */
+#define GPIO_AF0_TRACE         ((uint8_t)0x00)  /* TRACE 跟踪调试复用功能映射                  */
 
 /**
-  * @brief   AF 1 selection
+  * @brief   复用功能 AF 1 选择（TIM1/TIM2）
   */
-#define GPIO_AF1_TIM1          ((uint8_t)0x01)  /* TIM1 Alternate Function mapping */
-#define GPIO_AF1_TIM2          ((uint8_t)0x01)  /* TIM2 Alternate Function mapping */
+#define GPIO_AF1_TIM1          ((uint8_t)0x01)  /* TIM1 复用功能映射 */
+#define GPIO_AF1_TIM2          ((uint8_t)0x01)  /* TIM2 复用功能映射 */
 
 /**
-  * @brief   AF 2 selection
+  * @brief   复用功能 AF 2 选择（TIM3/TIM4/TIM5）
   */
-#define GPIO_AF2_TIM3          ((uint8_t)0x02)  /* TIM3 Alternate Function mapping */
-#define GPIO_AF2_TIM4          ((uint8_t)0x02)  /* TIM4 Alternate Function mapping */
-#define GPIO_AF2_TIM5          ((uint8_t)0x02)  /* TIM5 Alternate Function mapping */
+#define GPIO_AF2_TIM3          ((uint8_t)0x02)  /* TIM3 复用功能映射 */
+#define GPIO_AF2_TIM4          ((uint8_t)0x02)  /* TIM4 复用功能映射 */
+#define GPIO_AF2_TIM5          ((uint8_t)0x02)  /* TIM5 复用功能映射 */
 
 /**
-  * @brief   AF 3 selection
+  * @brief   复用功能 AF 3 选择（TIM8~TIM11）
   */
-#define GPIO_AF3_TIM8          ((uint8_t)0x03)  /* TIM8 Alternate Function mapping  */
-#define GPIO_AF3_TIM9          ((uint8_t)0x03)  /* TIM9 Alternate Function mapping  */
-#define GPIO_AF3_TIM10         ((uint8_t)0x03)  /* TIM10 Alternate Function mapping */
-#define GPIO_AF3_TIM11         ((uint8_t)0x03)  /* TIM11 Alternate Function mapping */
+#define GPIO_AF3_TIM8          ((uint8_t)0x03)  /* TIM8 复用功能映射  */
+#define GPIO_AF3_TIM9          ((uint8_t)0x03)  /* TIM9 复用功能映射  */
+#define GPIO_AF3_TIM10         ((uint8_t)0x03)  /* TIM10 复用功能映射 */
+#define GPIO_AF3_TIM11         ((uint8_t)0x03)  /* TIM11 复用功能映射 */
 
 /**
-  * @brief   AF 4 selection
+  * @brief   复用功能 AF 4 选择（I2C1~I2C3）
   */
-#define GPIO_AF4_I2C1          ((uint8_t)0x04)  /* I2C1 Alternate Function mapping */
-#define GPIO_AF4_I2C2          ((uint8_t)0x04)  /* I2C2 Alternate Function mapping */
-#define GPIO_AF4_I2C3          ((uint8_t)0x04)  /* I2C3 Alternate Function mapping */
+#define GPIO_AF4_I2C1          ((uint8_t)0x04)  /* I2C1 复用功能映射 */
+#define GPIO_AF4_I2C2          ((uint8_t)0x04)  /* I2C2 复用功能映射 */
+#define GPIO_AF4_I2C3          ((uint8_t)0x04)  /* I2C3 复用功能映射 */
 
 /**
-  * @brief   AF 5 selection
+  * @brief   复用功能 AF 5 选择（SPI1/SPI2/I2S2/I2S3ext）
   */
-#define GPIO_AF5_SPI1          ((uint8_t)0x05)  /* SPI1 Alternate Function mapping        */
-#define GPIO_AF5_SPI2          ((uint8_t)0x05)  /* SPI2/I2S2 Alternate Function mapping   */
-#define GPIO_AF5_I2S3ext       ((uint8_t)0x05)  /* I2S3ext_SD Alternate Function mapping  */
+#define GPIO_AF5_SPI1          ((uint8_t)0x05)  /* SPI1 复用功能映射       */
+#define GPIO_AF5_SPI2          ((uint8_t)0x05)  /* SPI2/I2S2 复用功能映射  */
+#define GPIO_AF5_I2S3ext       ((uint8_t)0x05)  /* I2S3ext_SD 复用功能映射 */
 
 /**
-  * @brief   AF 6 selection
+  * @brief   复用功能 AF 6 选择（SPI3/I2S3/I2S2ext）
   */
-#define GPIO_AF6_SPI3          ((uint8_t)0x06)  /* SPI3/I2S3 Alternate Function mapping  */
-#define GPIO_AF6_I2S2ext       ((uint8_t)0x06)  /* I2S2ext_SD Alternate Function mapping */
+#define GPIO_AF6_SPI3          ((uint8_t)0x06)  /* SPI3/I2S3 复用功能映射  */
+#define GPIO_AF6_I2S2ext       ((uint8_t)0x06)  /* I2S2ext_SD 复用功能映射 */
 
 /**
-  * @brief   AF 7 selection
+  * @brief   复用功能 AF 7 选择（USART1~USART3/I2S3ext）
   */
-#define GPIO_AF7_USART1        ((uint8_t)0x07)  /* USART1 Alternate Function mapping     */
-#define GPIO_AF7_USART2        ((uint8_t)0x07)  /* USART2 Alternate Function mapping     */
-#define GPIO_AF7_USART3        ((uint8_t)0x07)  /* USART3 Alternate Function mapping     */
-#define GPIO_AF7_I2S3ext       ((uint8_t)0x07)  /* I2S3ext_SD Alternate Function mapping */
+#define GPIO_AF7_USART1        ((uint8_t)0x07)  /* USART1 复用功能映射     */
+#define GPIO_AF7_USART2        ((uint8_t)0x07)  /* USART2 复用功能映射     */
+#define GPIO_AF7_USART3        ((uint8_t)0x07)  /* USART3 复用功能映射     */
+#define GPIO_AF7_I2S3ext       ((uint8_t)0x07)  /* I2S3ext_SD 复用功能映射 */
 
 /**
-  * @brief   AF 8 selection
+  * @brief   复用功能 AF 8 选择（UART4/UART5/USART6）
   */
-#define GPIO_AF8_UART4         ((uint8_t)0x08)  /* UART4 Alternate Function mapping  */
-#define GPIO_AF8_UART5         ((uint8_t)0x08)  /* UART5 Alternate Function mapping  */
-#define GPIO_AF8_USART6        ((uint8_t)0x08)  /* USART6 Alternate Function mapping */
+#define GPIO_AF8_UART4         ((uint8_t)0x08)  /* UART4 复用功能映射  */
+#define GPIO_AF8_UART5         ((uint8_t)0x08)  /* UART5 复用功能映射  */
+#define GPIO_AF8_USART6        ((uint8_t)0x08)  /* USART6 复用功能映射 */
 
 /**
-  * @brief   AF 9 selection
+  * @brief   复用功能 AF 9 选择（CAN1/CAN2/TIM12~TIM14）
   */
-#define GPIO_AF9_CAN1          ((uint8_t)0x09)  /* CAN1 Alternate Function mapping  */
-#define GPIO_AF9_CAN2          ((uint8_t)0x09)  /* CAN2 Alternate Function mapping  */
-#define GPIO_AF9_TIM12         ((uint8_t)0x09)  /* TIM12 Alternate Function mapping */
-#define GPIO_AF9_TIM13         ((uint8_t)0x09)  /* TIM13 Alternate Function mapping */
-#define GPIO_AF9_TIM14         ((uint8_t)0x09)  /* TIM14 Alternate Function mapping */
+#define GPIO_AF9_CAN1          ((uint8_t)0x09)  /* CAN1 复用功能映射  */
+#define GPIO_AF9_CAN2          ((uint8_t)0x09)  /* CAN2 复用功能映射  */
+#define GPIO_AF9_TIM12         ((uint8_t)0x09)  /* TIM12 复用功能映射 */
+#define GPIO_AF9_TIM13         ((uint8_t)0x09)  /* TIM13 复用功能映射 */
+#define GPIO_AF9_TIM14         ((uint8_t)0x09)  /* TIM14 复用功能映射 */
 
 /**
-  * @brief   AF 10 selection
+  * @brief   复用功能 AF 10 选择（OTG_FS/OTG_HS）
   */
-#define GPIO_AF10_OTG_FS        ((uint8_t)0x0A)  /* OTG_FS Alternate Function mapping */
-#define GPIO_AF10_OTG_HS        ((uint8_t)0x0A)  /* OTG_HS Alternate Function mapping */
+#define GPIO_AF10_OTG_FS        ((uint8_t)0x0A)  /* OTG_FS 复用功能映射 */
+#define GPIO_AF10_OTG_HS        ((uint8_t)0x0A)  /* OTG_HS 复用功能映射 */
 
 /**
-  * @brief   AF 11 selection
+  * @brief   复用功能 AF 11 选择（ETH）
   */
-#define GPIO_AF11_ETH           ((uint8_t)0x0B)  /* ETHERNET Alternate Function mapping */
+#define GPIO_AF11_ETH           ((uint8_t)0x0B)  /* 以太网 ETH 复用功能映射 */
 
 /**
-  * @brief   AF 12 selection
+  * @brief   复用功能 AF 12 选择（FSMC/OTG_HS_FS/SDIO）
   */
-#define GPIO_AF12_FSMC          ((uint8_t)0x0C)  /* FSMC Alternate Function mapping                     */
-#define GPIO_AF12_OTG_HS_FS     ((uint8_t)0x0C)  /* OTG HS configured in FS, Alternate Function mapping */
-#define GPIO_AF12_SDIO          ((uint8_t)0x0C)  /* SDIO Alternate Function mapping                     */
+#define GPIO_AF12_FSMC          ((uint8_t)0x0C)  /* FSMC 复用功能映射                          */
+#define GPIO_AF12_OTG_HS_FS     ((uint8_t)0x0C)  /* OTG HS 配置为全速 FS 模式时的复用功能映射  */
+#define GPIO_AF12_SDIO          ((uint8_t)0x0C)  /* SDIO 复用功能映射                          */
 
 /**
-  * @brief   AF 13 selection
+  * @brief   复用功能 AF 13 选择（DCMI）
   */
-#define GPIO_AF13_DCMI          ((uint8_t)0x0D)  /* DCMI Alternate Function mapping */
+#define GPIO_AF13_DCMI          ((uint8_t)0x0D)  /* DCMI 摄像头接口复用功能映射 */
 
 /**
-  * @brief   AF 15 selection
+  * @brief   复用功能 AF 15 选择（EVENTOUT）
   */
-#define GPIO_AF15_EVENTOUT      ((uint8_t)0x0F)  /* EVENTOUT Alternate Function mapping */
+#define GPIO_AF15_EVENTOUT      ((uint8_t)0x0F)  /* EVENTOUT 事件输出复用功能映射 */
 #endif /* STM32F407xx || STM32F417xx */
 /*----------------------------------------------------------------------------*/
 
@@ -1230,37 +1233,37 @@
   * @}
   */
 
-/* Exported macro ------------------------------------------------------------*/
-/** @defgroup GPIOEx_Exported_Macros GPIO Exported Macros
+/* 导出宏 --------------------------------------------------------------------*/
+/** @defgroup GPIOEx_Exported_Macros GPIO 扩展导出宏
   * @{
   */
 /**
   * @}
   */
 
-/* Exported functions --------------------------------------------------------*/
-/** @defgroup GPIOEx_Exported_Functions GPIO Exported Functions
+/* 导出函数 ------------------------------------------------------------------*/
+/** @defgroup GPIOEx_Exported_Functions GPIO 扩展导出函数
   * @{
   */
 /**
   * @}
   */
 
-/* Private types -------------------------------------------------------------*/
-/* Private variables ---------------------------------------------------------*/
-/* Private constants ---------------------------------------------------------*/
-/** @defgroup GPIOEx_Private_Constants GPIO Private Constants
+/* 私有类型 ------------------------------------------------------------------*/
+/* 私有变量 ------------------------------------------------------------------*/
+/* 私有常量 ------------------------------------------------------------------*/
+/** @defgroup GPIOEx_Private_Constants GPIO 扩展私有常量
   * @{
   */
 /**
   * @}
   */
 
-/* Private macros ------------------------------------------------------------*/
-/** @defgroup GPIOEx_Private_Macros GPIO Private Macros
+/* 私有宏 --------------------------------------------------------------------*/
+/** @defgroup GPIOEx_Private_Macros GPIO 扩展私有宏
   * @{
   */
-/** @defgroup GPIOEx_Get_Port_Index GPIO Get Port Index
+/** @defgroup GPIOEx_Get_Port_Index GPIO 获取端口索引
   * @{
   */
 #if defined(STM32F405xx) || defined(STM32F415xx) || defined(STM32F407xx) || defined(STM32F417xx)
@@ -1334,7 +1337,7 @@
   * @}
   */
 
-/** @defgroup GPIOEx_IS_Alternat_function_selection GPIO Check Alternate Function
+/** @defgroup GPIOEx_IS_Alternat_function_selection GPIO 复用功能参数校验
   * @{
   */
 /*------------------------- STM32F429xx/STM32F439xx---------------------------*/
@@ -1567,8 +1570,8 @@
   * @}
   */
 
-/* Private functions ---------------------------------------------------------*/
-/** @defgroup GPIOEx_Private_Functions GPIO Private Functions
+/* 私有函数 ------------------------------------------------------------------*/
+/** @defgroup GPIOEx_Private_Functions GPIO 扩展私有函数
   * @{
   */
 

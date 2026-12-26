@@ -2,7 +2,15 @@
   ******************************************************************************
   * @file    stm32f4xx_hal_tim.h
   * @author  MCD Application Team
-  * @brief   Header file of TIM HAL module.
+  * @brief   TIM HAL 驱动模块头文件。
+  * @note    【STM32F407 定时器时钟与硬件避坑】
+  *          - 时钟树：当 APB1 分频大于 1（通常 ÷4 = 42MHz）时，APB1 定时器时钟倍频为 84MHz
+  *            （TIM2~TIM7、TIM12~TIM14）；APB2 分频大于 1（通常 ÷2 = 84MHz）时，
+  *            APB2 定时器时钟倍频为 168MHz（TIM1、TIM8~TIM11）。
+  *          - 计数器位宽：TIM2 与 TIM5 为 32 位计数器（ARR/CCR 可达 0xFFFFFFFF），
+  *            其余定时器均为 16 位计数器（上限 0xFFFF）。
+  *          - 高级定时器（TIM1/TIM8）输出 PWM 时必须使能主输出 MOE（BDTR.MOE）；
+  *            HAL_TIM_PWM_Start() 已自动开启，但直接操作寄存器配置时极易遗漏导致无波形输出。
   ******************************************************************************
   * @attention
   *
@@ -16,7 +24,7 @@
   ******************************************************************************
   */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 防止递归包含 -------------------------------------*/
 #ifndef STM32F4xx_HAL_TIM_H
 #define STM32F4xx_HAL_TIM_H
 
@@ -24,7 +32,7 @@
 extern "C" {
 #endif
 
-/* Includes ------------------------------------------------------------------*/
+/* 包含文件 ------------------------------------------------------------------*/
 #include "stm32f4xx_hal_def.h"
 
 /** @addtogroup STM32F4xx_HAL_Driver
@@ -35,302 +43,275 @@ extern "C" {
   * @{
   */
 
-/* Exported types ------------------------------------------------------------*/
-/** @defgroup TIM_Exported_Types TIM Exported Types
+/* 导出类型 ------------------------------------------------------------*/
+/** @defgroup TIM_Exported_Types TIM 导出类型
   * @{
   */
 
 /**
-  * @brief  TIM Time base Configuration Structure definition
+  * @brief  TIM 时基单元配置结构体定义
   */
 typedef struct
 {
-  uint32_t Prescaler;         /*!< Specifies the prescaler value used to divide the TIM clock.
-                                   This parameter can be a number between Min_Data = 0x0000 and Max_Data = 0xFFFF */
+  uint32_t Prescaler;         /*!< 预分频系数（PSC），实际分频比为 Prescaler + 1。
+                                   取值范围：0x0000 ~ 0xFFFF */
 
-  uint32_t CounterMode;       /*!< Specifies the counter mode.
-                                   This parameter can be a value of @ref TIM_Counter_Mode */
+  uint32_t CounterMode;       /*!< 计数模式（向上/向下/中心对齐）。
+                                   参数取值：@ref TIM_Counter_Mode */
 
-  uint32_t Period;            /*!< Specifies the period value to be loaded into the active
-                                   Auto-Reload Register at the next update event.
-                                   This parameter can be a number between Min_Data = 0x0000 and Max_Data = 0xFFFF.  */
+  uint32_t Period;            /*!< 自动重装载值（ARR），决定定时周期（计满 Period + 1 个脉冲）。
+                                   @note F407 的 TIM2/TIM5 为 32 位计数器（可达 0xFFFFFFFF），
+                                         其余定时器均为 16 位计数器（0x0000 ~ 0xFFFF）。 */
 
-  uint32_t ClockDivision;     /*!< Specifies the clock division.
-                                   This parameter can be a value of @ref TIM_ClockDivision */
+  uint32_t ClockDivision;     /*!< 时钟分频因子（CKD），仅影响数字滤波器采样与死区时钟 tDTS。
+                                   参数取值：@ref TIM_ClockDivision */
 
-  uint32_t RepetitionCounter;  /*!< Specifies the repetition counter value. Each time the RCR downcounter
-                                    reaches zero, an update event is generated and counting restarts
-                                    from the RCR value (N).
-                                    This means in PWM mode that (N+1) corresponds to:
-                                        - the number of PWM periods in edge-aligned mode
-                                        - the number of half PWM period in center-aligned mode
-                                     GP timers: this parameter must be a number between Min_Data = 0x00 and
-                                     Max_Data = 0xFF.
-                                     Advanced timers: this parameter must be a number between Min_Data = 0x0000 and
-                                     Max_Data = 0xFFFF. */
+  uint32_t RepetitionCounter;  /*!< 重复计数器值（RCR，仅高级定时器 TIM1/TIM8 有效）。
+                                    每当 RCR 向下计数到 0 时产生一次更新事件并从 N 重新加载；
+                                    PWM 模式下 (N+1) 对应边沿对齐模式的周期数或中心对齐模式的半周期数。
+                                    取值范围：0x00 ~ 0xFF（部分高级定时器手册规定为 8 位）。 */
 
-  uint32_t AutoReloadPreload;  /*!< Specifies the auto-reload preload.
-                                   This parameter can be a value of @ref TIM_AutoReloadPreload */
+  uint32_t AutoReloadPreload;  /*!< 自动重装载寄存器（ARR）预装载使能（缓冲开关）。
+                                   开启后修改 ARR 会在下一次更新事件生效，防止运行中周期突变。
+                                   参数取值：@ref TIM_AutoReloadPreload */
 } TIM_Base_InitTypeDef;
 
 /**
-  * @brief  TIM Output Compare Configuration Structure definition
+  * @brief  TIM 输出比较 / PWM 配置结构体定义
   */
 typedef struct
 {
-  uint32_t OCMode;        /*!< Specifies the TIM mode.
-                               This parameter can be a value of @ref TIM_Output_Compare_and_PWM_modes */
+  uint32_t OCMode;        /*!< 输出比较或 PWM 工作模式。
+                               参数取值：@ref TIM_Output_Compare_and_PWM_modes */
 
-  uint32_t Pulse;         /*!< Specifies the pulse value to be loaded into the Capture Compare Register.
-                               This parameter can be a number between Min_Data = 0x0000 and Max_Data = 0xFFFF */
+  uint32_t Pulse;         /*!< 捕获/比较寄存器（CCRx）初值，在 PWM 模式下决定占空比。
+                               @note TIM2/TIM5 为 32 位，其余定时器为 16 位（0x0000 ~ 0xFFFF）。 */
 
-  uint32_t OCPolarity;    /*!< Specifies the output polarity.
-                               This parameter can be a value of @ref TIM_Output_Compare_Polarity */
+  uint32_t OCPolarity;    /*!< 主输出通道极性（高有效/低有效）。
+                               参数取值：@ref TIM_Output_Compare_Polarity */
 
-  uint32_t OCNPolarity;   /*!< Specifies the complementary output polarity.
-                               This parameter can be a value of @ref TIM_Output_Compare_N_Polarity
-                               @note This parameter is valid only for timer instances supporting break feature. */
+  uint32_t OCNPolarity;   /*!< 互补输出通道极性（仅带刹车死区的高级定时器 TIM1/TIM8 有效）。
+                               参数取值：@ref TIM_Output_Compare_N_Polarity */
 
-  uint32_t OCFastMode;    /*!< Specifies the Fast mode state.
-                               This parameter can be a value of @ref TIM_Output_Fast_State
-                               @note This parameter is valid only in PWM1 and PWM2 mode. */
+  uint32_t OCFastMode;    /*!< 快速模式使能（仅在 PWM1/PWM2 模式下有效）。
+                               参数取值：@ref TIM_Output_Fast_State */
 
 
-  uint32_t OCIdleState;   /*!< Specifies the TIM Output Compare pin state during Idle state.
-                               This parameter can be a value of @ref TIM_Output_Compare_Idle_State
-                               @note This parameter is valid only for timer instances supporting break feature. */
+  uint32_t OCIdleState;   /*!< 空闲状态（MOE=0）下的主输出引脚电平（仅高级定时器有效）。
+                               参数取值：@ref TIM_Output_Compare_Idle_State */
 
-  uint32_t OCNIdleState;  /*!< Specifies the TIM Output Compare pin state during Idle state.
-                               This parameter can be a value of @ref TIM_Output_Compare_N_Idle_State
-                               @note This parameter is valid only for timer instances supporting break feature. */
+  uint32_t OCNIdleState;  /*!< 空闲状态（MOE=0）下的互补输出引脚电平（仅高级定时器有效）。
+                               参数取值：@ref TIM_Output_Compare_N_Idle_State */
 } TIM_OC_InitTypeDef;
 
 /**
-  * @brief  TIM One Pulse Mode Configuration Structure definition
+  * @brief  TIM 单脉冲模式（OPM）配置结构体定义
   */
 typedef struct
 {
-  uint32_t OCMode;        /*!< Specifies the TIM mode.
-                               This parameter can be a value of @ref TIM_Output_Compare_and_PWM_modes */
+  uint32_t OCMode;        /*!< 输出比较或 PWM 工作模式。
+                               参数取值：@ref TIM_Output_Compare_and_PWM_modes */
 
-  uint32_t Pulse;         /*!< Specifies the pulse value to be loaded into the Capture Compare Register.
-                               This parameter can be a number between Min_Data = 0x0000 and Max_Data = 0xFFFF */
+  uint32_t Pulse;         /*!< 写入捕获/比较寄存器的脉冲比较值（16 位定时器 0x0000 ~ 0xFFFF）。 */
 
-  uint32_t OCPolarity;    /*!< Specifies the output polarity.
-                               This parameter can be a value of @ref TIM_Output_Compare_Polarity */
+  uint32_t OCPolarity;    /*!< 主输出极性。
+                               参数取值：@ref TIM_Output_Compare_Polarity */
 
-  uint32_t OCNPolarity;   /*!< Specifies the complementary output polarity.
-                               This parameter can be a value of @ref TIM_Output_Compare_N_Polarity
-                               @note This parameter is valid only for timer instances supporting break feature. */
+  uint32_t OCNPolarity;   /*!< 互补输出极性（仅高级定时器 TIM1/TIM8 有效）。
+                               参数取值：@ref TIM_Output_Compare_N_Polarity */
 
-  uint32_t OCIdleState;   /*!< Specifies the TIM Output Compare pin state during Idle state.
-                               This parameter can be a value of @ref TIM_Output_Compare_Idle_State
-                               @note This parameter is valid only for timer instances supporting break feature. */
+  uint32_t OCIdleState;   /*!< 空闲状态下的主输出电平（仅高级定时器有效）。
+                               参数取值：@ref TIM_Output_Compare_Idle_State */
 
-  uint32_t OCNIdleState;  /*!< Specifies the TIM Output Compare pin state during Idle state.
-                               This parameter can be a value of @ref TIM_Output_Compare_N_Idle_State
-                               @note This parameter is valid only for timer instances supporting break feature. */
+  uint32_t OCNIdleState;  /*!< 空闲状态下的互补输出电平（仅高级定时器有效）。
+                               参数取值：@ref TIM_Output_Compare_N_Idle_State */
 
-  uint32_t ICPolarity;    /*!< Specifies the active edge of the input signal.
-                               This parameter can be a value of @ref TIM_Input_Capture_Polarity */
+  uint32_t ICPolarity;    /*!< 触发输入信号的有效边沿。
+                               参数取值：@ref TIM_Input_Capture_Polarity */
 
-  uint32_t ICSelection;   /*!< Specifies the input.
-                              This parameter can be a value of @ref TIM_Input_Capture_Selection */
+  uint32_t ICSelection;   /*!< 输入捕获通道映射选择。
+                              参数取值：@ref TIM_Input_Capture_Selection */
 
-  uint32_t ICFilter;      /*!< Specifies the input capture filter.
-                              This parameter can be a number between Min_Data = 0x0 and Max_Data = 0xF */
+  uint32_t ICFilter;      /*!< 输入捕获数字滤波系数（0x0 ~ 0xF）。 */
 } TIM_OnePulse_InitTypeDef;
 
 /**
-  * @brief  TIM Input Capture Configuration Structure definition
+  * @brief  TIM 输入捕获配置结构体定义
   */
 typedef struct
 {
-  uint32_t  ICPolarity;  /*!< Specifies the active edge of the input signal.
-                              This parameter can be a value of @ref TIM_Input_Capture_Polarity */
+  uint32_t  ICPolarity;  /*!< 输入信号捕获有效边沿。
+                              参数取值：@ref TIM_Input_Capture_Polarity */
 
-  uint32_t ICSelection;  /*!< Specifies the input.
-                              This parameter can be a value of @ref TIM_Input_Capture_Selection */
+  uint32_t ICSelection;  /*!< 输入通道映射（直连/交叉/TRC）。
+                              参数取值：@ref TIM_Input_Capture_Selection */
 
-  uint32_t ICPrescaler;  /*!< Specifies the Input Capture Prescaler.
-                              This parameter can be a value of @ref TIM_Input_Capture_Prescaler */
+  uint32_t ICPrescaler;  /*!< 输入捕获预分频系数。
+                              参数取值：@ref TIM_Input_Capture_Prescaler */
 
-  uint32_t ICFilter;     /*!< Specifies the input capture filter.
-                              This parameter can be a number between Min_Data = 0x0 and Max_Data = 0xF */
+  uint32_t ICFilter;     /*!< 输入捕获数字滤波系数（0x0 ~ 0xF）。 */
 } TIM_IC_InitTypeDef;
 
 /**
-  * @brief  TIM Encoder Configuration Structure definition
+  * @brief  TIM 正交编码器接口配置结构体定义
   */
 typedef struct
 {
-  uint32_t EncoderMode;   /*!< Specifies the active edge of the input signal.
-                               This parameter can be a value of @ref TIM_Encoder_Mode */
+  uint32_t EncoderMode;   /*!< 编码器计数模式（TI1/TI2 双倍频或 TI12 四倍频）。
+                               参数取值：@ref TIM_Encoder_Mode */
 
-  uint32_t IC1Polarity;   /*!< Specifies the active edge of the input signal.
-                               This parameter can be a value of @ref TIM_Encoder_Input_Polarity */
+  uint32_t IC1Polarity;   /*!< 输入通道 1 极性。
+                               参数取值：@ref TIM_Encoder_Input_Polarity */
 
-  uint32_t IC1Selection;  /*!< Specifies the input.
-                               This parameter can be a value of @ref TIM_Input_Capture_Selection */
+  uint32_t IC1Selection;  /*!< 输入通道 1 映射选择。
+                               参数取值：@ref TIM_Input_Capture_Selection */
 
-  uint32_t IC1Prescaler;  /*!< Specifies the Input Capture Prescaler.
-                               This parameter can be a value of @ref TIM_Input_Capture_Prescaler */
+  uint32_t IC1Prescaler;  /*!< 输入通道 1 预分频系数。
+                               参数取值：@ref TIM_Input_Capture_Prescaler */
 
-  uint32_t IC1Filter;     /*!< Specifies the input capture filter.
-                               This parameter can be a number between Min_Data = 0x0 and Max_Data = 0xF */
+  uint32_t IC1Filter;     /*!< 输入通道 1 数字滤波系数（0x0 ~ 0xF）。 */
 
-  uint32_t IC2Polarity;   /*!< Specifies the active edge of the input signal.
-                               This parameter can be a value of @ref TIM_Encoder_Input_Polarity */
+  uint32_t IC2Polarity;   /*!< 输入通道 2 极性。
+                               参数取值：@ref TIM_Encoder_Input_Polarity */
 
-  uint32_t IC2Selection;  /*!< Specifies the input.
-                              This parameter can be a value of @ref TIM_Input_Capture_Selection */
+  uint32_t IC2Selection;  /*!< 输入通道 2 映射选择。
+                              参数取值：@ref TIM_Input_Capture_Selection */
 
-  uint32_t IC2Prescaler;  /*!< Specifies the Input Capture Prescaler.
-                               This parameter can be a value of @ref TIM_Input_Capture_Prescaler */
+  uint32_t IC2Prescaler;  /*!< 输入通道 2 预分频系数。
+                               参数取值：@ref TIM_Input_Capture_Prescaler */
 
-  uint32_t IC2Filter;     /*!< Specifies the input capture filter.
-                               This parameter can be a number between Min_Data = 0x0 and Max_Data = 0xF */
+  uint32_t IC2Filter;     /*!< 输入通道 2 数字滤波系数（0x0 ~ 0xF）。 */
 } TIM_Encoder_InitTypeDef;
 
 /**
-  * @brief  Clock Configuration Handle Structure definition
+  * @brief  TIM 时钟源配置结构体定义
   */
 typedef struct
 {
-  uint32_t ClockSource;     /*!< TIM clock sources
-                                 This parameter can be a value of @ref TIM_Clock_Source */
-  uint32_t ClockPolarity;   /*!< TIM clock polarity
-                                 This parameter can be a value of @ref TIM_Clock_Polarity */
-  uint32_t ClockPrescaler;  /*!< TIM clock prescaler
-                                 This parameter can be a value of @ref TIM_Clock_Prescaler */
-  uint32_t ClockFilter;     /*!< TIM clock filter
-                                 This parameter can be a number between Min_Data = 0x0 and Max_Data = 0xF */
+  uint32_t ClockSource;     /*!< TIM 时钟源选择。
+                                 参数取值：@ref TIM_Clock_Source */
+  uint32_t ClockPolarity;   /*!< TIM 外部时钟极性。
+                                 参数取值：@ref TIM_Clock_Polarity */
+  uint32_t ClockPrescaler;  /*!< TIM 外部时钟预分频系数。
+                                 参数取值：@ref TIM_Clock_Prescaler */
+  uint32_t ClockFilter;     /*!< TIM 外部时钟数字滤波系数（0x0 ~ 0xF）。 */
 } TIM_ClockConfigTypeDef;
 
 /**
-  * @brief  TIM Clear Input Configuration Handle Structure definition
+  * @brief  TIM 清除输入（OCREF_CLR）配置结构体定义
   */
 typedef struct
 {
-  uint32_t ClearInputState;      /*!< TIM clear Input state
-                                      This parameter can be ENABLE or DISABLE */
-  uint32_t ClearInputSource;     /*!< TIM clear Input sources
-                                      This parameter can be a value of @ref TIM_ClearInput_Source */
-  uint32_t ClearInputPolarity;   /*!< TIM Clear Input polarity
-                                      This parameter can be a value of @ref TIM_ClearInput_Polarity */
-  uint32_t ClearInputPrescaler;  /*!< TIM Clear Input prescaler
-                                      This parameter must be 0: When OCRef clear feature is used with ETR source,
-                                      ETR prescaler must be off */
-  uint32_t ClearInputFilter;     /*!< TIM Clear Input filter
-                                      This parameter can be a number between Min_Data = 0x0 and Max_Data = 0xF */
+  uint32_t ClearInputState;      /*!< 清除输入使能状态（ENABLE 或 DISABLE）。 */
+  uint32_t ClearInputSource;     /*!< 清除输入源。
+                                      参数取值：@ref TIM_ClearInput_Source */
+  uint32_t ClearInputPolarity;   /*!< 清除输入极性。
+                                      参数取值：@ref TIM_ClearInput_Polarity */
+  uint32_t ClearInputPrescaler;  /*!< 清除输入预分频系数。
+                                      使用 ETR 源实现 OCRef 清零时必须设为 0（关闭预分频）。 */
+  uint32_t ClearInputFilter;     /*!< 清除输入数字滤波系数（0x0 ~ 0xF）。 */
 } TIM_ClearInputConfigTypeDef;
 
 /**
-  * @brief  TIM Master configuration Structure definition
+  * @brief  TIM 主模式配置结构体定义
   */
 typedef struct
 {
-  uint32_t  MasterOutputTrigger;   /*!< Trigger output (TRGO) selection
-                                        This parameter can be a value of @ref TIM_Master_Mode_Selection */
-  uint32_t  MasterSlaveMode;       /*!< Master/slave mode selection
-                                        This parameter can be a value of @ref TIM_Master_Slave_Mode
-                                        @note When the Master/slave mode is enabled, the effect of
-                                        an event on the trigger input (TRGI) is delayed to allow a
-                                        perfect synchronization between the current timer and its
-                                        slaves (through TRGO). It is not mandatory in case of timer
-                                        synchronization mode. */
+  uint32_t  MasterOutputTrigger;   /*!< 触发输出（TRGO）事件选择。
+                                        参数取值：@ref TIM_Master_Mode_Selection */
+  uint32_t  MasterSlaveMode;       /*!< 主/从模式同步开关。
+                                        参数取值：@ref TIM_Master_Slave_Mode
+                                        @note 开启后对 TRGI 事件的响应会略微延迟，以保证主从定时器通过 TRGO 精准同步。 */
 } TIM_MasterConfigTypeDef;
 
 /**
-  * @brief  TIM Slave configuration Structure definition
+  * @brief  TIM 从模式配置结构体定义
   */
 typedef struct
 {
-  uint32_t  SlaveMode;         /*!< Slave mode selection
-                                    This parameter can be a value of @ref TIM_Slave_Mode */
-  uint32_t  InputTrigger;      /*!< Input Trigger source
-                                    This parameter can be a value of @ref TIM_Trigger_Selection */
-  uint32_t  TriggerPolarity;   /*!< Input Trigger polarity
-                                    This parameter can be a value of @ref TIM_Trigger_Polarity */
-  uint32_t  TriggerPrescaler;  /*!< Input trigger prescaler
-                                    This parameter can be a value of @ref TIM_Trigger_Prescaler */
-  uint32_t  TriggerFilter;     /*!< Input trigger filter
-                                    This parameter can be a number between Min_Data = 0x0 and Max_Data = 0xF  */
+  uint32_t  SlaveMode;         /*!< 从模式选择。
+                                    参数取值：@ref TIM_Slave_Mode */
+  uint32_t  InputTrigger;      /*!< 输入触发源（TRGI）。
+                                    参数取值：@ref TIM_Trigger_Selection */
+  uint32_t  TriggerPolarity;   /*!< 输入触发极性。
+                                    参数取值：@ref TIM_Trigger_Polarity */
+  uint32_t  TriggerPrescaler;  /*!< 输入触发预分频系数。
+                                    参数取值：@ref TIM_Trigger_Prescaler */
+  uint32_t  TriggerFilter;     /*!< 输入触发数字滤波系数（0x0 ~ 0xF）。 */
 
 } TIM_SlaveConfigTypeDef;
 
 /**
-  * @brief  TIM Break input(s) and Dead time configuration Structure definition
-  * @note   2 break inputs can be configured (BKIN and BKIN2) with configurable
-  *        filter and polarity.
+  * @brief  TIM 刹车输入与死区时间配置结构体定义
+  * @note   仅高级定时器（TIM1/TIM8）支持刹车与互补死区配置。
   */
 typedef struct
 {
-  uint32_t OffStateRunMode;      /*!< TIM off state in run mode, This parameter can be a value of @ref TIM_OSSR_Off_State_Selection_for_Run_mode_state */
+  uint32_t OffStateRunMode;      /*!< 运行模式下关闭状态选择，参数取值：@ref TIM_OSSR_Off_State_Selection_for_Run_mode_state */
 
-  uint32_t OffStateIDLEMode;     /*!< TIM off state in IDLE mode, This parameter can be a value of @ref TIM_OSSI_Off_State_Selection_for_Idle_mode_state */
+  uint32_t OffStateIDLEMode;     /*!< 空闲模式下关闭状态选择，参数取值：@ref TIM_OSSI_Off_State_Selection_for_Idle_mode_state */
 
-  uint32_t LockLevel;            /*!< TIM Lock level, This parameter can be a value of @ref TIM_Lock_level */
+  uint32_t LockLevel;            /*!< 寄存器写保护锁定等级，参数取值：@ref TIM_Lock_level */
 
-  uint32_t DeadTime;             /*!< TIM dead Time, This parameter can be a number between Min_Data = 0x00 and Max_Data = 0xFF */
+  uint32_t DeadTime;             /*!< 死区时间编码值（0x00 ~ 0xFF，非线性分段映射，详见参考手册 BDTR.DTG 位说明） */
 
-  uint32_t BreakState;           /*!< TIM Break State, This parameter can be a value of @ref TIM_Break_Input_enable_disable */
+  uint32_t BreakState;           /*!< 刹车输入使能状态，参数取值：@ref TIM_Break_Input_enable_disable */
 
-  uint32_t BreakPolarity;        /*!< TIM Break input polarity, This parameter can be a value of @ref TIM_Break_Polarity */
+  uint32_t BreakPolarity;        /*!< 刹车输入有效极性，参数取值：@ref TIM_Break_Polarity */
 
-  uint32_t BreakFilter;          /*!< Specifies the break input filter.This parameter can be a number between Min_Data = 0x0 and Max_Data = 0xF */
+  uint32_t BreakFilter;          /*!< 刹车输入数字滤波系数（0x0 ~ 0xF） */
 
 
-  uint32_t AutomaticOutput;      /*!< TIM Automatic Output Enable state, This parameter can be a value of @ref TIM_AOE_Bit_Set_Reset */
+  uint32_t AutomaticOutput;      /*!< 自动输出使能（AOE），参数取值：@ref TIM_AOE_Bit_Set_Reset */
 
 } TIM_BreakDeadTimeConfigTypeDef;
 
 /**
-  * @brief  HAL State structures definition
+  * @brief  HAL TIM 状态枚举定义
   */
 typedef enum
 {
-  HAL_TIM_STATE_RESET             = 0x00U,    /*!< Peripheral not yet initialized or disabled  */
-  HAL_TIM_STATE_READY             = 0x01U,    /*!< Peripheral Initialized and ready for use    */
-  HAL_TIM_STATE_BUSY              = 0x02U,    /*!< An internal process is ongoing              */
-  HAL_TIM_STATE_TIMEOUT           = 0x03U,    /*!< Timeout state                               */
-  HAL_TIM_STATE_ERROR             = 0x04U     /*!< Reception process is ongoing                */
+  HAL_TIM_STATE_RESET             = 0x00U,    /*!< 外设尚未初始化或已禁用 */
+  HAL_TIM_STATE_READY             = 0x01U,    /*!< 外设已初始化并就绪     */
+  HAL_TIM_STATE_BUSY              = 0x02U,    /*!< 内部处理进行中         */
+  HAL_TIM_STATE_TIMEOUT           = 0x03U,    /*!< 超时状态               */
+  HAL_TIM_STATE_ERROR             = 0x04U     /*!< 错误状态               */
 } HAL_TIM_StateTypeDef;
 
 /**
-  * @brief  TIM Channel States definition
+  * @brief  TIM 通道状态枚举定义
   */
 typedef enum
 {
-  HAL_TIM_CHANNEL_STATE_RESET             = 0x00U,    /*!< TIM Channel initial state                         */
-  HAL_TIM_CHANNEL_STATE_READY             = 0x01U,    /*!< TIM Channel ready for use                         */
-  HAL_TIM_CHANNEL_STATE_BUSY              = 0x02U,    /*!< An internal process is ongoing on the TIM channel */
+  HAL_TIM_CHANNEL_STATE_RESET             = 0x00U,    /*!< TIM 通道初始状态       */
+  HAL_TIM_CHANNEL_STATE_READY             = 0x01U,    /*!< TIM 通道就绪可用       */
+  HAL_TIM_CHANNEL_STATE_BUSY              = 0x02U,    /*!< TIM 通道正在处理中     */
 } HAL_TIM_ChannelStateTypeDef;
 
 /**
-  * @brief  DMA Burst States definition
+  * @brief  DMA 突发传输状态枚举定义
   */
 typedef enum
 {
-  HAL_DMA_BURST_STATE_RESET             = 0x00U,    /*!< DMA Burst initial state */
-  HAL_DMA_BURST_STATE_READY             = 0x01U,    /*!< DMA Burst ready for use */
-  HAL_DMA_BURST_STATE_BUSY              = 0x02U,    /*!< Ongoing DMA Burst       */
+  HAL_DMA_BURST_STATE_RESET             = 0x00U,    /*!< DMA 突发初始状态 */
+  HAL_DMA_BURST_STATE_READY             = 0x01U,    /*!< DMA 突发就绪可用 */
+  HAL_DMA_BURST_STATE_BUSY              = 0x02U,    /*!< DMA 突发正在进行 */
 } HAL_TIM_DMABurstStateTypeDef;
 
 /**
-  * @brief  HAL Active channel structures definition
+  * @brief  HAL 当前活动通道枚举定义
   */
 typedef enum
 {
-  HAL_TIM_ACTIVE_CHANNEL_1        = 0x01U,    /*!< The active channel is 1     */
-  HAL_TIM_ACTIVE_CHANNEL_2        = 0x02U,    /*!< The active channel is 2     */
-  HAL_TIM_ACTIVE_CHANNEL_3        = 0x04U,    /*!< The active channel is 3     */
-  HAL_TIM_ACTIVE_CHANNEL_4        = 0x08U,    /*!< The active channel is 4     */
-  HAL_TIM_ACTIVE_CHANNEL_CLEARED  = 0x00U     /*!< All active channels cleared */
+  HAL_TIM_ACTIVE_CHANNEL_1        = 0x01U,    /*!< 当前活动通道为通道 1 */
+  HAL_TIM_ACTIVE_CHANNEL_2        = 0x02U,    /*!< 当前活动通道为通道 2 */
+  HAL_TIM_ACTIVE_CHANNEL_3        = 0x04U,    /*!< 当前活动通道为通道 3 */
+  HAL_TIM_ACTIVE_CHANNEL_4        = 0x08U,    /*!< 当前活动通道为通道 4 */
+  HAL_TIM_ACTIVE_CHANNEL_CLEARED  = 0x00U     /*!< 清除所有活动通道     */
 } HAL_TIM_ActiveChannel;
 
 /**
-  * @brief  TIM Time Base Handle Structure definition
+  * @brief  TIM 句柄结构体定义
   */
 #if (USE_HAL_TIM_REGISTER_CALLBACKS == 1)
 typedef struct __TIM_HandleTypeDef
@@ -338,110 +319,111 @@ typedef struct __TIM_HandleTypeDef
 typedef struct
 #endif /* USE_HAL_TIM_REGISTER_CALLBACKS */
 {
-  TIM_TypeDef                        *Instance;         /*!< Register base address                             */
-  TIM_Base_InitTypeDef               Init;              /*!< TIM Time Base required parameters                 */
-  HAL_TIM_ActiveChannel              Channel;           /*!< Active channel                                    */
-  DMA_HandleTypeDef                  *hdma[7];          /*!< DMA Handlers array
-                                                             This array is accessed by a @ref DMA_Handle_index */
-  HAL_LockTypeDef                    Lock;              /*!< Locking object                                    */
-  __IO HAL_TIM_StateTypeDef          State;             /*!< TIM operation state                               */
-  __IO HAL_TIM_ChannelStateTypeDef   ChannelState[4];   /*!< TIM channel operation state                       */
-  __IO HAL_TIM_ChannelStateTypeDef   ChannelNState[4];  /*!< TIM complementary channel operation state         */
-  __IO HAL_TIM_DMABurstStateTypeDef  DMABurstState;     /*!< DMA burst operation state                         */
+  TIM_TypeDef                        *Instance;         /*!< 寄存器基地址                                      */
+  TIM_Base_InitTypeDef               Init;              /*!< TIM 时基基础配置参数                              */
+  HAL_TIM_ActiveChannel              Channel;           /*!< 当前触发回调的活动通道                            */
+  DMA_HandleTypeDef                  *hdma[7];          /*!< DMA 句柄数组，索引详见 @ref DMA_Handle_index      */
+  HAL_LockTypeDef                    Lock;              /*!< 互斥锁对象                                        */
+  __IO HAL_TIM_StateTypeDef          State;             /*!< TIM 整体运行状态                                  */
+  __IO HAL_TIM_ChannelStateTypeDef   ChannelState[4];   /*!< 主输出/输入通道（CH1~CH4）状态数组                */
+  __IO HAL_TIM_ChannelStateTypeDef   ChannelNState[4];  /*!< 互补输出通道（CH1N~CH4N）状态数组                 */
+  __IO HAL_TIM_DMABurstStateTypeDef  DMABurstState;     /*!< DMA 突发传输状态                                  */
 
 #if (USE_HAL_TIM_REGISTER_CALLBACKS == 1)
-  void (* Base_MspInitCallback)(struct __TIM_HandleTypeDef *htim);              /*!< TIM Base Msp Init Callback                              */
-  void (* Base_MspDeInitCallback)(struct __TIM_HandleTypeDef *htim);            /*!< TIM Base Msp DeInit Callback                            */
-  void (* IC_MspInitCallback)(struct __TIM_HandleTypeDef *htim);                /*!< TIM IC Msp Init Callback                                */
-  void (* IC_MspDeInitCallback)(struct __TIM_HandleTypeDef *htim);              /*!< TIM IC Msp DeInit Callback                              */
-  void (* OC_MspInitCallback)(struct __TIM_HandleTypeDef *htim);                /*!< TIM OC Msp Init Callback                                */
-  void (* OC_MspDeInitCallback)(struct __TIM_HandleTypeDef *htim);              /*!< TIM OC Msp DeInit Callback                              */
-  void (* PWM_MspInitCallback)(struct __TIM_HandleTypeDef *htim);               /*!< TIM PWM Msp Init Callback                               */
-  void (* PWM_MspDeInitCallback)(struct __TIM_HandleTypeDef *htim);             /*!< TIM PWM Msp DeInit Callback                             */
-  void (* OnePulse_MspInitCallback)(struct __TIM_HandleTypeDef *htim);          /*!< TIM One Pulse Msp Init Callback                         */
-  void (* OnePulse_MspDeInitCallback)(struct __TIM_HandleTypeDef *htim);        /*!< TIM One Pulse Msp DeInit Callback                       */
-  void (* Encoder_MspInitCallback)(struct __TIM_HandleTypeDef *htim);           /*!< TIM Encoder Msp Init Callback                           */
-  void (* Encoder_MspDeInitCallback)(struct __TIM_HandleTypeDef *htim);         /*!< TIM Encoder Msp DeInit Callback                         */
-  void (* HallSensor_MspInitCallback)(struct __TIM_HandleTypeDef *htim);        /*!< TIM Hall Sensor Msp Init Callback                       */
-  void (* HallSensor_MspDeInitCallback)(struct __TIM_HandleTypeDef *htim);      /*!< TIM Hall Sensor Msp DeInit Callback                     */
-  void (* PeriodElapsedCallback)(struct __TIM_HandleTypeDef *htim);             /*!< TIM Period Elapsed Callback                             */
-  void (* PeriodElapsedHalfCpltCallback)(struct __TIM_HandleTypeDef *htim);     /*!< TIM Period Elapsed half complete Callback               */
-  void (* TriggerCallback)(struct __TIM_HandleTypeDef *htim);                   /*!< TIM Trigger Callback                                    */
-  void (* TriggerHalfCpltCallback)(struct __TIM_HandleTypeDef *htim);           /*!< TIM Trigger half complete Callback                      */
-  void (* IC_CaptureCallback)(struct __TIM_HandleTypeDef *htim);                /*!< TIM Input Capture Callback                              */
-  void (* IC_CaptureHalfCpltCallback)(struct __TIM_HandleTypeDef *htim);        /*!< TIM Input Capture half complete Callback                */
-  void (* OC_DelayElapsedCallback)(struct __TIM_HandleTypeDef *htim);           /*!< TIM Output Compare Delay Elapsed Callback               */
-  void (* PWM_PulseFinishedCallback)(struct __TIM_HandleTypeDef *htim);         /*!< TIM PWM Pulse Finished Callback                         */
-  void (* PWM_PulseFinishedHalfCpltCallback)(struct __TIM_HandleTypeDef *htim); /*!< TIM PWM Pulse Finished half complete Callback           */
-  void (* ErrorCallback)(struct __TIM_HandleTypeDef *htim);                     /*!< TIM Error Callback                                      */
-  void (* CommutationCallback)(struct __TIM_HandleTypeDef *htim);               /*!< TIM Commutation Callback                                */
-  void (* CommutationHalfCpltCallback)(struct __TIM_HandleTypeDef *htim);       /*!< TIM Commutation half complete Callback                  */
-  void (* BreakCallback)(struct __TIM_HandleTypeDef *htim);                     /*!< TIM Break Callback                                      */
+  void (* Base_MspInitCallback)(struct __TIM_HandleTypeDef *htim);              /*!< TIM 时基 MspInit 回调                                   */
+  void (* Base_MspDeInitCallback)(struct __TIM_HandleTypeDef *htim);            /*!< TIM 时基 MspDeInit 回调                                 */
+  void (* IC_MspInitCallback)(struct __TIM_HandleTypeDef *htim);                /*!< TIM 输入捕获 MspInit 回调                               */
+  void (* IC_MspDeInitCallback)(struct __TIM_HandleTypeDef *htim);              /*!< TIM 输入捕获 MspDeInit 回调                             */
+  void (* OC_MspInitCallback)(struct __TIM_HandleTypeDef *htim);                /*!< TIM 输出比较 MspInit 回调                               */
+  void (* OC_MspDeInitCallback)(struct __TIM_HandleTypeDef *htim);              /*!< TIM 输出比较 MspDeInit 回调                             */
+  void (* PWM_MspInitCallback)(struct __TIM_HandleTypeDef *htim);               /*!< TIM PWM MspInit 回调                                    */
+  void (* PWM_MspDeInitCallback)(struct __TIM_HandleTypeDef *htim);             /*!< TIM PWM MspDeInit 回调                                  */
+  void (* OnePulse_MspInitCallback)(struct __TIM_HandleTypeDef *htim);          /*!< TIM 单脉冲 MspInit 回调                                 */
+  void (* OnePulse_MspDeInitCallback)(struct __TIM_HandleTypeDef *htim);        /*!< TIM 单脉冲 MspDeInit 回调                               */
+  void (* Encoder_MspInitCallback)(struct __TIM_HandleTypeDef *htim);           /*!< TIM 编码器 MspInit 回调                                 */
+  void (* Encoder_MspDeInitCallback)(struct __TIM_HandleTypeDef *htim);         /*!< TIM 编码器 MspDeInit 回调                               */
+  void (* HallSensor_MspInitCallback)(struct __TIM_HandleTypeDef *htim);        /*!< TIM 霍尔传感器 MspInit 回调                             */
+  void (* HallSensor_MspDeInitCallback)(struct __TIM_HandleTypeDef *htim);      /*!< TIM 霍尔传感器 MspDeInit 回调                           */
+  void (* PeriodElapsedCallback)(struct __TIM_HandleTypeDef *htim);             /*!< TIM 周期溢出（更新事件）回调                            */
+  void (* PeriodElapsedHalfCpltCallback)(struct __TIM_HandleTypeDef *htim);     /*!< TIM 更新 DMA 半传输完成回调                             */
+  void (* TriggerCallback)(struct __TIM_HandleTypeDef *htim);                   /*!< TIM 触发事件回调                                        */
+  void (* TriggerHalfCpltCallback)(struct __TIM_HandleTypeDef *htim);           /*!< TIM 触发 DMA 半传输完成回调                             */
+  void (* IC_CaptureCallback)(struct __TIM_HandleTypeDef *htim);                /*!< TIM 输入捕获回调                                        */
+  void (* IC_CaptureHalfCpltCallback)(struct __TIM_HandleTypeDef *htim);        /*!< TIM 输入捕获 DMA 半传输完成回调                         */
+  void (* OC_DelayElapsedCallback)(struct __TIM_HandleTypeDef *htim);           /*!< TIM 输出比较匹配回调                                    */
+  void (* PWM_PulseFinishedCallback)(struct __TIM_HandleTypeDef *htim);         /*!< TIM PWM 脉冲完成回调                                    */
+  void (* PWM_PulseFinishedHalfCpltCallback)(struct __TIM_HandleTypeDef *htim); /*!< TIM PWM DMA 半传输完成回调                              */
+  void (* ErrorCallback)(struct __TIM_HandleTypeDef *htim);                     /*!< TIM 错误回调                                            */
+  void (* CommutationCallback)(struct __TIM_HandleTypeDef *htim);               /*!< TIM 换相事件回调                                        */
+  void (* CommutationHalfCpltCallback)(struct __TIM_HandleTypeDef *htim);       /*!< TIM 换相 DMA 半传输完成回调                             */
+  void (* BreakCallback)(struct __TIM_HandleTypeDef *htim);                     /*!< TIM 刹车事件回调                                        */
 #endif /* USE_HAL_TIM_REGISTER_CALLBACKS */
 } TIM_HandleTypeDef;
 
 #if (USE_HAL_TIM_REGISTER_CALLBACKS == 1)
 /**
-  * @brief  HAL TIM Callback ID enumeration definition
+  * @brief  HAL TIM 回调 ID 枚举定义
   */
 typedef enum
 {
-  HAL_TIM_BASE_MSPINIT_CB_ID              = 0x00U   /*!< TIM Base MspInit Callback ID                               */
-  , HAL_TIM_BASE_MSPDEINIT_CB_ID          = 0x01U   /*!< TIM Base MspDeInit Callback ID                             */
-  , HAL_TIM_IC_MSPINIT_CB_ID              = 0x02U   /*!< TIM IC MspInit Callback ID                                 */
-  , HAL_TIM_IC_MSPDEINIT_CB_ID            = 0x03U   /*!< TIM IC MspDeInit Callback ID                               */
-  , HAL_TIM_OC_MSPINIT_CB_ID              = 0x04U   /*!< TIM OC MspInit Callback ID                                 */
-  , HAL_TIM_OC_MSPDEINIT_CB_ID            = 0x05U   /*!< TIM OC MspDeInit Callback ID                               */
-  , HAL_TIM_PWM_MSPINIT_CB_ID             = 0x06U   /*!< TIM PWM MspInit Callback ID                                */
-  , HAL_TIM_PWM_MSPDEINIT_CB_ID           = 0x07U   /*!< TIM PWM MspDeInit Callback ID                              */
-  , HAL_TIM_ONE_PULSE_MSPINIT_CB_ID       = 0x08U   /*!< TIM One Pulse MspInit Callback ID                          */
-  , HAL_TIM_ONE_PULSE_MSPDEINIT_CB_ID     = 0x09U   /*!< TIM One Pulse MspDeInit Callback ID                        */
-  , HAL_TIM_ENCODER_MSPINIT_CB_ID         = 0x0AU   /*!< TIM Encoder MspInit Callback ID                            */
-  , HAL_TIM_ENCODER_MSPDEINIT_CB_ID       = 0x0BU   /*!< TIM Encoder MspDeInit Callback ID                          */
-  , HAL_TIM_HALL_SENSOR_MSPINIT_CB_ID     = 0x0CU   /*!< TIM Hall Sensor MspDeInit Callback ID                      */
-  , HAL_TIM_HALL_SENSOR_MSPDEINIT_CB_ID   = 0x0DU   /*!< TIM Hall Sensor MspDeInit Callback ID                      */
-  , HAL_TIM_PERIOD_ELAPSED_CB_ID          = 0x0EU   /*!< TIM Period Elapsed Callback ID                             */
-  , HAL_TIM_PERIOD_ELAPSED_HALF_CB_ID     = 0x0FU   /*!< TIM Period Elapsed half complete Callback ID               */
-  , HAL_TIM_TRIGGER_CB_ID                 = 0x10U   /*!< TIM Trigger Callback ID                                    */
-  , HAL_TIM_TRIGGER_HALF_CB_ID            = 0x11U   /*!< TIM Trigger half complete Callback ID                      */
-  , HAL_TIM_IC_CAPTURE_CB_ID              = 0x12U   /*!< TIM Input Capture Callback ID                              */
-  , HAL_TIM_IC_CAPTURE_HALF_CB_ID         = 0x13U   /*!< TIM Input Capture half complete Callback ID                */
-  , HAL_TIM_OC_DELAY_ELAPSED_CB_ID        = 0x14U   /*!< TIM Output Compare Delay Elapsed Callback ID               */
-  , HAL_TIM_PWM_PULSE_FINISHED_CB_ID      = 0x15U   /*!< TIM PWM Pulse Finished Callback ID                         */
-  , HAL_TIM_PWM_PULSE_FINISHED_HALF_CB_ID = 0x16U   /*!< TIM PWM Pulse Finished half complete Callback ID           */
-  , HAL_TIM_ERROR_CB_ID                   = 0x17U   /*!< TIM Error Callback ID                                      */
-  , HAL_TIM_COMMUTATION_CB_ID             = 0x18U   /*!< TIM Commutation Callback ID                                */
-  , HAL_TIM_COMMUTATION_HALF_CB_ID        = 0x19U   /*!< TIM Commutation half complete Callback ID                  */
-  , HAL_TIM_BREAK_CB_ID                   = 0x1AU   /*!< TIM Break Callback ID                                      */
+  HAL_TIM_BASE_MSPINIT_CB_ID              = 0x00U   /*!< TIM 时基 MspInit 回调 ID         */
+  , HAL_TIM_BASE_MSPDEINIT_CB_ID          = 0x01U   /*!< TIM 时基 MspDeInit 回调 ID       */
+  , HAL_TIM_IC_MSPINIT_CB_ID              = 0x02U   /*!< TIM 输入捕获 MspInit 回调 ID     */
+  , HAL_TIM_IC_MSPDEINIT_CB_ID            = 0x03U   /*!< TIM 输入捕获 MspDeInit 回调 ID   */
+  , HAL_TIM_OC_MSPINIT_CB_ID              = 0x04U   /*!< TIM 输出比较 MspInit 回调 ID     */
+  , HAL_TIM_OC_MSPDEINIT_CB_ID            = 0x05U   /*!< TIM 输出比较 MspDeInit 回调 ID   */
+  , HAL_TIM_PWM_MSPINIT_CB_ID             = 0x06U   /*!< TIM PWM MspInit 回调 ID          */
+  , HAL_TIM_PWM_MSPDEINIT_CB_ID           = 0x07U   /*!< TIM PWM MspDeInit 回调 ID        */
+  , HAL_TIM_ONE_PULSE_MSPINIT_CB_ID       = 0x08U   /*!< TIM 单脉冲 MspInit 回调 ID       */
+  , HAL_TIM_ONE_PULSE_MSPDEINIT_CB_ID     = 0x09U   /*!< TIM 单脉冲 MspDeInit 回调 ID     */
+  , HAL_TIM_ENCODER_MSPINIT_CB_ID         = 0x0AU   /*!< TIM 编码器 MspInit 回调 ID       */
+  , HAL_TIM_ENCODER_MSPDEINIT_CB_ID       = 0x0BU   /*!< TIM 编码器 MspDeInit 回调 ID     */
+  , HAL_TIM_HALL_SENSOR_MSPINIT_CB_ID     = 0x0CU   /*!< TIM 霍尔传感器 MspInit 回调 ID   */
+  , HAL_TIM_HALL_SENSOR_MSPDEINIT_CB_ID   = 0x0DU   /*!< TIM 霍尔传感器 MspDeInit 回调 ID */
+  , HAL_TIM_PERIOD_ELAPSED_CB_ID          = 0x0EU   /*!< TIM 周期溢出回调 ID              */
+  , HAL_TIM_PERIOD_ELAPSED_HALF_CB_ID     = 0x0FU   /*!< TIM 更新 DMA 半完成回调 ID       */
+  , HAL_TIM_TRIGGER_CB_ID                 = 0x10U   /*!< TIM 触发事件回调 ID              */
+  , HAL_TIM_TRIGGER_HALF_CB_ID            = 0x11U   /*!< TIM 触发 DMA 半完成回调 ID       */
+  , HAL_TIM_IC_CAPTURE_CB_ID              = 0x12U   /*!< TIM 输入捕获回调 ID              */
+  , HAL_TIM_IC_CAPTURE_HALF_CB_ID         = 0x13U   /*!< TIM 输入捕获 DMA 半完成回调 ID   */
+  , HAL_TIM_OC_DELAY_ELAPSED_CB_ID        = 0x14U   /*!< TIM 输出比较匹配回调 ID          */
+  , HAL_TIM_PWM_PULSE_FINISHED_CB_ID      = 0x15U   /*!< TIM PWM 脉冲完成回调 ID          */
+  , HAL_TIM_PWM_PULSE_FINISHED_HALF_CB_ID = 0x16U   /*!< TIM PWM DMA 半完成回调 ID        */
+  , HAL_TIM_ERROR_CB_ID                   = 0x17U   /*!< TIM 错误回调 ID                  */
+  , HAL_TIM_COMMUTATION_CB_ID             = 0x18U   /*!< TIM 换相回调 ID                  */
+  , HAL_TIM_COMMUTATION_HALF_CB_ID        = 0x19U   /*!< TIM 换相 DMA 半完成回调 ID       */
+  , HAL_TIM_BREAK_CB_ID                   = 0x1AU   /*!< TIM 刹车回调 ID                  */
 } HAL_TIM_CallbackIDTypeDef;
 
 /**
-  * @brief  HAL TIM Callback pointer definition
+  * @brief  HAL TIM 回调函数指针定义
   */
-typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< pointer to the TIM callback function */
+typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< 指向 TIM 回调函数的指针 */
 
 #endif /* USE_HAL_TIM_REGISTER_CALLBACKS */
 
 /**
   * @}
   */
-/* End of exported types -----------------------------------------------------*/
+/* 导出类型结束 -----------------------------------------------------*/
 
-/* Exported constants --------------------------------------------------------*/
-/** @defgroup TIM_Exported_Constants TIM Exported Constants
+/* 导出常量 --------------------------------------------------------*/
+/** @defgroup TIM_Exported_Constants TIM 导出常量
   * @{
   */
 
-/** @defgroup TIM_ClearInput_Source TIM Clear Input Source
+/** @defgroup TIM_ClearInput_Source TIM 清除输入源
   * @{
   */
-#define TIM_CLEARINPUTSOURCE_NONE           0x00000000U   /*!< OCREF_CLR is disabled */
-#define TIM_CLEARINPUTSOURCE_ETR            0x00000001U   /*!< OCREF_CLR is connected to ETRF input */
+/** @brief 禁用 OCREF_CLR */
+#define TIM_CLEARINPUTSOURCE_NONE           0x00000000U
+/** @brief OCREF_CLR 连接到 ETRF 输入 */
+#define TIM_CLEARINPUTSOURCE_ETR            0x00000001U
 /**
   * @}
   */
 
-/** @defgroup TIM_DMA_Base_address TIM DMA Base Address
+/** @defgroup TIM_DMA_Base_address TIM DMA 突发传输基地址偏移
   * @{
   */
 #define TIM_DMABASE_CR1                    0x00000000U
@@ -468,543 +450,748 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< pointer to
   * @}
   */
 
-/** @defgroup TIM_Event_Source TIM Event Source
+/** @defgroup TIM_Event_Source TIM 软件事件源
   * @{
   */
-#define TIM_EVENTSOURCE_UPDATE              TIM_EGR_UG     /*!< Reinitialize the counter and generates an update of the registers */
-#define TIM_EVENTSOURCE_CC1                 TIM_EGR_CC1G   /*!< A capture/compare event is generated on channel 1 */
-#define TIM_EVENTSOURCE_CC2                 TIM_EGR_CC2G   /*!< A capture/compare event is generated on channel 2 */
-#define TIM_EVENTSOURCE_CC3                 TIM_EGR_CC3G   /*!< A capture/compare event is generated on channel 3 */
-#define TIM_EVENTSOURCE_CC4                 TIM_EGR_CC4G   /*!< A capture/compare event is generated on channel 4 */
-#define TIM_EVENTSOURCE_COM                 TIM_EGR_COMG   /*!< A commutation event is generated */
-#define TIM_EVENTSOURCE_TRIGGER             TIM_EGR_TG     /*!< A trigger event is generated */
-#define TIM_EVENTSOURCE_BREAK               TIM_EGR_BG     /*!< A break event is generated */
+/** @brief 重新初始化计数器并触发寄存器更新事件（UG） */
+#define TIM_EVENTSOURCE_UPDATE              TIM_EGR_UG
+/** @brief 在通道 1 产生捕获/比较事件 */
+#define TIM_EVENTSOURCE_CC1                 TIM_EGR_CC1G
+/** @brief 在通道 2 产生捕获/比较事件 */
+#define TIM_EVENTSOURCE_CC2                 TIM_EGR_CC2G
+/** @brief 在通道 3 产生捕获/比较事件 */
+#define TIM_EVENTSOURCE_CC3                 TIM_EGR_CC3G
+/** @brief 在通道 4 产生捕获/比较事件 */
+#define TIM_EVENTSOURCE_CC4                 TIM_EGR_CC4G
+/** @brief 产生换相事件（COM） */
+#define TIM_EVENTSOURCE_COM                 TIM_EGR_COMG
+/** @brief 产生触发事件（TG） */
+#define TIM_EVENTSOURCE_TRIGGER             TIM_EGR_TG
+/** @brief 产生刹车事件（BG） */
+#define TIM_EVENTSOURCE_BREAK               TIM_EGR_BG
 /**
   * @}
   */
 
-/** @defgroup TIM_Input_Channel_Polarity TIM Input Channel polarity
+/** @defgroup TIM_Input_Channel_Polarity TIM 输入通道极性
   * @{
   */
-#define  TIM_INPUTCHANNELPOLARITY_RISING      0x00000000U                       /*!< Polarity for TIx source */
-#define  TIM_INPUTCHANNELPOLARITY_FALLING     TIM_CCER_CC1P                     /*!< Polarity for TIx source */
-#define  TIM_INPUTCHANNELPOLARITY_BOTHEDGE    (TIM_CCER_CC1P | TIM_CCER_CC1NP)  /*!< Polarity for TIx source */
+/** @brief TIx 上升沿有效 */
+#define  TIM_INPUTCHANNELPOLARITY_RISING      0x00000000U
+/** @brief TIx 下降沿有效 */
+#define  TIM_INPUTCHANNELPOLARITY_FALLING     TIM_CCER_CC1P
+/** @brief TIx 双边沿有效 */
+#define  TIM_INPUTCHANNELPOLARITY_BOTHEDGE    (TIM_CCER_CC1P | TIM_CCER_CC1NP)
 /**
   * @}
   */
 
-/** @defgroup TIM_ETR_Polarity TIM ETR Polarity
+/** @defgroup TIM_ETR_Polarity TIM ETR 外部触发极性
   * @{
   */
-#define TIM_ETRPOLARITY_INVERTED              TIM_SMCR_ETP                      /*!< Polarity for ETR source */
-#define TIM_ETRPOLARITY_NONINVERTED           0x00000000U                       /*!< Polarity for ETR source */
+/** @brief ETR 反相（低电平或下降沿有效） */
+#define TIM_ETRPOLARITY_INVERTED              TIM_SMCR_ETP
+/** @brief ETR 不反相（高电平或上升沿有效） */
+#define TIM_ETRPOLARITY_NONINVERTED           0x00000000U
 /**
   * @}
   */
 
-/** @defgroup TIM_ETR_Prescaler TIM ETR Prescaler
+/** @defgroup TIM_ETR_Prescaler TIM ETR 外部触发预分频
   * @{
   */
-#define TIM_ETRPRESCALER_DIV1                 0x00000000U                       /*!< No prescaler is used */
-#define TIM_ETRPRESCALER_DIV2                 TIM_SMCR_ETPS_0                   /*!< ETR input source is divided by 2 */
-#define TIM_ETRPRESCALER_DIV4                 TIM_SMCR_ETPS_1                   /*!< ETR input source is divided by 4 */
-#define TIM_ETRPRESCALER_DIV8                 TIM_SMCR_ETPS                     /*!< ETR input source is divided by 8 */
+/** @brief 不分频 */
+#define TIM_ETRPRESCALER_DIV1                 0x00000000U
+/** @brief ETR 输入 2 分频 */
+#define TIM_ETRPRESCALER_DIV2                 TIM_SMCR_ETPS_0
+/** @brief ETR 输入 4 分频 */
+#define TIM_ETRPRESCALER_DIV4                 TIM_SMCR_ETPS_1
+/** @brief ETR 输入 8 分频 */
+#define TIM_ETRPRESCALER_DIV8                 TIM_SMCR_ETPS
 /**
   * @}
   */
 
-/** @defgroup TIM_Counter_Mode TIM Counter Mode
+/** @defgroup TIM_Counter_Mode TIM 计数模式
   * @{
   */
-#define TIM_COUNTERMODE_UP                 0x00000000U                          /*!< Counter used as up-counter   */
-#define TIM_COUNTERMODE_DOWN               TIM_CR1_DIR                          /*!< Counter used as down-counter */
-#define TIM_COUNTERMODE_CENTERALIGNED1     TIM_CR1_CMS_0                        /*!< Center-aligned mode 1        */
-#define TIM_COUNTERMODE_CENTERALIGNED2     TIM_CR1_CMS_1                        /*!< Center-aligned mode 2        */
-#define TIM_COUNTERMODE_CENTERALIGNED3     TIM_CR1_CMS                          /*!< Center-aligned mode 3        */
+/** @brief 向上计数模式 */
+#define TIM_COUNTERMODE_UP                 0x00000000U
+/** @brief 向下计数模式 */
+#define TIM_COUNTERMODE_DOWN               TIM_CR1_DIR
+/** @brief 中心对齐模式 1（向下计数时置位比较中断标志） */
+#define TIM_COUNTERMODE_CENTERALIGNED1     TIM_CR1_CMS_0
+/** @brief 中心对齐模式 2（向上计数时置位比较中断标志） */
+#define TIM_COUNTERMODE_CENTERALIGNED2     TIM_CR1_CMS_1
+/** @brief 中心对齐模式 3（向上和向下计数时均置位比较中断标志） */
+#define TIM_COUNTERMODE_CENTERALIGNED3     TIM_CR1_CMS
 /**
   * @}
   */
 
-/** @defgroup TIM_ClockDivision TIM Clock Division
+/** @defgroup TIM_ClockDivision TIM 时钟分频因子
   * @{
   */
-#define TIM_CLOCKDIVISION_DIV1             0x00000000U                          /*!< Clock division: tDTS=tCK_INT   */
-#define TIM_CLOCKDIVISION_DIV2             TIM_CR1_CKD_0                        /*!< Clock division: tDTS=2*tCK_INT */
-#define TIM_CLOCKDIVISION_DIV4             TIM_CR1_CKD_1                        /*!< Clock division: tDTS=4*tCK_INT */
+/** @brief tDTS = tCK_INT */
+#define TIM_CLOCKDIVISION_DIV1             0x00000000U
+/** @brief tDTS = 2 * tCK_INT */
+#define TIM_CLOCKDIVISION_DIV2             TIM_CR1_CKD_0
+/** @brief tDTS = 4 * tCK_INT */
+#define TIM_CLOCKDIVISION_DIV4             TIM_CR1_CKD_1
 /**
   * @}
   */
 
-/** @defgroup TIM_Output_Compare_State TIM Output Compare State
+/** @defgroup TIM_Output_Compare_State TIM 输出比较使能状态
   * @{
   */
-#define TIM_OUTPUTSTATE_DISABLE            0x00000000U                          /*!< Capture/Compare 1 output disabled */
-#define TIM_OUTPUTSTATE_ENABLE             TIM_CCER_CC1E                        /*!< Capture/Compare 1 output enabled */
+/** @brief 禁用捕获/比较主输出通道 */
+#define TIM_OUTPUTSTATE_DISABLE            0x00000000U
+/** @brief 使能捕获/比较主输出通道 */
+#define TIM_OUTPUTSTATE_ENABLE             TIM_CCER_CC1E
 /**
   * @}
   */
 
-/** @defgroup TIM_AutoReloadPreload TIM Auto-Reload Preload
+/** @defgroup TIM_AutoReloadPreload TIM 自动重装载预装载
   * @{
   */
-#define TIM_AUTORELOAD_PRELOAD_DISABLE                0x00000000U               /*!< TIMx_ARR register is not buffered */
-#define TIM_AUTORELOAD_PRELOAD_ENABLE                 TIM_CR1_ARPE              /*!< TIMx_ARR register is buffered */
+/** @brief 禁用 ARR 缓冲（写入 ARR 立即生效） */
+#define TIM_AUTORELOAD_PRELOAD_DISABLE                0x00000000U
+/** @brief 使能 ARR 缓冲（写入 ARR 在下一次更新事件生效） */
+#define TIM_AUTORELOAD_PRELOAD_ENABLE                 TIM_CR1_ARPE
 
 /**
   * @}
   */
 
-/** @defgroup TIM_Output_Fast_State TIM Output Fast State
+/** @defgroup TIM_Output_Fast_State TIM 输出比较快速模式
   * @{
   */
-#define TIM_OCFAST_DISABLE                 0x00000000U                          /*!< Output Compare fast disable */
-#define TIM_OCFAST_ENABLE                  TIM_CCMR1_OC1FE                      /*!< Output Compare fast enable  */
+/** @brief 禁用输出比较快速模式 */
+#define TIM_OCFAST_DISABLE                 0x00000000U
+/** @brief 使能输出比较快速模式 */
+#define TIM_OCFAST_ENABLE                  TIM_CCMR1_OC1FE
 /**
   * @}
   */
 
-/** @defgroup TIM_Output_Compare_N_State TIM Complementary Output Compare State
+/** @defgroup TIM_Output_Compare_N_State TIM 互补输出比较状态
   * @{
   */
-#define TIM_OUTPUTNSTATE_DISABLE           0x00000000U                          /*!< OCxN is disabled  */
-#define TIM_OUTPUTNSTATE_ENABLE            TIM_CCER_CC1NE                       /*!< OCxN is enabled   */
+/** @brief 禁用互补输出通道 OCxN */
+#define TIM_OUTPUTNSTATE_DISABLE           0x00000000U
+/** @brief 使能互补输出通道 OCxN */
+#define TIM_OUTPUTNSTATE_ENABLE            TIM_CCER_CC1NE
 /**
   * @}
   */
 
-/** @defgroup TIM_Output_Compare_Polarity TIM Output Compare Polarity
+/** @defgroup TIM_Output_Compare_Polarity TIM 主输出比较极性
   * @{
   */
-#define TIM_OCPOLARITY_HIGH                0x00000000U                          /*!< Capture/Compare output polarity  */
-#define TIM_OCPOLARITY_LOW                 TIM_CCER_CC1P                        /*!< Capture/Compare output polarity  */
+/** @brief 输出高电平有效 */
+#define TIM_OCPOLARITY_HIGH                0x00000000U
+/** @brief 输出低电平有效 */
+#define TIM_OCPOLARITY_LOW                 TIM_CCER_CC1P
 /**
   * @}
   */
 
-/** @defgroup TIM_Output_Compare_N_Polarity TIM Complementary Output Compare Polarity
+/** @defgroup TIM_Output_Compare_N_Polarity TIM 互补输出比较极性
   * @{
   */
-#define TIM_OCNPOLARITY_HIGH               0x00000000U                          /*!< Capture/Compare complementary output polarity */
-#define TIM_OCNPOLARITY_LOW                TIM_CCER_CC1NP                       /*!< Capture/Compare complementary output polarity */
+/** @brief 互补输出高电平有效 */
+#define TIM_OCNPOLARITY_HIGH               0x00000000U
+/** @brief 互补输出低电平有效 */
+#define TIM_OCNPOLARITY_LOW                TIM_CCER_CC1NP
 /**
   * @}
   */
 
-/** @defgroup TIM_Output_Compare_Idle_State TIM Output Compare Idle State
+/** @defgroup TIM_Output_Compare_Idle_State TIM 主输出空闲状态
   * @{
   */
-#define TIM_OCIDLESTATE_SET                TIM_CR2_OIS1                         /*!< Output Idle state: OCx=1 when MOE=0 */
-#define TIM_OCIDLESTATE_RESET              0x00000000U                          /*!< Output Idle state: OCx=0 when MOE=0 */
+/** @brief 空闲状态（MOE=0）：OCx = 1 */
+#define TIM_OCIDLESTATE_SET                TIM_CR2_OIS1
+/** @brief 空闲状态（MOE=0）：OCx = 0 */
+#define TIM_OCIDLESTATE_RESET              0x00000000U
 /**
   * @}
   */
 
-/** @defgroup TIM_Output_Compare_N_Idle_State TIM Complementary Output Compare Idle State
+/** @defgroup TIM_Output_Compare_N_Idle_State TIM 互补输出空闲状态
   * @{
   */
-#define TIM_OCNIDLESTATE_SET               TIM_CR2_OIS1N                        /*!< Complementary output Idle state: OCxN=1 when MOE=0 */
-#define TIM_OCNIDLESTATE_RESET             0x00000000U                          /*!< Complementary output Idle state: OCxN=0 when MOE=0 */
+/** @brief 空闲状态（MOE=0）：OCxN = 1 */
+#define TIM_OCNIDLESTATE_SET               TIM_CR2_OIS1N
+/** @brief 空闲状态（MOE=0）：OCxN = 0 */
+#define TIM_OCNIDLESTATE_RESET             0x00000000U
 /**
   * @}
   */
 
-/** @defgroup TIM_Input_Capture_Polarity TIM Input Capture Polarity
+/** @defgroup TIM_Input_Capture_Polarity TIM 输入捕获极性
   * @{
   */
-#define  TIM_ICPOLARITY_RISING             TIM_INPUTCHANNELPOLARITY_RISING      /*!< Capture triggered by rising edge on timer input                  */
-#define  TIM_ICPOLARITY_FALLING            TIM_INPUTCHANNELPOLARITY_FALLING     /*!< Capture triggered by falling edge on timer input                 */
-#define  TIM_ICPOLARITY_BOTHEDGE           TIM_INPUTCHANNELPOLARITY_BOTHEDGE    /*!< Capture triggered by both rising and falling edges on timer input*/
+/** @brief 上升沿触发捕获 */
+#define  TIM_ICPOLARITY_RISING             TIM_INPUTCHANNELPOLARITY_RISING
+/** @brief 下降沿触发捕获 */
+#define  TIM_ICPOLARITY_FALLING            TIM_INPUTCHANNELPOLARITY_FALLING
+/** @brief 上升沿与下降沿均触发捕获 */
+#define  TIM_ICPOLARITY_BOTHEDGE           TIM_INPUTCHANNELPOLARITY_BOTHEDGE
 /**
   * @}
   */
 
-/** @defgroup TIM_Encoder_Input_Polarity TIM Encoder Input Polarity
+/** @defgroup TIM_Encoder_Input_Polarity TIM 编码器输入极性
   * @{
   */
-#define  TIM_ENCODERINPUTPOLARITY_RISING   TIM_INPUTCHANNELPOLARITY_RISING      /*!< Encoder input with rising edge polarity  */
-#define  TIM_ENCODERINPUTPOLARITY_FALLING  TIM_INPUTCHANNELPOLARITY_FALLING     /*!< Encoder input with falling edge polarity */
+/** @brief 编码器输入上升沿（不反相） */
+#define  TIM_ENCODERINPUTPOLARITY_RISING   TIM_INPUTCHANNELPOLARITY_RISING
+/** @brief 编码器输入下降沿（反相） */
+#define  TIM_ENCODERINPUTPOLARITY_FALLING  TIM_INPUTCHANNELPOLARITY_FALLING
 /**
   * @}
   */
 
-/** @defgroup TIM_Input_Capture_Selection TIM Input Capture Selection
+/** @defgroup TIM_Input_Capture_Selection TIM 输入捕获通道映射
   * @{
   */
-#define TIM_ICSELECTION_DIRECTTI           TIM_CCMR1_CC1S_0                     /*!< TIM Input 1, 2, 3 or 4 is selected to be connected to IC1, IC2, IC3 or IC4, respectively */
-#define TIM_ICSELECTION_INDIRECTTI         TIM_CCMR1_CC1S_1                     /*!< TIM Input 1, 2, 3 or 4 is selected to be connected to IC2, IC1, IC4 or IC3, respectively */
-#define TIM_ICSELECTION_TRC                TIM_CCMR1_CC1S                       /*!< TIM Input 1, 2, 3 or 4 is selected to be connected to TRC */
+/** @brief 直连：TI1/TI2/TI3/TI4 分别映射到 IC1/IC2/IC3/IC4 */
+#define TIM_ICSELECTION_DIRECTTI           TIM_CCMR1_CC1S_0
+/** @brief 交叉：TI1/TI2/TI3/TI4 分别映射到 IC2/IC1/IC4/IC3（常用于 PWM 输入模式测频测占空比） */
+#define TIM_ICSELECTION_INDIRECTTI         TIM_CCMR1_CC1S_1
+/** @brief 映射到内部触发 TRC */
+#define TIM_ICSELECTION_TRC                TIM_CCMR1_CC1S
 /**
   * @}
   */
 
-/** @defgroup TIM_Input_Capture_Prescaler TIM Input Capture Prescaler
+/** @defgroup TIM_Input_Capture_Prescaler TIM 输入捕获预分频
   * @{
   */
-#define TIM_ICPSC_DIV1                     0x00000000U                          /*!< Capture performed each time an edge is detected on the capture input */
-#define TIM_ICPSC_DIV2                     TIM_CCMR1_IC1PSC_0                   /*!< Capture performed once every 2 events                                */
-#define TIM_ICPSC_DIV4                     TIM_CCMR1_IC1PSC_1                   /*!< Capture performed once every 4 events                                */
-#define TIM_ICPSC_DIV8                     TIM_CCMR1_IC1PSC                     /*!< Capture performed once every 8 events                                */
+/** @brief 每个有效边沿都执行捕获 */
+#define TIM_ICPSC_DIV1                     0x00000000U
+/** @brief 每 2 个有效事件捕获一次 */
+#define TIM_ICPSC_DIV2                     TIM_CCMR1_IC1PSC_0
+/** @brief 每 4 个有效事件捕获一次 */
+#define TIM_ICPSC_DIV4                     TIM_CCMR1_IC1PSC_1
+/** @brief 每 8 个有效事件捕获一次 */
+#define TIM_ICPSC_DIV8                     TIM_CCMR1_IC1PSC
 /**
   * @}
   */
 
-/** @defgroup TIM_One_Pulse_Mode TIM One Pulse Mode
+/** @defgroup TIM_One_Pulse_Mode TIM 单脉冲模式
   * @{
   */
-#define TIM_OPMODE_SINGLE                  TIM_CR1_OPM                          /*!< Counter stops counting at the next update event */
-#define TIM_OPMODE_REPETITIVE              0x00000000U                          /*!< Counter is not stopped at update event          */
+/** @brief 单次模式：在下一次更新事件时停止计数 */
+#define TIM_OPMODE_SINGLE                  TIM_CR1_OPM
+/** @brief 重复模式：更新事件时不停止计数 */
+#define TIM_OPMODE_REPETITIVE              0x00000000U
 /**
   * @}
   */
 
-/** @defgroup TIM_Encoder_Mode TIM Encoder Mode
+/** @defgroup TIM_Encoder_Mode TIM 编码器模式
   * @{
   */
-#define TIM_ENCODERMODE_TI1                      TIM_SMCR_SMS_0                                                      /*!< Quadrature encoder mode 1, x2 mode, counts up/down on TI1FP1 edge depending on TI2FP2 level  */
-#define TIM_ENCODERMODE_TI2                      TIM_SMCR_SMS_1                                                      /*!< Quadrature encoder mode 2, x2 mode, counts up/down on TI2FP2 edge depending on TI1FP1 level. */
-#define TIM_ENCODERMODE_TI12                     (TIM_SMCR_SMS_1 | TIM_SMCR_SMS_0)                                   /*!< Quadrature encoder mode 3, x4 mode, counts up/down on both TI1FP1 and TI2FP2 edges depending on the level of the other input. */
+/** @brief 正交编码器模式 1（2 倍频）：仅在 TI1FP1 边沿依据 TI2FP2 电平加/减计数 */
+#define TIM_ENCODERMODE_TI1                      TIM_SMCR_SMS_0
+/** @brief 正交编码器模式 2（2 倍频）：仅在 TI2FP2 边沿依据 TI1FP1 电平加/减计数 */
+#define TIM_ENCODERMODE_TI2                      TIM_SMCR_SMS_1
+/** @brief 正交编码器模式 3（4 倍频）：在 TI1FP1 和 TI2FP2 双边沿依据另一路电平加/减计数 */
+#define TIM_ENCODERMODE_TI12                     (TIM_SMCR_SMS_1 | TIM_SMCR_SMS_0)
 /**
   * @}
   */
 
-/** @defgroup TIM_Interrupt_definition TIM interrupt Definition
+/** @defgroup TIM_Interrupt_definition TIM 中断定义
   * @{
   */
-#define TIM_IT_UPDATE                      TIM_DIER_UIE                         /*!< Update interrupt            */
-#define TIM_IT_CC1                         TIM_DIER_CC1IE                       /*!< Capture/Compare 1 interrupt */
-#define TIM_IT_CC2                         TIM_DIER_CC2IE                       /*!< Capture/Compare 2 interrupt */
-#define TIM_IT_CC3                         TIM_DIER_CC3IE                       /*!< Capture/Compare 3 interrupt */
-#define TIM_IT_CC4                         TIM_DIER_CC4IE                       /*!< Capture/Compare 4 interrupt */
-#define TIM_IT_COM                         TIM_DIER_COMIE                       /*!< Commutation interrupt       */
-#define TIM_IT_TRIGGER                     TIM_DIER_TIE                         /*!< Trigger interrupt           */
-#define TIM_IT_BREAK                       TIM_DIER_BIE                         /*!< Break interrupt             */
+/** @brief 更新中断 */
+#define TIM_IT_UPDATE                      TIM_DIER_UIE
+/** @brief 捕获/比较 1 中断 */
+#define TIM_IT_CC1                         TIM_DIER_CC1IE
+/** @brief 捕获/比较 2 中断 */
+#define TIM_IT_CC2                         TIM_DIER_CC2IE
+/** @brief 捕获/比较 3 中断 */
+#define TIM_IT_CC3                         TIM_DIER_CC3IE
+/** @brief 捕获/比较 4 中断 */
+#define TIM_IT_CC4                         TIM_DIER_CC4IE
+/** @brief 换相中断 */
+#define TIM_IT_COM                         TIM_DIER_COMIE
+/** @brief 触发中断 */
+#define TIM_IT_TRIGGER                     TIM_DIER_TIE
+/** @brief 刹车中断 */
+#define TIM_IT_BREAK                       TIM_DIER_BIE
 /**
   * @}
   */
 
-/** @defgroup TIM_Commutation_Source  TIM Commutation Source
+/** @defgroup TIM_Commutation_Source  TIM 换相源
   * @{
   */
-#define TIM_COMMUTATION_TRGI              TIM_CR2_CCUS                          /*!< When Capture/compare control bits are preloaded, they are updated by setting the COMG bit or when an rising edge occurs on trigger input */
-#define TIM_COMMUTATION_SOFTWARE          0x00000000U                           /*!< When Capture/compare control bits are preloaded, they are updated by setting the COMG bit */
+/** @brief 预装载的捕获/比较控制位在置位 COMG 或 TRGI 上升沿时更新 */
+#define TIM_COMMUTATION_TRGI              TIM_CR2_CCUS
+/** @brief 预装载的捕获/比较控制位仅在软件置位 COMG 时更新 */
+#define TIM_COMMUTATION_SOFTWARE          0x00000000U
 /**
   * @}
   */
 
-/** @defgroup TIM_DMA_sources TIM DMA Sources
+/** @defgroup TIM_DMA_sources TIM DMA 请求源
   * @{
   */
-#define TIM_DMA_UPDATE                     TIM_DIER_UDE                         /*!< DMA request is triggered by the update event */
-#define TIM_DMA_CC1                        TIM_DIER_CC1DE                       /*!< DMA request is triggered by the capture/compare macth 1 event */
-#define TIM_DMA_CC2                        TIM_DIER_CC2DE                       /*!< DMA request is triggered by the capture/compare macth 2 event event */
-#define TIM_DMA_CC3                        TIM_DIER_CC3DE                       /*!< DMA request is triggered by the capture/compare macth 3 event event */
-#define TIM_DMA_CC4                        TIM_DIER_CC4DE                       /*!< DMA request is triggered by the capture/compare macth 4 event event */
-#define TIM_DMA_COM                        TIM_DIER_COMDE                       /*!< DMA request is triggered by the commutation event */
-#define TIM_DMA_TRIGGER                    TIM_DIER_TDE                         /*!< DMA request is triggered by the trigger event */
+/** @brief 更新事件触发 DMA 请求 */
+#define TIM_DMA_UPDATE                     TIM_DIER_UDE
+/** @brief 捕获/比较 1 事件触发 DMA 请求 */
+#define TIM_DMA_CC1                        TIM_DIER_CC1DE
+/** @brief 捕获/比较 2 事件触发 DMA 请求 */
+#define TIM_DMA_CC2                        TIM_DIER_CC2DE
+/** @brief 捕获/比较 3 事件触发 DMA 请求 */
+#define TIM_DMA_CC3                        TIM_DIER_CC3DE
+/** @brief 捕获/比较 4 事件触发 DMA 请求 */
+#define TIM_DMA_CC4                        TIM_DIER_CC4DE
+/** @brief 换相事件触发 DMA 请求 */
+#define TIM_DMA_COM                        TIM_DIER_COMDE
+/** @brief 触发事件触发 DMA 请求 */
+#define TIM_DMA_TRIGGER                    TIM_DIER_TDE
 /**
   * @}
   */
 
-/** @defgroup TIM_CC_DMA_Request CCx DMA request selection
+/** @defgroup TIM_CC_DMA_Request CCx DMA 请求触发源选择
   * @{
   */
-#define TIM_CCDMAREQUEST_CC                 0x00000000U                         /*!< CCx DMA request sent when capture or compare match event occurs */
-#define TIM_CCDMAREQUEST_UPDATE             TIM_CR2_CCDS                        /*!< CCx DMA requests sent when update event occurs */
+/** @brief 捕获或比较匹配事件发生时发出 CCx DMA 请求 */
+#define TIM_CCDMAREQUEST_CC                 0x00000000U
+/** @brief 更新事件发生时发出 CCx DMA 请求 */
+#define TIM_CCDMAREQUEST_UPDATE             TIM_CR2_CCDS
 /**
   * @}
   */
 
-/** @defgroup TIM_Flag_definition TIM Flag Definition
+/** @defgroup TIM_Flag_definition TIM 标志位定义
   * @{
   */
-#define TIM_FLAG_UPDATE                    TIM_SR_UIF                           /*!< Update interrupt flag         */
-#define TIM_FLAG_CC1                       TIM_SR_CC1IF                         /*!< Capture/Compare 1 interrupt flag */
-#define TIM_FLAG_CC2                       TIM_SR_CC2IF                         /*!< Capture/Compare 2 interrupt flag */
-#define TIM_FLAG_CC3                       TIM_SR_CC3IF                         /*!< Capture/Compare 3 interrupt flag */
-#define TIM_FLAG_CC4                       TIM_SR_CC4IF                         /*!< Capture/Compare 4 interrupt flag */
-#define TIM_FLAG_COM                       TIM_SR_COMIF                         /*!< Commutation interrupt flag    */
-#define TIM_FLAG_TRIGGER                   TIM_SR_TIF                           /*!< Trigger interrupt flag        */
-#define TIM_FLAG_BREAK                     TIM_SR_BIF                           /*!< Break interrupt flag          */
-#define TIM_FLAG_CC1OF                     TIM_SR_CC1OF                         /*!< Capture 1 overcapture flag    */
-#define TIM_FLAG_CC2OF                     TIM_SR_CC2OF                         /*!< Capture 2 overcapture flag    */
-#define TIM_FLAG_CC3OF                     TIM_SR_CC3OF                         /*!< Capture 3 overcapture flag    */
-#define TIM_FLAG_CC4OF                     TIM_SR_CC4OF                         /*!< Capture 4 overcapture flag    */
+/** @brief 更新中断标志 */
+#define TIM_FLAG_UPDATE                    TIM_SR_UIF
+/** @brief 捕获/比较 1 中断标志 */
+#define TIM_FLAG_CC1                       TIM_SR_CC1IF
+/** @brief 捕获/比较 2 中断标志 */
+#define TIM_FLAG_CC2                       TIM_SR_CC2IF
+/** @brief 捕获/比较 3 中断标志 */
+#define TIM_FLAG_CC3                       TIM_SR_CC3IF
+/** @brief 捕获/比较 4 中断标志 */
+#define TIM_FLAG_CC4                       TIM_SR_CC4IF
+/** @brief 换相中断标志 */
+#define TIM_FLAG_COM                       TIM_SR_COMIF
+/** @brief 触发中断标志 */
+#define TIM_FLAG_TRIGGER                   TIM_SR_TIF
+/** @brief 刹车中断标志 */
+#define TIM_FLAG_BREAK                     TIM_SR_BIF
+/** @brief 捕获 1 重复捕获（过捕获）标志 */
+#define TIM_FLAG_CC1OF                     TIM_SR_CC1OF
+/** @brief 捕获 2 重复捕获（过捕获）标志 */
+#define TIM_FLAG_CC2OF                     TIM_SR_CC2OF
+/** @brief 捕获 3 重复捕获（过捕获）标志 */
+#define TIM_FLAG_CC3OF                     TIM_SR_CC3OF
+/** @brief 捕获 4 重复捕获（过捕获）标志 */
+#define TIM_FLAG_CC4OF                     TIM_SR_CC4OF
 /**
   * @}
   */
 
-/** @defgroup TIM_Channel TIM Channel
+/** @defgroup TIM_Channel TIM 通道编号
   * @{
   */
-#define TIM_CHANNEL_1                      0x00000000U                          /*!< Capture/compare channel 1 identifier      */
-#define TIM_CHANNEL_2                      0x00000004U                          /*!< Capture/compare channel 2 identifier      */
-#define TIM_CHANNEL_3                      0x00000008U                          /*!< Capture/compare channel 3 identifier      */
-#define TIM_CHANNEL_4                      0x0000000CU                          /*!< Capture/compare channel 4 identifier      */
-#define TIM_CHANNEL_ALL                    0x0000003CU                          /*!< Global Capture/compare channel identifier  */
+/** @brief 捕获/比较通道 1 */
+#define TIM_CHANNEL_1                      0x00000000U
+/** @brief 捕获/比较通道 2 */
+#define TIM_CHANNEL_2                      0x00000004U
+/** @brief 捕获/比较通道 3 */
+#define TIM_CHANNEL_3                      0x00000008U
+/** @brief 捕获/比较通道 4 */
+#define TIM_CHANNEL_4                      0x0000000CU
+/** @brief 全部捕获/比较通道 */
+#define TIM_CHANNEL_ALL                    0x0000003CU
 /**
   * @}
   */
 
-/** @defgroup TIM_Clock_Source TIM Clock Source
+/** @defgroup TIM_Clock_Source TIM 时钟源
   * @{
   */
-#define TIM_CLOCKSOURCE_INTERNAL    TIM_SMCR_ETPS_0      /*!< Internal clock source                                 */
-#define TIM_CLOCKSOURCE_ETRMODE1    TIM_TS_ETRF          /*!< External clock source mode 1 (ETRF)                   */
-#define TIM_CLOCKSOURCE_ETRMODE2    TIM_SMCR_ETPS_1      /*!< External clock source mode 2                          */
-#define TIM_CLOCKSOURCE_TI1ED       TIM_TS_TI1F_ED       /*!< External clock source mode 1 (TTI1FP1 + edge detect.) */
-#define TIM_CLOCKSOURCE_TI1         TIM_TS_TI1FP1        /*!< External clock source mode 1 (TTI1FP1)                */
-#define TIM_CLOCKSOURCE_TI2         TIM_TS_TI2FP2        /*!< External clock source mode 1 (TTI2FP2)                */
-#define TIM_CLOCKSOURCE_ITR0        TIM_TS_ITR0          /*!< External clock source mode 1 (ITR0)                   */
-#define TIM_CLOCKSOURCE_ITR1        TIM_TS_ITR1          /*!< External clock source mode 1 (ITR1)                   */
-#define TIM_CLOCKSOURCE_ITR2        TIM_TS_ITR2          /*!< External clock source mode 1 (ITR2)                   */
-#define TIM_CLOCKSOURCE_ITR3        TIM_TS_ITR3          /*!< External clock source mode 1 (ITR3)                   */
+/** @brief 内部时钟源（APB1 定时器通常 84MHz，APB2 定时器通常 168MHz） */
+#define TIM_CLOCKSOURCE_INTERNAL    TIM_SMCR_ETPS_0
+/** @brief 外部时钟模式 1（ETRF） */
+#define TIM_CLOCKSOURCE_ETRMODE1    TIM_TS_ETRF
+/** @brief 外部时钟模式 2（ETR） */
+#define TIM_CLOCKSOURCE_ETRMODE2    TIM_SMCR_ETPS_1
+/** @brief 外部时钟模式 1（TI1F_ED 边沿检测） */
+#define TIM_CLOCKSOURCE_TI1ED       TIM_TS_TI1F_ED
+/** @brief 外部时钟模式 1（TI1FP1） */
+#define TIM_CLOCKSOURCE_TI1         TIM_TS_TI1FP1
+/** @brief 外部时钟模式 1（TI2FP2） */
+#define TIM_CLOCKSOURCE_TI2         TIM_TS_TI2FP2
+/** @brief 外部时钟模式 1（内部触发 ITR0） */
+#define TIM_CLOCKSOURCE_ITR0        TIM_TS_ITR0
+/** @brief 外部时钟模式 1（内部触发 ITR1） */
+#define TIM_CLOCKSOURCE_ITR1        TIM_TS_ITR1
+/** @brief 外部时钟模式 1（内部触发 ITR2） */
+#define TIM_CLOCKSOURCE_ITR2        TIM_TS_ITR2
+/** @brief 外部时钟模式 1（内部触发 ITR3） */
+#define TIM_CLOCKSOURCE_ITR3        TIM_TS_ITR3
 /**
   * @}
   */
 
-/** @defgroup TIM_Clock_Polarity TIM Clock Polarity
+/** @defgroup TIM_Clock_Polarity TIM 时钟极性
   * @{
   */
-#define TIM_CLOCKPOLARITY_INVERTED           TIM_ETRPOLARITY_INVERTED           /*!< Polarity for ETRx clock sources */
-#define TIM_CLOCKPOLARITY_NONINVERTED        TIM_ETRPOLARITY_NONINVERTED        /*!< Polarity for ETRx clock sources */
-#define TIM_CLOCKPOLARITY_RISING             TIM_INPUTCHANNELPOLARITY_RISING    /*!< Polarity for TIx clock sources */
-#define TIM_CLOCKPOLARITY_FALLING            TIM_INPUTCHANNELPOLARITY_FALLING   /*!< Polarity for TIx clock sources */
-#define TIM_CLOCKPOLARITY_BOTHEDGE           TIM_INPUTCHANNELPOLARITY_BOTHEDGE  /*!< Polarity for TIx clock sources */
+/** @brief ETRx 时钟源反相 */
+#define TIM_CLOCKPOLARITY_INVERTED           TIM_ETRPOLARITY_INVERTED
+/** @brief ETRx 时钟源不反相 */
+#define TIM_CLOCKPOLARITY_NONINVERTED        TIM_ETRPOLARITY_NONINVERTED
+/** @brief TIx 时钟源上升沿 */
+#define TIM_CLOCKPOLARITY_RISING             TIM_INPUTCHANNELPOLARITY_RISING
+/** @brief TIx 时钟源下降沿 */
+#define TIM_CLOCKPOLARITY_FALLING            TIM_INPUTCHANNELPOLARITY_FALLING
+/** @brief TIx 时钟源双边沿 */
+#define TIM_CLOCKPOLARITY_BOTHEDGE           TIM_INPUTCHANNELPOLARITY_BOTHEDGE
 /**
   * @}
   */
 
-/** @defgroup TIM_Clock_Prescaler TIM Clock Prescaler
+/** @defgroup TIM_Clock_Prescaler TIM 外部时钟预分频
   * @{
   */
-#define TIM_CLOCKPRESCALER_DIV1                 TIM_ETRPRESCALER_DIV1           /*!< No prescaler is used                                                     */
-#define TIM_CLOCKPRESCALER_DIV2                 TIM_ETRPRESCALER_DIV2           /*!< Prescaler for External ETR Clock: Capture performed once every 2 events. */
-#define TIM_CLOCKPRESCALER_DIV4                 TIM_ETRPRESCALER_DIV4           /*!< Prescaler for External ETR Clock: Capture performed once every 4 events. */
-#define TIM_CLOCKPRESCALER_DIV8                 TIM_ETRPRESCALER_DIV8           /*!< Prescaler for External ETR Clock: Capture performed once every 8 events. */
+/** @brief 不分频 */
+#define TIM_CLOCKPRESCALER_DIV1                 TIM_ETRPRESCALER_DIV1
+/** @brief 外部 ETR 时钟 2 分频 */
+#define TIM_CLOCKPRESCALER_DIV2                 TIM_ETRPRESCALER_DIV2
+/** @brief 外部 ETR 时钟 4 分频 */
+#define TIM_CLOCKPRESCALER_DIV4                 TIM_ETRPRESCALER_DIV4
+/** @brief 外部 ETR 时钟 8 分频 */
+#define TIM_CLOCKPRESCALER_DIV8                 TIM_ETRPRESCALER_DIV8
 /**
   * @}
   */
 
-/** @defgroup TIM_ClearInput_Polarity TIM Clear Input Polarity
+/** @defgroup TIM_ClearInput_Polarity TIM 清除输入极性
   * @{
   */
-#define TIM_CLEARINPUTPOLARITY_INVERTED           TIM_ETRPOLARITY_INVERTED      /*!< Polarity for ETRx pin */
-#define TIM_CLEARINPUTPOLARITY_NONINVERTED        TIM_ETRPOLARITY_NONINVERTED   /*!< Polarity for ETRx pin */
+/** @brief ETRx 引脚反相 */
+#define TIM_CLEARINPUTPOLARITY_INVERTED           TIM_ETRPOLARITY_INVERTED
+/** @brief ETRx 引脚不反相 */
+#define TIM_CLEARINPUTPOLARITY_NONINVERTED        TIM_ETRPOLARITY_NONINVERTED
 /**
   * @}
   */
 
-/** @defgroup TIM_ClearInput_Prescaler TIM Clear Input Prescaler
+/** @defgroup TIM_ClearInput_Prescaler TIM 清除输入预分频
   * @{
   */
-#define TIM_CLEARINPUTPRESCALER_DIV1              TIM_ETRPRESCALER_DIV1         /*!< No prescaler is used                                                   */
-#define TIM_CLEARINPUTPRESCALER_DIV2              TIM_ETRPRESCALER_DIV2         /*!< Prescaler for External ETR pin: Capture performed once every 2 events. */
-#define TIM_CLEARINPUTPRESCALER_DIV4              TIM_ETRPRESCALER_DIV4         /*!< Prescaler for External ETR pin: Capture performed once every 4 events. */
-#define TIM_CLEARINPUTPRESCALER_DIV8              TIM_ETRPRESCALER_DIV8         /*!< Prescaler for External ETR pin: Capture performed once every 8 events. */
+/** @brief 不分频 */
+#define TIM_CLEARINPUTPRESCALER_DIV1              TIM_ETRPRESCALER_DIV1
+/** @brief 外部 ETR 引脚 2 分频 */
+#define TIM_CLEARINPUTPRESCALER_DIV2              TIM_ETRPRESCALER_DIV2
+/** @brief 外部 ETR 引脚 4 分频 */
+#define TIM_CLEARINPUTPRESCALER_DIV4              TIM_ETRPRESCALER_DIV4
+/** @brief 外部 ETR 引脚 8 分频 */
+#define TIM_CLEARINPUTPRESCALER_DIV8              TIM_ETRPRESCALER_DIV8
 /**
   * @}
   */
 
-/** @defgroup TIM_OSSR_Off_State_Selection_for_Run_mode_state TIM OSSR OffState Selection for Run mode state
+/** @defgroup TIM_OSSR_Off_State_Selection_for_Run_mode_state 运行模式关闭状态选择（OSSR）
   * @{
   */
-#define TIM_OSSR_ENABLE                          TIM_BDTR_OSSR                  /*!< When inactive, OC/OCN outputs are enabled (still controlled by the timer)           */
-#define TIM_OSSR_DISABLE                         0x00000000U                    /*!< When inactive, OC/OCN outputs are disabled (not controlled any longer by the timer) */
+/** @brief 非活动状态下 OC/OCN 仍由定时器驱动输出无效电平 */
+#define TIM_OSSR_ENABLE                          TIM_BDTR_OSSR
+/** @brief 非活动状态下禁用 OC/OCN 输出（不再由定时器控制） */
+#define TIM_OSSR_DISABLE                         0x00000000U
 /**
   * @}
   */
 
-/** @defgroup TIM_OSSI_Off_State_Selection_for_Idle_mode_state TIM OSSI OffState Selection for Idle mode state
+/** @defgroup TIM_OSSI_Off_State_Selection_for_Idle_mode_state 空闲模式关闭状态选择（OSSI）
   * @{
   */
-#define TIM_OSSI_ENABLE                          TIM_BDTR_OSSI                  /*!< When inactive, OC/OCN outputs are enabled (still controlled by the timer)           */
-#define TIM_OSSI_DISABLE                         0x00000000U                    /*!< When inactive, OC/OCN outputs are disabled (not controlled any longer by the timer) */
+/** @brief 空闲非活动状态下 OC/OCN 仍由定时器驱动输出空闲电平 */
+#define TIM_OSSI_ENABLE                          TIM_BDTR_OSSI
+/** @brief 空闲非活动状态下禁用 OC/OCN 输出（不再由定时器控制） */
+#define TIM_OSSI_DISABLE                         0x00000000U
 /**
   * @}
   */
-/** @defgroup TIM_Lock_level  TIM Lock level
+/** @defgroup TIM_Lock_level  TIM 写保护锁定等级
   * @{
   */
-#define TIM_LOCKLEVEL_OFF                  0x00000000U                          /*!< LOCK OFF     */
-#define TIM_LOCKLEVEL_1                    TIM_BDTR_LOCK_0                      /*!< LOCK Level 1 */
-#define TIM_LOCKLEVEL_2                    TIM_BDTR_LOCK_1                      /*!< LOCK Level 2 */
-#define TIM_LOCKLEVEL_3                    TIM_BDTR_LOCK                        /*!< LOCK Level 3 */
-/**
-  * @}
-  */
-
-/** @defgroup TIM_Break_Input_enable_disable TIM Break Input Enable
-  * @{
-  */
-#define TIM_BREAK_ENABLE                   TIM_BDTR_BKE                         /*!< Break input BRK is enabled  */
-#define TIM_BREAK_DISABLE                  0x00000000U                          /*!< Break input BRK is disabled */
-/**
-  * @}
-  */
-
-/** @defgroup TIM_Break_Polarity TIM Break Input Polarity
-  * @{
-  */
-#define TIM_BREAKPOLARITY_LOW              0x00000000U                          /*!< Break input BRK is active low  */
-#define TIM_BREAKPOLARITY_HIGH             TIM_BDTR_BKP                         /*!< Break input BRK is active high */
+/** @brief 关闭锁定 */
+#define TIM_LOCKLEVEL_OFF                  0x00000000U
+/** @brief 锁定等级 1 */
+#define TIM_LOCKLEVEL_1                    TIM_BDTR_LOCK_0
+/** @brief 锁定等级 2 */
+#define TIM_LOCKLEVEL_2                    TIM_BDTR_LOCK_1
+/** @brief 锁定等级 3 */
+#define TIM_LOCKLEVEL_3                    TIM_BDTR_LOCK
 /**
   * @}
   */
 
-/** @defgroup TIM_AOE_Bit_Set_Reset TIM Automatic Output Enable
+/** @defgroup TIM_Break_Input_enable_disable TIM 刹车输入使能
   * @{
   */
-#define TIM_AUTOMATICOUTPUT_DISABLE        0x00000000U                          /*!< MOE can be set only by software */
-#define TIM_AUTOMATICOUTPUT_ENABLE         TIM_BDTR_AOE                         /*!< MOE can be set by software or automatically at the next update event (if none of the break inputs BRK and BRK2 is active) */
+/** @brief 使能刹车输入 BRK */
+#define TIM_BREAK_ENABLE                   TIM_BDTR_BKE
+/** @brief 禁用刹车输入 BRK */
+#define TIM_BREAK_DISABLE                  0x00000000U
 /**
   * @}
   */
 
-/** @defgroup TIM_Master_Mode_Selection TIM Master Mode Selection
+/** @defgroup TIM_Break_Polarity TIM 刹车输入极性
   * @{
   */
-#define TIM_TRGO_RESET            0x00000000U                                      /*!< TIMx_EGR.UG bit is used as trigger output (TRGO)              */
-#define TIM_TRGO_ENABLE           TIM_CR2_MMS_0                                    /*!< TIMx_CR1.CEN bit is used as trigger output (TRGO)             */
-#define TIM_TRGO_UPDATE           TIM_CR2_MMS_1                                    /*!< Update event is used as trigger output (TRGO)                 */
-#define TIM_TRGO_OC1              (TIM_CR2_MMS_1 | TIM_CR2_MMS_0)                  /*!< Capture or a compare match 1 is used as trigger output (TRGO) */
-#define TIM_TRGO_OC1REF           TIM_CR2_MMS_2                                    /*!< OC1REF signal is used as trigger output (TRGO)                */
-#define TIM_TRGO_OC2REF           (TIM_CR2_MMS_2 | TIM_CR2_MMS_0)                  /*!< OC2REF signal is used as trigger output(TRGO)                 */
-#define TIM_TRGO_OC3REF           (TIM_CR2_MMS_2 | TIM_CR2_MMS_1)                  /*!< OC3REF signal is used as trigger output(TRGO)                 */
-#define TIM_TRGO_OC4REF           (TIM_CR2_MMS_2 | TIM_CR2_MMS_1 | TIM_CR2_MMS_0)  /*!< OC4REF signal is used as trigger output(TRGO)                 */
+/** @brief 刹车输入 BRK 低电平有效 */
+#define TIM_BREAKPOLARITY_LOW              0x00000000U
+/** @brief 刹车输入 BRK 高电平有效 */
+#define TIM_BREAKPOLARITY_HIGH             TIM_BDTR_BKP
 /**
   * @}
   */
 
-/** @defgroup TIM_Master_Slave_Mode TIM Master/Slave Mode
+/** @defgroup TIM_AOE_Bit_Set_Reset TIM 自动输出使能
   * @{
   */
-#define TIM_MASTERSLAVEMODE_ENABLE         TIM_SMCR_MSM                         /*!< No action */
-#define TIM_MASTERSLAVEMODE_DISABLE        0x00000000U                          /*!< Master/slave mode is selected */
+/** @brief MOE 仅能由软件置位 */
+#define TIM_AUTOMATICOUTPUT_DISABLE        0x00000000U
+/** @brief MOE 可由软件置位，或在无有效刹车信号时于下一次更新事件自动置位 */
+#define TIM_AUTOMATICOUTPUT_ENABLE         TIM_BDTR_AOE
 /**
   * @}
   */
 
-/** @defgroup TIM_Slave_Mode TIM Slave mode
+/** @defgroup TIM_Master_Mode_Selection TIM 主模式触发输出（TRGO）选择
   * @{
   */
-#define TIM_SLAVEMODE_DISABLE                0x00000000U                                        /*!< Slave mode disabled           */
-#define TIM_SLAVEMODE_RESET                  TIM_SMCR_SMS_2                                     /*!< Reset Mode                    */
-#define TIM_SLAVEMODE_GATED                  (TIM_SMCR_SMS_2 | TIM_SMCR_SMS_0)                  /*!< Gated Mode                    */
-#define TIM_SLAVEMODE_TRIGGER                (TIM_SMCR_SMS_2 | TIM_SMCR_SMS_1)                  /*!< Trigger Mode                  */
-#define TIM_SLAVEMODE_EXTERNAL1              (TIM_SMCR_SMS_2 | TIM_SMCR_SMS_1 | TIM_SMCR_SMS_0) /*!< External Clock Mode 1         */
+/** @brief TIMx_EGR.UG 位作为 TRGO 输出 */
+#define TIM_TRGO_RESET            0x00000000U
+/** @brief TIMx_CR1.CEN 使能信号作为 TRGO 输出 */
+#define TIM_TRGO_ENABLE           TIM_CR2_MMS_0
+/** @brief 更新事件作为 TRGO 输出（常用于定时触发 ADC/DAC） */
+#define TIM_TRGO_UPDATE           TIM_CR2_MMS_1
+/** @brief 捕获/比较 1 匹配作为 TRGO 输出 */
+#define TIM_TRGO_OC1              (TIM_CR2_MMS_1 | TIM_CR2_MMS_0)
+/** @brief OC1REF 信号作为 TRGO 输出 */
+#define TIM_TRGO_OC1REF           TIM_CR2_MMS_2
+/** @brief OC2REF 信号作为 TRGO 输出 */
+#define TIM_TRGO_OC2REF           (TIM_CR2_MMS_2 | TIM_CR2_MMS_0)
+/** @brief OC3REF 信号作为 TRGO 输出 */
+#define TIM_TRGO_OC3REF           (TIM_CR2_MMS_2 | TIM_CR2_MMS_1)
+/** @brief OC4REF 信号作为 TRGO 输出 */
+#define TIM_TRGO_OC4REF           (TIM_CR2_MMS_2 | TIM_CR2_MMS_1 | TIM_CR2_MMS_0)
 /**
   * @}
   */
 
-/** @defgroup TIM_Output_Compare_and_PWM_modes TIM Output Compare and PWM Modes
+/** @defgroup TIM_Master_Slave_Mode TIM 主/从同步模式
   * @{
   */
-#define TIM_OCMODE_TIMING                   0x00000000U                                              /*!< Frozen                                 */
-#define TIM_OCMODE_ACTIVE                   TIM_CCMR1_OC1M_0                                         /*!< Set channel to active level on match   */
-#define TIM_OCMODE_INACTIVE                 TIM_CCMR1_OC1M_1                                         /*!< Set channel to inactive level on match */
-#define TIM_OCMODE_TOGGLE                   (TIM_CCMR1_OC1M_1 | TIM_CCMR1_OC1M_0)                    /*!< Toggle                                 */
-#define TIM_OCMODE_PWM1                     (TIM_CCMR1_OC1M_2 | TIM_CCMR1_OC1M_1)                    /*!< PWM mode 1                             */
-#define TIM_OCMODE_PWM2                     (TIM_CCMR1_OC1M_2 | TIM_CCMR1_OC1M_1 | TIM_CCMR1_OC1M_0) /*!< PWM mode 2                             */
-#define TIM_OCMODE_FORCED_ACTIVE            (TIM_CCMR1_OC1M_2 | TIM_CCMR1_OC1M_0)                    /*!< Force active level                     */
-#define TIM_OCMODE_FORCED_INACTIVE          TIM_CCMR1_OC1M_2                                         /*!< Force inactive level                   */
+/** @brief 使能主/从模式（延迟 TRGI 响应以与从定时器精准同步） */
+#define TIM_MASTERSLAVEMODE_ENABLE         TIM_SMCR_MSM
+/** @brief 禁用主/从模式（无延迟同步动作） */
+#define TIM_MASTERSLAVEMODE_DISABLE        0x00000000U
 /**
   * @}
   */
 
-/** @defgroup TIM_Trigger_Selection TIM Trigger Selection
+/** @defgroup TIM_Slave_Mode TIM 从模式
   * @{
   */
-#define TIM_TS_ITR0          0x00000000U                                                       /*!< Internal Trigger 0 (ITR0)              */
-#define TIM_TS_ITR1          TIM_SMCR_TS_0                                                     /*!< Internal Trigger 1 (ITR1)              */
-#define TIM_TS_ITR2          TIM_SMCR_TS_1                                                     /*!< Internal Trigger 2 (ITR2)              */
-#define TIM_TS_ITR3          (TIM_SMCR_TS_0 | TIM_SMCR_TS_1)                                   /*!< Internal Trigger 3 (ITR3)              */
-#define TIM_TS_TI1F_ED       TIM_SMCR_TS_2                                                     /*!< TI1 Edge Detector (TI1F_ED)            */
-#define TIM_TS_TI1FP1        (TIM_SMCR_TS_0 | TIM_SMCR_TS_2)                                   /*!< Filtered Timer Input 1 (TI1FP1)        */
-#define TIM_TS_TI2FP2        (TIM_SMCR_TS_1 | TIM_SMCR_TS_2)                                   /*!< Filtered Timer Input 2 (TI2FP2)        */
-#define TIM_TS_ETRF          (TIM_SMCR_TS_0 | TIM_SMCR_TS_1 | TIM_SMCR_TS_2)                   /*!< Filtered External Trigger input (ETRF) */
-#define TIM_TS_NONE          0x0000FFFFU                                                       /*!< No trigger selected                    */
+/** @brief 禁用从模式 */
+#define TIM_SLAVEMODE_DISABLE                0x00000000U
+/** @brief 复位模式（TRGI 上升沿复位计数器并触发更新） */
+#define TIM_SLAVEMODE_RESET                  TIM_SMCR_SMS_2
+/** @brief 门控模式（TRGI 高电平期间使能计数） */
+#define TIM_SLAVEMODE_GATED                  (TIM_SMCR_SMS_2 | TIM_SMCR_SMS_0)
+/** @brief 触发模式（TRGI 上升沿启动计数） */
+#define TIM_SLAVEMODE_TRIGGER                (TIM_SMCR_SMS_2 | TIM_SMCR_SMS_1)
+/** @brief 外部时钟模式 1（TRGI 上升沿驱动计数器） */
+#define TIM_SLAVEMODE_EXTERNAL1              (TIM_SMCR_SMS_2 | TIM_SMCR_SMS_1 | TIM_SMCR_SMS_0)
 /**
   * @}
   */
 
-/** @defgroup TIM_Trigger_Polarity TIM Trigger Polarity
+/** @defgroup TIM_Output_Compare_and_PWM_modes TIM 输出比较与 PWM 模式
   * @{
   */
-#define TIM_TRIGGERPOLARITY_INVERTED           TIM_ETRPOLARITY_INVERTED               /*!< Polarity for ETRx trigger sources             */
-#define TIM_TRIGGERPOLARITY_NONINVERTED        TIM_ETRPOLARITY_NONINVERTED            /*!< Polarity for ETRx trigger sources             */
-#define TIM_TRIGGERPOLARITY_RISING             TIM_INPUTCHANNELPOLARITY_RISING        /*!< Polarity for TIxFPx or TI1_ED trigger sources */
-#define TIM_TRIGGERPOLARITY_FALLING            TIM_INPUTCHANNELPOLARITY_FALLING       /*!< Polarity for TIxFPx or TI1_ED trigger sources */
-#define TIM_TRIGGERPOLARITY_BOTHEDGE           TIM_INPUTCHANNELPOLARITY_BOTHEDGE      /*!< Polarity for TIxFPx or TI1_ED trigger sources */
+/** @brief 冻结模式（仅产生比较事件，不影响输出引脚） */
+#define TIM_OCMODE_TIMING                   0x00000000U
+/** @brief 匹配时置有效电平 */
+#define TIM_OCMODE_ACTIVE                   TIM_CCMR1_OC1M_0
+/** @brief 匹配时置无效电平 */
+#define TIM_OCMODE_INACTIVE                 TIM_CCMR1_OC1M_1
+/** @brief 匹配时翻转输出电平 */
+#define TIM_OCMODE_TOGGLE                   (TIM_CCMR1_OC1M_1 | TIM_CCMR1_OC1M_0)
+/** @brief PWM 模式 1（向上计数时 CNT < CCRx 为有效电平，否则无效） */
+#define TIM_OCMODE_PWM1                     (TIM_CCMR1_OC1M_2 | TIM_CCMR1_OC1M_1)
+/** @brief PWM 模式 2（向上计数时 CNT < CCRx 为无效电平，否则有效） */
+#define TIM_OCMODE_PWM2                     (TIM_CCMR1_OC1M_2 | TIM_CCMR1_OC1M_1 | TIM_CCMR1_OC1M_0)
+/** @brief 强制输出有效电平 */
+#define TIM_OCMODE_FORCED_ACTIVE            (TIM_CCMR1_OC1M_2 | TIM_CCMR1_OC1M_0)
+/** @brief 强制输出无效电平 */
+#define TIM_OCMODE_FORCED_INACTIVE          TIM_CCMR1_OC1M_2
 /**
   * @}
   */
 
-/** @defgroup TIM_Trigger_Prescaler TIM Trigger Prescaler
+/** @defgroup TIM_Trigger_Selection TIM 触发输入源选择
   * @{
   */
-#define TIM_TRIGGERPRESCALER_DIV1             TIM_ETRPRESCALER_DIV1             /*!< No prescaler is used                                                       */
-#define TIM_TRIGGERPRESCALER_DIV2             TIM_ETRPRESCALER_DIV2             /*!< Prescaler for External ETR Trigger: Capture performed once every 2 events. */
-#define TIM_TRIGGERPRESCALER_DIV4             TIM_ETRPRESCALER_DIV4             /*!< Prescaler for External ETR Trigger: Capture performed once every 4 events. */
-#define TIM_TRIGGERPRESCALER_DIV8             TIM_ETRPRESCALER_DIV8             /*!< Prescaler for External ETR Trigger: Capture performed once every 8 events. */
+/** @brief 内部触发 0（ITR0） */
+#define TIM_TS_ITR0          0x00000000U
+/** @brief 内部触发 1（ITR1） */
+#define TIM_TS_ITR1          TIM_SMCR_TS_0
+/** @brief 内部触发 2（ITR2） */
+#define TIM_TS_ITR2          TIM_SMCR_TS_1
+/** @brief 内部触发 3（ITR3） */
+#define TIM_TS_ITR3          (TIM_SMCR_TS_0 | TIM_SMCR_TS_1)
+/** @brief TI1 边沿检测器（TI1F_ED） */
+#define TIM_TS_TI1F_ED       TIM_SMCR_TS_2
+/** @brief 滤波后的定时器输入 1（TI1FP1） */
+#define TIM_TS_TI1FP1        (TIM_SMCR_TS_0 | TIM_SMCR_TS_2)
+/** @brief 滤波后的定时器输入 2（TI2FP2） */
+#define TIM_TS_TI2FP2        (TIM_SMCR_TS_1 | TIM_SMCR_TS_2)
+/** @brief 滤波后的外部触发输入（ETRF） */
+#define TIM_TS_ETRF          (TIM_SMCR_TS_0 | TIM_SMCR_TS_1 | TIM_SMCR_TS_2)
+/** @brief 未选择触发源 */
+#define TIM_TS_NONE          0x0000FFFFU
 /**
   * @}
   */
 
-/** @defgroup TIM_TI1_Selection TIM TI1 Input Selection
+/** @defgroup TIM_Trigger_Polarity TIM 触发极性
   * @{
   */
-#define TIM_TI1SELECTION_CH1               0x00000000U                          /*!< The TIMx_CH1 pin is connected to TI1 input */
-#define TIM_TI1SELECTION_XORCOMBINATION    TIM_CR2_TI1S                         /*!< The TIMx_CH1, CH2 and CH3 pins are connected to the TI1 input (XOR combination) */
+/** @brief ETRx 触发源反相 */
+#define TIM_TRIGGERPOLARITY_INVERTED           TIM_ETRPOLARITY_INVERTED
+/** @brief ETRx 触发源不反相 */
+#define TIM_TRIGGERPOLARITY_NONINVERTED        TIM_ETRPOLARITY_NONINVERTED
+/** @brief TIxFPx / TI1_ED 触发源上升沿 */
+#define TIM_TRIGGERPOLARITY_RISING             TIM_INPUTCHANNELPOLARITY_RISING
+/** @brief TIxFPx / TI1_ED 触发源下降沿 */
+#define TIM_TRIGGERPOLARITY_FALLING            TIM_INPUTCHANNELPOLARITY_FALLING
+/** @brief TIxFPx / TI1_ED 触发源双边沿 */
+#define TIM_TRIGGERPOLARITY_BOTHEDGE           TIM_INPUTCHANNELPOLARITY_BOTHEDGE
 /**
   * @}
   */
 
-/** @defgroup TIM_DMA_Burst_Length TIM DMA Burst Length
+/** @defgroup TIM_Trigger_Prescaler TIM 触发预分频
   * @{
   */
-#define TIM_DMABURSTLENGTH_1TRANSFER       0x00000000U                          /*!< The transfer is done to 1 register starting from TIMx_CR1 + TIMx_DCR.DBA   */
-#define TIM_DMABURSTLENGTH_2TRANSFERS      0x00000100U                          /*!< The transfer is done to 2 registers starting from TIMx_CR1 + TIMx_DCR.DBA  */
-#define TIM_DMABURSTLENGTH_3TRANSFERS      0x00000200U                          /*!< The transfer is done to 3 registers starting from TIMx_CR1 + TIMx_DCR.DBA  */
-#define TIM_DMABURSTLENGTH_4TRANSFERS      0x00000300U                          /*!< The transfer is done to 4 registers starting from TIMx_CR1 + TIMx_DCR.DBA  */
-#define TIM_DMABURSTLENGTH_5TRANSFERS      0x00000400U                          /*!< The transfer is done to 5 registers starting from TIMx_CR1 + TIMx_DCR.DBA  */
-#define TIM_DMABURSTLENGTH_6TRANSFERS      0x00000500U                          /*!< The transfer is done to 6 registers starting from TIMx_CR1 + TIMx_DCR.DBA  */
-#define TIM_DMABURSTLENGTH_7TRANSFERS      0x00000600U                          /*!< The transfer is done to 7 registers starting from TIMx_CR1 + TIMx_DCR.DBA  */
-#define TIM_DMABURSTLENGTH_8TRANSFERS      0x00000700U                          /*!< The transfer is done to 8 registers starting from TIMx_CR1 + TIMx_DCR.DBA  */
-#define TIM_DMABURSTLENGTH_9TRANSFERS      0x00000800U                          /*!< The transfer is done to 9 registers starting from TIMx_CR1 + TIMx_DCR.DBA  */
-#define TIM_DMABURSTLENGTH_10TRANSFERS     0x00000900U                          /*!< The transfer is done to 10 registers starting from TIMx_CR1 + TIMx_DCR.DBA */
-#define TIM_DMABURSTLENGTH_11TRANSFERS     0x00000A00U                          /*!< The transfer is done to 11 registers starting from TIMx_CR1 + TIMx_DCR.DBA */
-#define TIM_DMABURSTLENGTH_12TRANSFERS     0x00000B00U                          /*!< The transfer is done to 12 registers starting from TIMx_CR1 + TIMx_DCR.DBA */
-#define TIM_DMABURSTLENGTH_13TRANSFERS     0x00000C00U                          /*!< The transfer is done to 13 registers starting from TIMx_CR1 + TIMx_DCR.DBA */
-#define TIM_DMABURSTLENGTH_14TRANSFERS     0x00000D00U                          /*!< The transfer is done to 14 registers starting from TIMx_CR1 + TIMx_DCR.DBA */
-#define TIM_DMABURSTLENGTH_15TRANSFERS     0x00000E00U                          /*!< The transfer is done to 15 registers starting from TIMx_CR1 + TIMx_DCR.DBA */
-#define TIM_DMABURSTLENGTH_16TRANSFERS     0x00000F00U                          /*!< The transfer is done to 16 registers starting from TIMx_CR1 + TIMx_DCR.DBA */
-#define TIM_DMABURSTLENGTH_17TRANSFERS     0x00001000U                          /*!< The transfer is done to 17 registers starting from TIMx_CR1 + TIMx_DCR.DBA */
-#define TIM_DMABURSTLENGTH_18TRANSFERS     0x00001100U                          /*!< The transfer is done to 18 registers starting from TIMx_CR1 + TIMx_DCR.DBA */
+/** @brief 不分频 */
+#define TIM_TRIGGERPRESCALER_DIV1             TIM_ETRPRESCALER_DIV1
+/** @brief 外部 ETR 触发 2 分频 */
+#define TIM_TRIGGERPRESCALER_DIV2             TIM_ETRPRESCALER_DIV2
+/** @brief 外部 ETR 触发 4 分频 */
+#define TIM_TRIGGERPRESCALER_DIV4             TIM_ETRPRESCALER_DIV4
+/** @brief 外部 ETR 触发 8 分频 */
+#define TIM_TRIGGERPRESCALER_DIV8             TIM_ETRPRESCALER_DIV8
 /**
   * @}
   */
 
-/** @defgroup DMA_Handle_index TIM DMA Handle Index
+/** @defgroup TIM_TI1_Selection TIM TI1 输入选择
   * @{
   */
-#define TIM_DMA_ID_UPDATE                ((uint16_t) 0x0000)       /*!< Index of the DMA handle used for Update DMA requests */
-#define TIM_DMA_ID_CC1                   ((uint16_t) 0x0001)       /*!< Index of the DMA handle used for Capture/Compare 1 DMA requests */
-#define TIM_DMA_ID_CC2                   ((uint16_t) 0x0002)       /*!< Index of the DMA handle used for Capture/Compare 2 DMA requests */
-#define TIM_DMA_ID_CC3                   ((uint16_t) 0x0003)       /*!< Index of the DMA handle used for Capture/Compare 3 DMA requests */
-#define TIM_DMA_ID_CC4                   ((uint16_t) 0x0004)       /*!< Index of the DMA handle used for Capture/Compare 4 DMA requests */
-#define TIM_DMA_ID_COMMUTATION           ((uint16_t) 0x0005)       /*!< Index of the DMA handle used for Commutation DMA requests */
-#define TIM_DMA_ID_TRIGGER               ((uint16_t) 0x0006)       /*!< Index of the DMA handle used for Trigger DMA requests */
+/** @brief TIMx_CH1 引脚直接连到 TI1 输入 */
+#define TIM_TI1SELECTION_CH1               0x00000000U
+/** @brief TIMx_CH1/CH2/CH3 异或后连到 TI1 输入（霍尔传感器接口常用） */
+#define TIM_TI1SELECTION_XORCOMBINATION    TIM_CR2_TI1S
 /**
   * @}
   */
 
-/** @defgroup Channel_CC_State TIM Capture/Compare Channel State
+/** @defgroup TIM_DMA_Burst_Length TIM DMA 突发传输长度
   * @{
   */
-#define TIM_CCx_ENABLE                   0x00000001U                            /*!< Input or output channel is enabled */
-#define TIM_CCx_DISABLE                  0x00000000U                            /*!< Input or output channel is disabled */
-#define TIM_CCxN_ENABLE                  0x00000004U                            /*!< Complementary output channel is enabled */
-#define TIM_CCxN_DISABLE                 0x00000000U                            /*!< Complementary output channel is enabled */
+/** @brief 从 TIMx_CR1 + TIMx_DCR.DBA 起连续传输 1 个寄存器 */
+#define TIM_DMABURSTLENGTH_1TRANSFER       0x00000000U
+/** @brief 从基址起连续传输 2 个寄存器 */
+#define TIM_DMABURSTLENGTH_2TRANSFERS      0x00000100U
+/** @brief 从基址起连续传输 3 个寄存器 */
+#define TIM_DMABURSTLENGTH_3TRANSFERS      0x00000200U
+/** @brief 从基址起连续传输 4 个寄存器 */
+#define TIM_DMABURSTLENGTH_4TRANSFERS      0x00000300U
+/** @brief 从基址起连续传输 5 个寄存器 */
+#define TIM_DMABURSTLENGTH_5TRANSFERS      0x00000400U
+/** @brief 从基址起连续传输 6 个寄存器 */
+#define TIM_DMABURSTLENGTH_6TRANSFERS      0x00000500U
+/** @brief 从基址起连续传输 7 个寄存器 */
+#define TIM_DMABURSTLENGTH_7TRANSFERS      0x00000600U
+/** @brief 从基址起连续传输 8 个寄存器 */
+#define TIM_DMABURSTLENGTH_8TRANSFERS      0x00000700U
+/** @brief 从基址起连续传输 9 个寄存器 */
+#define TIM_DMABURSTLENGTH_9TRANSFERS      0x00000800U
+/** @brief 从基址起连续传输 10 个寄存器 */
+#define TIM_DMABURSTLENGTH_10TRANSFERS     0x00000900U
+/** @brief 从基址起连续传输 11 个寄存器 */
+#define TIM_DMABURSTLENGTH_11TRANSFERS     0x00000A00U
+/** @brief 从基址起连续传输 12 个寄存器 */
+#define TIM_DMABURSTLENGTH_12TRANSFERS     0x00000B00U
+/** @brief 从基址起连续传输 13 个寄存器 */
+#define TIM_DMABURSTLENGTH_13TRANSFERS     0x00000C00U
+/** @brief 从基址起连续传输 14 个寄存器 */
+#define TIM_DMABURSTLENGTH_14TRANSFERS     0x00000D00U
+/** @brief 从基址起连续传输 15 个寄存器 */
+#define TIM_DMABURSTLENGTH_15TRANSFERS     0x00000E00U
+/** @brief 从基址起连续传输 16 个寄存器 */
+#define TIM_DMABURSTLENGTH_16TRANSFERS     0x00000F00U
+/** @brief 从基址起连续传输 17 个寄存器 */
+#define TIM_DMABURSTLENGTH_17TRANSFERS     0x00001000U
+/** @brief 从基址起连续传输 18 个寄存器 */
+#define TIM_DMABURSTLENGTH_18TRANSFERS     0x00001100U
+/**
+  * @}
+  */
+
+/** @defgroup DMA_Handle_index TIM DMA 句柄数组索引
+  * @{
+  */
+/** @brief 更新事件 DMA 句柄索引 */
+#define TIM_DMA_ID_UPDATE                ((uint16_t) 0x0000)
+/** @brief 捕获/比较 1 DMA 句柄索引 */
+#define TIM_DMA_ID_CC1                   ((uint16_t) 0x0001)
+/** @brief 捕获/比较 2 DMA 句柄索引 */
+#define TIM_DMA_ID_CC2                   ((uint16_t) 0x0002)
+/** @brief 捕获/比较 3 DMA 句柄索引 */
+#define TIM_DMA_ID_CC3                   ((uint16_t) 0x0003)
+/** @brief 捕获/比较 4 DMA 句柄索引 */
+#define TIM_DMA_ID_CC4                   ((uint16_t) 0x0004)
+/** @brief 换相事件 DMA 句柄索引 */
+#define TIM_DMA_ID_COMMUTATION           ((uint16_t) 0x0005)
+/** @brief 触发事件 DMA 句柄索引 */
+#define TIM_DMA_ID_TRIGGER               ((uint16_t) 0x0006)
+/**
+  * @}
+  */
+
+/** @defgroup Channel_CC_State TIM 捕获/比较通道状态
+  * @{
+  */
+/** @brief 主通道已使能 */
+#define TIM_CCx_ENABLE                   0x00000001U
+/** @brief 主通道已禁用 */
+#define TIM_CCx_DISABLE                  0x00000000U
+/** @brief 互补输出通道已使能 */
+#define TIM_CCxN_ENABLE                  0x00000004U
+/** @brief 互补输出通道已禁用 */
+#define TIM_CCxN_DISABLE                 0x00000000U
 /**
   * @}
   */
@@ -1012,15 +1199,15 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< pointer to
 /**
   * @}
   */
-/* End of exported constants -------------------------------------------------*/
+/* 导出常量结束 -------------------------------------------------*/
 
-/* Exported macros -----------------------------------------------------------*/
-/** @defgroup TIM_Exported_Macros TIM Exported Macros
+/* 导出宏 -----------------------------------------------------------*/
+/** @defgroup TIM_Exported_Macros TIM 导出宏
   * @{
   */
 
-/** @brief  Reset TIM handle state.
-  * @param  __HANDLE__ TIM handle.
+/** @brief  复位 TIM 句柄状态。
+  * @param  __HANDLE__ TIM 句柄。
   * @retval None
   */
 #if (USE_HAL_TIM_REGISTER_CALLBACKS == 1)
@@ -1066,22 +1253,23 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< pointer to
 #endif /* USE_HAL_TIM_REGISTER_CALLBACKS */
 
 /**
-  * @brief  Enable the TIM peripheral.
-  * @param  __HANDLE__ TIM handle
+  * @brief  使能 TIM 外设计数器（置位 CR1.CEN）。
+  * @param  __HANDLE__ TIM 句柄
   * @retval None
   */
 #define __HAL_TIM_ENABLE(__HANDLE__)                 ((__HANDLE__)->Instance->CR1|=(TIM_CR1_CEN))
 
 /**
-  * @brief  Enable the TIM main Output.
-  * @param  __HANDLE__ TIM handle
+  * @brief  使能高级定时器（TIM1/TIM8）主输出 MOE（置位 BDTR.MOE）。
+  * @param  __HANDLE__ TIM 句柄
   * @retval None
+  * @note   HAL_TIM_PWM_Start() 已自动开启；直接操作寄存器输出 PWM 时切勿遗漏。
   */
 #define __HAL_TIM_MOE_ENABLE(__HANDLE__)             ((__HANDLE__)->Instance->BDTR|=(TIM_BDTR_MOE))
 
 /**
-  * @brief  Disable the TIM peripheral.
-  * @param  __HANDLE__ TIM handle
+  * @brief  禁用 TIM 外设计数器（仅在所有 CCx/CCxN 通道均关闭时生效）。
+  * @param  __HANDLE__ TIM 句柄
   * @retval None
   */
 #define __HAL_TIM_DISABLE(__HANDLE__) \
@@ -1096,11 +1284,10 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< pointer to
   } while(0)
 
 /**
-  * @brief  Disable the TIM main Output.
-  * @param  __HANDLE__ TIM handle
+  * @brief  禁用 TIM 主输出 MOE。
+  * @param  __HANDLE__ TIM 句柄
   * @retval None
-  * @note The Main Output Enable of a timer instance is disabled only if all the CCx and CCxN channels have been
-  *       disabled
+  * @note   仅在所有 CCx 与 CCxN 通道都已禁用时才会清零 MOE。
   */
 #define __HAL_TIM_MOE_DISABLE(__HANDLE__) \
   do { \
@@ -1114,185 +1301,135 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< pointer to
   } while(0)
 
 /**
-  * @brief  Disable the TIM main Output.
-  * @param  __HANDLE__ TIM handle
+  * @brief  无条件强制禁用 TIM 主输出 MOE。
+  * @param  __HANDLE__ TIM 句柄
   * @retval None
-  * @note The Main Output Enable of a timer instance is disabled unconditionally
   */
 #define __HAL_TIM_MOE_DISABLE_UNCONDITIONALLY(__HANDLE__)  (__HANDLE__)->Instance->BDTR &= ~(TIM_BDTR_MOE)
 
-/** @brief  Enable the specified TIM interrupt.
-  * @param  __HANDLE__ specifies the TIM Handle.
-  * @param  __INTERRUPT__ specifies the TIM interrupt source to enable.
-  *          This parameter can be one of the following values:
-  *            @arg TIM_IT_UPDATE: Update interrupt
-  *            @arg TIM_IT_CC1:   Capture/Compare 1 interrupt
-  *            @arg TIM_IT_CC2:  Capture/Compare 2 interrupt
-  *            @arg TIM_IT_CC3:  Capture/Compare 3 interrupt
-  *            @arg TIM_IT_CC4:  Capture/Compare 4 interrupt
-  *            @arg TIM_IT_COM:   Commutation interrupt
-  *            @arg TIM_IT_TRIGGER: Trigger interrupt
-  *            @arg TIM_IT_BREAK: Break interrupt
+/** @brief  使能指定的 TIM 中断。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __INTERRUPT__ 待使能的 TIM 中断源：
+  *            @arg TIM_IT_UPDATE: 更新中断
+  *            @arg TIM_IT_CC1:    捕获/比较 1 中断
+  *            @arg TIM_IT_CC2:    捕获/比较 2 中断
+  *            @arg TIM_IT_CC3:    捕获/比较 3 中断
+  *            @arg TIM_IT_CC4:    捕获/比较 4 中断
+  *            @arg TIM_IT_COM:    换相中断
+  *            @arg TIM_IT_TRIGGER: 触发中断
+  *            @arg TIM_IT_BREAK:  刹车中断
   * @retval None
   */
 #define __HAL_TIM_ENABLE_IT(__HANDLE__, __INTERRUPT__)    ((__HANDLE__)->Instance->DIER |= (__INTERRUPT__))
 
-/** @brief  Disable the specified TIM interrupt.
-  * @param  __HANDLE__ specifies the TIM Handle.
-  * @param  __INTERRUPT__ specifies the TIM interrupt source to disable.
-  *          This parameter can be one of the following values:
-  *            @arg TIM_IT_UPDATE: Update interrupt
-  *            @arg TIM_IT_CC1:   Capture/Compare 1 interrupt
-  *            @arg TIM_IT_CC2:  Capture/Compare 2 interrupt
-  *            @arg TIM_IT_CC3:  Capture/Compare 3 interrupt
-  *            @arg TIM_IT_CC4:  Capture/Compare 4 interrupt
-  *            @arg TIM_IT_COM:   Commutation interrupt
-  *            @arg TIM_IT_TRIGGER: Trigger interrupt
-  *            @arg TIM_IT_BREAK: Break interrupt
+/** @brief  禁用指定的 TIM 中断。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __INTERRUPT__ 待禁用的 TIM 中断源：
+  *            @arg TIM_IT_UPDATE: 更新中断
+  *            @arg TIM_IT_CC1:    捕获/比较 1 中断
+  *            @arg TIM_IT_CC2:    捕获/比较 2 中断
+  *            @arg TIM_IT_CC3:    捕获/比较 3 中断
+  *            @arg TIM_IT_CC4:    捕获/比较 4 中断
+  *            @arg TIM_IT_COM:    换相中断
+  *            @arg TIM_IT_TRIGGER: 触发中断
+  *            @arg TIM_IT_BREAK:  刹车中断
   * @retval None
   */
 #define __HAL_TIM_DISABLE_IT(__HANDLE__, __INTERRUPT__)   ((__HANDLE__)->Instance->DIER &= ~(__INTERRUPT__))
 
-/** @brief  Enable the specified DMA request.
-  * @param  __HANDLE__ specifies the TIM Handle.
-  * @param  __DMA__ specifies the TIM DMA request to enable.
-  *          This parameter can be one of the following values:
-  *            @arg TIM_DMA_UPDATE: Update DMA request
-  *            @arg TIM_DMA_CC1:   Capture/Compare 1 DMA request
-  *            @arg TIM_DMA_CC2:  Capture/Compare 2 DMA request
-  *            @arg TIM_DMA_CC3:  Capture/Compare 3 DMA request
-  *            @arg TIM_DMA_CC4:  Capture/Compare 4 DMA request
-  *            @arg TIM_DMA_COM:   Commutation DMA request
-  *            @arg TIM_DMA_TRIGGER: Trigger DMA request
+/** @brief  使能指定的 TIM DMA 请求。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __DMA__ 待使能的 DMA 请求源：
+  *            @arg TIM_DMA_UPDATE:  更新事件 DMA 请求
+  *            @arg TIM_DMA_CC1:     捕获/比较 1 DMA 请求
+  *            @arg TIM_DMA_CC2:     捕获/比较 2 DMA 请求
+  *            @arg TIM_DMA_CC3:     捕获/比较 3 DMA 请求
+  *            @arg TIM_DMA_CC4:     捕获/比较 4 DMA 请求
+  *            @arg TIM_DMA_COM:     换相事件 DMA 请求
+  *            @arg TIM_DMA_TRIGGER: 触发事件 DMA 请求
   * @retval None
   */
 #define __HAL_TIM_ENABLE_DMA(__HANDLE__, __DMA__)         ((__HANDLE__)->Instance->DIER |= (__DMA__))
 
-/** @brief  Disable the specified DMA request.
-  * @param  __HANDLE__ specifies the TIM Handle.
-  * @param  __DMA__ specifies the TIM DMA request to disable.
-  *          This parameter can be one of the following values:
-  *            @arg TIM_DMA_UPDATE: Update DMA request
-  *            @arg TIM_DMA_CC1:   Capture/Compare 1 DMA request
-  *            @arg TIM_DMA_CC2:  Capture/Compare 2 DMA request
-  *            @arg TIM_DMA_CC3:  Capture/Compare 3 DMA request
-  *            @arg TIM_DMA_CC4:  Capture/Compare 4 DMA request
-  *            @arg TIM_DMA_COM:   Commutation DMA request
-  *            @arg TIM_DMA_TRIGGER: Trigger DMA request
+/** @brief  禁用指定的 TIM DMA 请求。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __DMA__ 待禁用的 DMA 请求源：
+  *            @arg TIM_DMA_UPDATE:  更新事件 DMA 请求
+  *            @arg TIM_DMA_CC1:     捕获/比较 1 DMA 请求
+  *            @arg TIM_DMA_CC2:     捕获/比较 2 DMA 请求
+  *            @arg TIM_DMA_CC3:     捕获/比较 3 DMA 请求
+  *            @arg TIM_DMA_CC4:     捕获/比较 4 DMA 请求
+  *            @arg TIM_DMA_COM:     换相事件 DMA 请求
+  *            @arg TIM_DMA_TRIGGER: 触发事件 DMA 请求
   * @retval None
   */
 #define __HAL_TIM_DISABLE_DMA(__HANDLE__, __DMA__)        ((__HANDLE__)->Instance->DIER &= ~(__DMA__))
 
-/** @brief  Check whether the specified TIM interrupt flag is set or not.
-  * @param  __HANDLE__ specifies the TIM Handle.
-  * @param  __FLAG__ specifies the TIM interrupt flag to check.
-  *        This parameter can be one of the following values:
-  *            @arg TIM_FLAG_UPDATE: Update interrupt flag
-  *            @arg TIM_FLAG_CC1: Capture/Compare 1 interrupt flag
-  *            @arg TIM_FLAG_CC2: Capture/Compare 2 interrupt flag
-  *            @arg TIM_FLAG_CC3: Capture/Compare 3 interrupt flag
-  *            @arg TIM_FLAG_CC4: Capture/Compare 4 interrupt flag
-  *            @arg TIM_FLAG_COM:  Commutation interrupt flag
-  *            @arg TIM_FLAG_TRIGGER: Trigger interrupt flag
-  *            @arg TIM_FLAG_BREAK: Break interrupt flag
-  *            @arg TIM_FLAG_CC1OF: Capture/Compare 1 overcapture flag
-  *            @arg TIM_FLAG_CC2OF: Capture/Compare 2 overcapture flag
-  *            @arg TIM_FLAG_CC3OF: Capture/Compare 3 overcapture flag
-  *            @arg TIM_FLAG_CC4OF: Capture/Compare 4 overcapture flag
-  * @retval The new state of __FLAG__ (TRUE or FALSE).
+/** @brief  检查指定的 TIM 标志位是否置位。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __FLAG__ 待查询的 TIM 标志位（TIM_FLAG_*）。
+  * @retval 标志位状态（TRUE 或 FALSE）。
   */
 #define __HAL_TIM_GET_FLAG(__HANDLE__, __FLAG__)          (((__HANDLE__)->Instance->SR &(__FLAG__)) == (__FLAG__))
 
-/** @brief  Clear the specified TIM interrupt flag.
-  * @param  __HANDLE__ specifies the TIM Handle.
-  * @param  __FLAG__ specifies the TIM interrupt flag to clear.
-  *        This parameter can be one of the following values:
-  *            @arg TIM_FLAG_UPDATE: Update interrupt flag
-  *            @arg TIM_FLAG_CC1: Capture/Compare 1 interrupt flag
-  *            @arg TIM_FLAG_CC2: Capture/Compare 2 interrupt flag
-  *            @arg TIM_FLAG_CC3: Capture/Compare 3 interrupt flag
-  *            @arg TIM_FLAG_CC4: Capture/Compare 4 interrupt flag
-  *            @arg TIM_FLAG_COM:  Commutation interrupt flag
-  *            @arg TIM_FLAG_TRIGGER: Trigger interrupt flag
-  *            @arg TIM_FLAG_BREAK: Break interrupt flag
-  *            @arg TIM_FLAG_CC1OF: Capture/Compare 1 overcapture flag
-  *            @arg TIM_FLAG_CC2OF: Capture/Compare 2 overcapture flag
-  *            @arg TIM_FLAG_CC3OF: Capture/Compare 3 overcapture flag
-  *            @arg TIM_FLAG_CC4OF: Capture/Compare 4 overcapture flag
-  * @retval The new state of __FLAG__ (TRUE or FALSE).
+/** @brief  清除指定的 TIM 标志位。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __FLAG__ 待清除的 TIM 标志位（TIM_FLAG_*）。
+  * @retval None
   */
 #define __HAL_TIM_CLEAR_FLAG(__HANDLE__, __FLAG__)        ((__HANDLE__)->Instance->SR = ~(__FLAG__))
 
 /**
-  * @brief  Check whether the specified TIM interrupt source is enabled or not.
-  * @param  __HANDLE__ TIM handle
-  * @param  __INTERRUPT__ specifies the TIM interrupt source to check.
-  *          This parameter can be one of the following values:
-  *            @arg TIM_IT_UPDATE: Update interrupt
-  *            @arg TIM_IT_CC1:   Capture/Compare 1 interrupt
-  *            @arg TIM_IT_CC2:  Capture/Compare 2 interrupt
-  *            @arg TIM_IT_CC3:  Capture/Compare 3 interrupt
-  *            @arg TIM_IT_CC4:  Capture/Compare 4 interrupt
-  *            @arg TIM_IT_COM:   Commutation interrupt
-  *            @arg TIM_IT_TRIGGER: Trigger interrupt
-  *            @arg TIM_IT_BREAK: Break interrupt
-  * @retval The state of TIM_IT (SET or RESET).
+  * @brief  检查指定的 TIM 中断源是否已使能。
+  * @param  __HANDLE__ TIM 句柄
+  * @param  __INTERRUPT__ 待检查的 TIM 中断源（TIM_IT_*）。
+  * @retval 中断使能状态（SET 或 RESET）。
   */
 #define __HAL_TIM_GET_IT_SOURCE(__HANDLE__, __INTERRUPT__) ((((__HANDLE__)->Instance->DIER & (__INTERRUPT__)) \
                                                              == (__INTERRUPT__)) ? SET : RESET)
 
-/** @brief Clear the TIM interrupt pending bits.
-  * @param  __HANDLE__ TIM handle
-  * @param  __INTERRUPT__ specifies the interrupt pending bit to clear.
-  *          This parameter can be one of the following values:
-  *            @arg TIM_IT_UPDATE: Update interrupt
-  *            @arg TIM_IT_CC1:   Capture/Compare 1 interrupt
-  *            @arg TIM_IT_CC2:  Capture/Compare 2 interrupt
-  *            @arg TIM_IT_CC3:  Capture/Compare 3 interrupt
-  *            @arg TIM_IT_CC4:  Capture/Compare 4 interrupt
-  *            @arg TIM_IT_COM:   Commutation interrupt
-  *            @arg TIM_IT_TRIGGER: Trigger interrupt
-  *            @arg TIM_IT_BREAK: Break interrupt
+/** @brief 清除 TIM 中断挂起位。
+  * @param  __HANDLE__ TIM 句柄
+  * @param  __INTERRUPT__ 待清除的中断挂起位（TIM_IT_*）。
   * @retval None
   */
 #define __HAL_TIM_CLEAR_IT(__HANDLE__, __INTERRUPT__)      ((__HANDLE__)->Instance->SR = ~(__INTERRUPT__))
 
 /**
-  * @brief  Indicates whether or not the TIM Counter is used as downcounter.
-  * @param  __HANDLE__ TIM handle.
-  * @retval False (Counter used as upcounter) or True (Counter used as downcounter)
-  * @note This macro is particularly useful to get the counting mode when the timer operates in Center-aligned mode
-  *       or Encoder mode.
+  * @brief  判断 TIM 计数器当前是否处于向下计数状态。
+  * @param  __HANDLE__ TIM 句柄。
+  * @retval False（向上计数）或 True（向下计数）
+  * @note   在中心对齐模式或正交编码器模式下尤其有用。
   */
 #define __HAL_TIM_IS_TIM_COUNTING_DOWN(__HANDLE__)    (((__HANDLE__)->Instance->CR1 &(TIM_CR1_DIR)) == (TIM_CR1_DIR))
 
 /**
-  * @brief  Set the TIM Prescaler on runtime.
-  * @param  __HANDLE__ TIM handle.
-  * @param  __PRESC__ specifies the Prescaler new value.
+  * @brief  运行时设置 TIM 预分频系数（PSC）。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __PRESC__ 新的预分频值。
   * @retval None
   */
 #define __HAL_TIM_SET_PRESCALER(__HANDLE__, __PRESC__)       ((__HANDLE__)->Instance->PSC = (__PRESC__))
 
 /**
-  * @brief  Set the TIM Counter Register value on runtime.
-  * @param  __HANDLE__ TIM handle.
-  * @param  __COUNTER__ specifies the Counter register new value.
+  * @brief  运行时设置 TIM 计数器当前值（CNT）。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __COUNTER__ 新的计数值。
   * @retval None
   */
 #define __HAL_TIM_SET_COUNTER(__HANDLE__, __COUNTER__)  ((__HANDLE__)->Instance->CNT = (__COUNTER__))
 
 /**
-  * @brief  Get the TIM Counter Register value on runtime.
-  * @param  __HANDLE__ TIM handle.
-  * @retval 16-bit or 32-bit value of the timer counter register (TIMx_CNT)
+  * @brief  运行时读取 TIM 计数器当前值（CNT）。
+  * @param  __HANDLE__ TIM 句柄。
+  * @retval TIMx_CNT 值（TIM2/TIM5 为 32 位，其余为 16 位）
   */
 #define __HAL_TIM_GET_COUNTER(__HANDLE__)  ((__HANDLE__)->Instance->CNT)
 
 /**
-  * @brief  Set the TIM Autoreload Register value on runtime without calling another time any Init function.
-  * @param  __HANDLE__ TIM handle.
-  * @param  __AUTORELOAD__ specifies the Counter register new value.
+  * @brief  运行时设置 TIM 自动重装载值（ARR），无需重新调用 Init 函数。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __AUTORELOAD__ 新的 ARR 值。
   * @retval None
   */
 #define __HAL_TIM_SET_AUTORELOAD(__HANDLE__, __AUTORELOAD__) \
@@ -1302,20 +1439,16 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< pointer to
   } while(0)
 
 /**
-  * @brief  Get the TIM Autoreload Register value on runtime.
-  * @param  __HANDLE__ TIM handle.
-  * @retval 16-bit or 32-bit value of the timer auto-reload register(TIMx_ARR)
+  * @brief  运行时读取 TIM 自动重装载值（ARR）。
+  * @param  __HANDLE__ TIM 句柄。
+  * @retval TIMx_ARR 值（TIM2/TIM5 为 32 位，其余为 16 位）
   */
 #define __HAL_TIM_GET_AUTORELOAD(__HANDLE__)  ((__HANDLE__)->Instance->ARR)
 
 /**
-  * @brief  Set the TIM Clock Division value on runtime without calling another time any Init function.
-  * @param  __HANDLE__ TIM handle.
-  * @param  __CKD__ specifies the clock division value.
-  *          This parameter can be one of the following value:
-  *            @arg TIM_CLOCKDIVISION_DIV1: tDTS=tCK_INT
-  *            @arg TIM_CLOCKDIVISION_DIV2: tDTS=2*tCK_INT
-  *            @arg TIM_CLOCKDIVISION_DIV4: tDTS=4*tCK_INT
+  * @brief  运行时设置 TIM 时钟分频因子（CKD）。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __CKD__ 时钟分频值（TIM_CLOCKDIVISION_DIV1/DIV2/DIV4）。
   * @retval None
   */
 #define __HAL_TIM_SET_CLOCKDIVISION(__HANDLE__, __CKD__) \
@@ -1326,31 +1459,17 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< pointer to
   } while(0)
 
 /**
-  * @brief  Get the TIM Clock Division value on runtime.
-  * @param  __HANDLE__ TIM handle.
-  * @retval The clock division can be one of the following values:
-  *            @arg TIM_CLOCKDIVISION_DIV1: tDTS=tCK_INT
-  *            @arg TIM_CLOCKDIVISION_DIV2: tDTS=2*tCK_INT
-  *            @arg TIM_CLOCKDIVISION_DIV4: tDTS=4*tCK_INT
+  * @brief  运行时读取 TIM 时钟分频因子（CKD）。
+  * @param  __HANDLE__ TIM 句柄。
+  * @retval TIM_CLOCKDIVISION_DIV1 / DIV2 / DIV4
   */
 #define __HAL_TIM_GET_CLOCKDIVISION(__HANDLE__)  ((__HANDLE__)->Instance->CR1 & TIM_CR1_CKD)
 
 /**
-  * @brief  Set the TIM Input Capture prescaler on runtime without calling another time HAL_TIM_IC_ConfigChannel()
-  *         function.
-  * @param  __HANDLE__ TIM handle.
-  * @param  __CHANNEL__ TIM Channels to be configured.
-  *          This parameter can be one of the following values:
-  *            @arg TIM_CHANNEL_1: TIM Channel 1 selected
-  *            @arg TIM_CHANNEL_2: TIM Channel 2 selected
-  *            @arg TIM_CHANNEL_3: TIM Channel 3 selected
-  *            @arg TIM_CHANNEL_4: TIM Channel 4 selected
-  * @param  __ICPSC__ specifies the Input Capture4 prescaler new value.
-  *          This parameter can be one of the following values:
-  *            @arg TIM_ICPSC_DIV1: no prescaler
-  *            @arg TIM_ICPSC_DIV2: capture is done once every 2 events
-  *            @arg TIM_ICPSC_DIV4: capture is done once every 4 events
-  *            @arg TIM_ICPSC_DIV8: capture is done once every 8 events
+  * @brief  运行时设置指定通道的输入捕获预分频系数。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __CHANNEL__ TIM 通道（TIM_CHANNEL_1 ~ TIM_CHANNEL_4）。
+  * @param  __ICPSC__ 输入捕获预分频值（TIM_ICPSC_DIV1/DIV2/DIV4/DIV8）。
   * @retval None
   */
 #define __HAL_TIM_SET_ICPRESCALER(__HANDLE__, __CHANNEL__, __ICPSC__) \
@@ -1360,19 +1479,10 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< pointer to
   } while(0)
 
 /**
-  * @brief  Get the TIM Input Capture prescaler on runtime.
-  * @param  __HANDLE__ TIM handle.
-  * @param  __CHANNEL__ TIM Channels to be configured.
-  *          This parameter can be one of the following values:
-  *            @arg TIM_CHANNEL_1: get input capture 1 prescaler value
-  *            @arg TIM_CHANNEL_2: get input capture 2 prescaler value
-  *            @arg TIM_CHANNEL_3: get input capture 3 prescaler value
-  *            @arg TIM_CHANNEL_4: get input capture 4 prescaler value
-  * @retval The input capture prescaler can be one of the following values:
-  *            @arg TIM_ICPSC_DIV1: no prescaler
-  *            @arg TIM_ICPSC_DIV2: capture is done once every 2 events
-  *            @arg TIM_ICPSC_DIV4: capture is done once every 4 events
-  *            @arg TIM_ICPSC_DIV8: capture is done once every 8 events
+  * @brief  运行时读取指定通道的输入捕获预分频系数。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __CHANNEL__ TIM 通道（TIM_CHANNEL_1 ~ TIM_CHANNEL_4）。
+  * @retval 输入捕获预分频值（TIM_ICPSC_DIV1/DIV2/DIV4/DIV8）
   */
 #define __HAL_TIM_GET_ICPRESCALER(__HANDLE__, __CHANNEL__)  \
   (((__CHANNEL__) == TIM_CHANNEL_1) ? ((__HANDLE__)->Instance->CCMR1 & TIM_CCMR1_IC1PSC) :\
@@ -1381,15 +1491,10 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< pointer to
    (((__HANDLE__)->Instance->CCMR2 & TIM_CCMR2_IC4PSC)) >> 8U)
 
 /**
-  * @brief  Set the TIM Capture Compare Register value on runtime without calling another time ConfigChannel function.
-  * @param  __HANDLE__ TIM handle.
-  * @param  __CHANNEL__ TIM Channels to be configured.
-  *          This parameter can be one of the following values:
-  *            @arg TIM_CHANNEL_1: TIM Channel 1 selected
-  *            @arg TIM_CHANNEL_2: TIM Channel 2 selected
-  *            @arg TIM_CHANNEL_3: TIM Channel 3 selected
-  *            @arg TIM_CHANNEL_4: TIM Channel 4 selected
-  * @param  __COMPARE__ specifies the Capture Compare register new value.
+  * @brief  运行时设置捕获/比较寄存器（CCRx）值，常用于动态调节 PWM 占空比。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __CHANNEL__ TIM 通道（TIM_CHANNEL_1 ~ TIM_CHANNEL_4）。
+  * @param  __COMPARE__ 新的比较值。
   * @retval None
   */
 #define __HAL_TIM_SET_COMPARE(__HANDLE__, __CHANNEL__, __COMPARE__) \
@@ -1399,15 +1504,10 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< pointer to
    ((__HANDLE__)->Instance->CCR4 = (__COMPARE__)))
 
 /**
-  * @brief  Get the TIM Capture Compare Register value on runtime.
-  * @param  __HANDLE__ TIM handle.
-  * @param  __CHANNEL__ TIM Channel associated with the capture compare register
-  *          This parameter can be one of the following values:
-  *            @arg TIM_CHANNEL_1: get capture/compare 1 register value
-  *            @arg TIM_CHANNEL_2: get capture/compare 2 register value
-  *            @arg TIM_CHANNEL_3: get capture/compare 3 register value
-  *            @arg TIM_CHANNEL_4: get capture/compare 4 register value
-  * @retval 16-bit or 32-bit value of the capture/compare register (TIMx_CCRy)
+  * @brief  运行时读取捕获/比较寄存器（CCRx）值。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __CHANNEL__ TIM 通道（TIM_CHANNEL_1 ~ TIM_CHANNEL_4）。
+  * @retval TIMx_CCRy 值（TIM2/TIM5 为 32 位，其余为 16 位）
   */
 #define __HAL_TIM_GET_COMPARE(__HANDLE__, __CHANNEL__) \
   (((__CHANNEL__) == TIM_CHANNEL_1) ? ((__HANDLE__)->Instance->CCR1) :\
@@ -1416,14 +1516,9 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< pointer to
    ((__HANDLE__)->Instance->CCR4))
 
 /**
-  * @brief  Set the TIM Output compare preload.
-  * @param  __HANDLE__ TIM handle.
-  * @param  __CHANNEL__ TIM Channels to be configured.
-  *          This parameter can be one of the following values:
-  *            @arg TIM_CHANNEL_1: TIM Channel 1 selected
-  *            @arg TIM_CHANNEL_2: TIM Channel 2 selected
-  *            @arg TIM_CHANNEL_3: TIM Channel 3 selected
-  *            @arg TIM_CHANNEL_4: TIM Channel 4 selected
+  * @brief  使能指定通道的输出比较预装载（CCRx 缓冲）。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __CHANNEL__ TIM 通道（TIM_CHANNEL_1 ~ TIM_CHANNEL_4）。
   * @retval None
   */
 #define __HAL_TIM_ENABLE_OCxPRELOAD(__HANDLE__, __CHANNEL__)    \
@@ -1433,14 +1528,9 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< pointer to
    ((__HANDLE__)->Instance->CCMR2 |= TIM_CCMR2_OC4PE))
 
 /**
-  * @brief  Reset the TIM Output compare preload.
-  * @param  __HANDLE__ TIM handle.
-  * @param  __CHANNEL__ TIM Channels to be configured.
-  *          This parameter can be one of the following values:
-  *            @arg TIM_CHANNEL_1: TIM Channel 1 selected
-  *            @arg TIM_CHANNEL_2: TIM Channel 2 selected
-  *            @arg TIM_CHANNEL_3: TIM Channel 3 selected
-  *            @arg TIM_CHANNEL_4: TIM Channel 4 selected
+  * @brief  禁用指定通道的输出比较预装载（CCRx 缓冲）。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __CHANNEL__ TIM 通道（TIM_CHANNEL_1 ~ TIM_CHANNEL_4）。
   * @retval None
   */
 #define __HAL_TIM_DISABLE_OCxPRELOAD(__HANDLE__, __CHANNEL__)    \
@@ -1450,18 +1540,10 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< pointer to
    ((__HANDLE__)->Instance->CCMR2 &= ~TIM_CCMR2_OC4PE))
 
 /**
-  * @brief  Enable fast mode for a given channel.
-  * @param  __HANDLE__ TIM handle.
-  * @param  __CHANNEL__ TIM Channels to be configured.
-  *          This parameter can be one of the following values:
-  *            @arg TIM_CHANNEL_1: TIM Channel 1 selected
-  *            @arg TIM_CHANNEL_2: TIM Channel 2 selected
-  *            @arg TIM_CHANNEL_3: TIM Channel 3 selected
-  *            @arg TIM_CHANNEL_4: TIM Channel 4 selected
-  * @note  When fast mode is enabled an active edge on the trigger input acts
-  *        like a compare match on CCx output. Delay to sample the trigger
-  *        input and to activate CCx output is reduced to 3 clock cycles.
-  * @note  Fast mode acts only if the channel is configured in PWM1 or PWM2 mode.
+  * @brief  使能指定通道的快速输出模式（仅 PWM1/PWM2 模式有效）。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __CHANNEL__ TIM 通道（TIM_CHANNEL_1 ~ TIM_CHANNEL_4）。
+  * @note   开启后触发输入有效边沿可将激活 CCx 输出的延时缩短至 3 个时钟周期。
   * @retval None
   */
 #define __HAL_TIM_ENABLE_OCxFAST(__HANDLE__, __CHANNEL__)    \
@@ -1471,18 +1553,9 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< pointer to
    ((__HANDLE__)->Instance->CCMR2 |= TIM_CCMR2_OC4FE))
 
 /**
-  * @brief  Disable fast mode for a given channel.
-  * @param  __HANDLE__ TIM handle.
-  * @param  __CHANNEL__ TIM Channels to be configured.
-  *          This parameter can be one of the following values:
-  *            @arg TIM_CHANNEL_1: TIM Channel 1 selected
-  *            @arg TIM_CHANNEL_2: TIM Channel 2 selected
-  *            @arg TIM_CHANNEL_3: TIM Channel 3 selected
-  *            @arg TIM_CHANNEL_4: TIM Channel 4 selected
-  * @note  When fast mode is disabled CCx output behaves normally depending
-  *        on counter and CCRx values even when the trigger is ON. The minimum
-  *        delay to activate CCx output when an active edge occurs on the
-  *        trigger input is 5 clock cycles.
+  * @brief  禁用指定通道的快速输出模式。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __CHANNEL__ TIM 通道（TIM_CHANNEL_1 ~ TIM_CHANNEL_4）。
   * @retval None
   */
 #define __HAL_TIM_DISABLE_OCxFAST(__HANDLE__, __CHANNEL__)    \
@@ -1492,41 +1565,24 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< pointer to
    ((__HANDLE__)->Instance->CCMR2 &= ~TIM_CCMR2_OC4FE))
 
 /**
-  * @brief  Set the Update Request Source (URS) bit of the TIMx_CR1 register.
-  * @param  __HANDLE__ TIM handle.
-  * @note  When the URS bit of the TIMx_CR1 register is set, only counter
-  *        overflow/underflow generates an update interrupt or DMA request (if
-  *        enabled)
+  * @brief  置位 CR1.URS（仅计数器上溢/下溢产生更新中断或 DMA 请求）。
+  * @param  __HANDLE__ TIM 句柄。
   * @retval None
   */
 #define __HAL_TIM_URS_ENABLE(__HANDLE__)  ((__HANDLE__)->Instance->CR1|= TIM_CR1_URS)
 
 /**
-  * @brief  Reset the Update Request Source (URS) bit of the TIMx_CR1 register.
-  * @param  __HANDLE__ TIM handle.
-  * @note  When the URS bit of the TIMx_CR1 register is reset, any of the
-  *        following events generate an update interrupt or DMA request (if
-  *        enabled):
-  *           _ Counter overflow underflow
-  *           _ Setting the UG bit
-  *           _ Update generation through the slave mode controller
+  * @brief  清零 CR1.URS（溢出、软件 UG 置位或从模式更新均可产生更新中断/DMA 请求）。
+  * @param  __HANDLE__ TIM 句柄。
   * @retval None
   */
 #define __HAL_TIM_URS_DISABLE(__HANDLE__)  ((__HANDLE__)->Instance->CR1&=~TIM_CR1_URS)
 
 /**
-  * @brief  Set the TIM Capture x input polarity on runtime.
-  * @param  __HANDLE__ TIM handle.
-  * @param  __CHANNEL__ TIM Channels to be configured.
-  *          This parameter can be one of the following values:
-  *            @arg TIM_CHANNEL_1: TIM Channel 1 selected
-  *            @arg TIM_CHANNEL_2: TIM Channel 2 selected
-  *            @arg TIM_CHANNEL_3: TIM Channel 3 selected
-  *            @arg TIM_CHANNEL_4: TIM Channel 4 selected
-  * @param  __POLARITY__ Polarity for TIx source
-  *            @arg TIM_INPUTCHANNELPOLARITY_RISING: Rising Edge
-  *            @arg TIM_INPUTCHANNELPOLARITY_FALLING: Falling Edge
-  *            @arg TIM_INPUTCHANNELPOLARITY_BOTHEDGE: Rising and Falling Edge
+  * @brief  运行时设置指定输入捕获通道的触发极性。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __CHANNEL__ TIM 通道（TIM_CHANNEL_1 ~ TIM_CHANNEL_4）。
+  * @param  __POLARITY__ 极性（TIM_INPUTCHANNELPOLARITY_RISING/FALLING/BOTHEDGE）。
   * @retval None
   */
 #define __HAL_TIM_SET_CAPTUREPOLARITY(__HANDLE__, __CHANNEL__, __POLARITY__)    \
@@ -1535,12 +1591,9 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< pointer to
     TIM_SET_CAPTUREPOLARITY((__HANDLE__), (__CHANNEL__), (__POLARITY__)); \
   }while(0)
 
-/** @brief  Select the Capture/compare DMA request source.
-  * @param  __HANDLE__ specifies the TIM Handle.
-  * @param  __CCDMA__ specifies Capture/compare DMA request source
-  *          This parameter can be one of the following values:
-  *            @arg TIM_CCDMAREQUEST_CC: CCx DMA request generated on Capture/Compare event
-  *            @arg TIM_CCDMAREQUEST_UPDATE: CCx DMA request generated on Update event
+/** @brief  选择捕获/比较 DMA 请求触发源。
+  * @param  __HANDLE__ TIM 句柄。
+  * @param  __CCDMA__ DMA 请求源（TIM_CCDMAREQUEST_CC 或 TIM_CCDMAREQUEST_UPDATE）。
   * @retval None
   */
 #define __HAL_TIM_SELECT_CCDMAREQUEST(__HANDLE__, __CCDMA__)    \
@@ -1549,23 +1602,22 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< pointer to
 /**
   * @}
   */
-/* End of exported macros ----------------------------------------------------*/
+/* 导出宏结束 ----------------------------------------------------*/
 
-/* Private constants ---------------------------------------------------------*/
-/** @defgroup TIM_Private_Constants TIM Private Constants
+/* 私有常量 ---------------------------------------------------------*/
+/** @defgroup TIM_Private_Constants TIM 私有常量
   * @{
   */
-/* The counter of a timer instance is disabled only if all the CCx and CCxN
-   channels have been disabled */
+/* 仅在所有 CCx 与 CCxN 通道均已关闭时才会停止定时器计数器 */
 #define TIM_CCER_CCxE_MASK  ((uint32_t)(TIM_CCER_CC1E | TIM_CCER_CC2E | TIM_CCER_CC3E | TIM_CCER_CC4E))
 #define TIM_CCER_CCxNE_MASK ((uint32_t)(TIM_CCER_CC1NE | TIM_CCER_CC2NE | TIM_CCER_CC3NE))
 /**
   * @}
   */
-/* End of private constants --------------------------------------------------*/
+/* 私有常量结束 --------------------------------------------------*/
 
-/* Private macros ------------------------------------------------------------*/
-/** @defgroup TIM_Private_Macros TIM Private Macros
+/* 私有宏 ------------------------------------------------------------*/
+/** @defgroup TIM_Private_Macros TIM 私有宏
   * @{
   */
 #define IS_TIM_CLEARINPUT_SOURCE(__MODE__)  (((__MODE__) == TIM_CLEARINPUTSOURCE_NONE)      || \
@@ -1871,54 +1923,54 @@ typedef  void (*pTIM_CallbackTypeDef)(TIM_HandleTypeDef *htim);  /*!< pointer to
 /**
   * @}
   */
-/* End of private macros -----------------------------------------------------*/
+/* 私有宏结束 -----------------------------------------------------*/
 
-/* Include TIM HAL Extended module */
+/* 包含 TIM HAL 扩展模块 */
 #include "stm32f4xx_hal_tim_ex.h"
 
-/* Exported functions --------------------------------------------------------*/
-/** @addtogroup TIM_Exported_Functions TIM Exported Functions
+/* 导出函数 --------------------------------------------------------*/
+/** @addtogroup TIM_Exported_Functions TIM 导出函数
   * @{
   */
 
-/** @addtogroup TIM_Exported_Functions_Group1 TIM Time Base functions
-  *  @brief   Time Base functions
+/** @addtogroup TIM_Exported_Functions_Group1 TIM 时基函数
+  *  @brief   时基函数
   * @{
   */
-/* Time Base functions ********************************************************/
+/* 时基函数 ********************************************************/
 HAL_StatusTypeDef HAL_TIM_Base_Init(TIM_HandleTypeDef *htim);
 HAL_StatusTypeDef HAL_TIM_Base_DeInit(TIM_HandleTypeDef *htim);
 void HAL_TIM_Base_MspInit(TIM_HandleTypeDef *htim);
 void HAL_TIM_Base_MspDeInit(TIM_HandleTypeDef *htim);
-/* Blocking mode: Polling */
+/* 阻塞模式：轮询 */
 HAL_StatusTypeDef HAL_TIM_Base_Start(TIM_HandleTypeDef *htim);
 HAL_StatusTypeDef HAL_TIM_Base_Stop(TIM_HandleTypeDef *htim);
-/* Non-Blocking mode: Interrupt */
+/* 非阻塞模式：中断 */
 HAL_StatusTypeDef HAL_TIM_Base_Start_IT(TIM_HandleTypeDef *htim);
 HAL_StatusTypeDef HAL_TIM_Base_Stop_IT(TIM_HandleTypeDef *htim);
-/* Non-Blocking mode: DMA */
+/* 非阻塞模式：DMA */
 HAL_StatusTypeDef HAL_TIM_Base_Start_DMA(TIM_HandleTypeDef *htim, const uint32_t *pData, uint16_t Length);
 HAL_StatusTypeDef HAL_TIM_Base_Stop_DMA(TIM_HandleTypeDef *htim);
 /**
   * @}
   */
 
-/** @addtogroup TIM_Exported_Functions_Group2 TIM Output Compare functions
-  *  @brief   TIM Output Compare functions
+/** @addtogroup TIM_Exported_Functions_Group2 TIM 输出比较函数
+  *  @brief   TIM 输出比较函数
   * @{
   */
-/* Timer Output Compare functions *********************************************/
+/* 定时器输出比较函数 *********************************************/
 HAL_StatusTypeDef HAL_TIM_OC_Init(TIM_HandleTypeDef *htim);
 HAL_StatusTypeDef HAL_TIM_OC_DeInit(TIM_HandleTypeDef *htim);
 void HAL_TIM_OC_MspInit(TIM_HandleTypeDef *htim);
 void HAL_TIM_OC_MspDeInit(TIM_HandleTypeDef *htim);
-/* Blocking mode: Polling */
+/* 阻塞模式：轮询 */
 HAL_StatusTypeDef HAL_TIM_OC_Start(TIM_HandleTypeDef *htim, uint32_t Channel);
 HAL_StatusTypeDef HAL_TIM_OC_Stop(TIM_HandleTypeDef *htim, uint32_t Channel);
-/* Non-Blocking mode: Interrupt */
+/* 非阻塞模式：中断 */
 HAL_StatusTypeDef HAL_TIM_OC_Start_IT(TIM_HandleTypeDef *htim, uint32_t Channel);
 HAL_StatusTypeDef HAL_TIM_OC_Stop_IT(TIM_HandleTypeDef *htim, uint32_t Channel);
-/* Non-Blocking mode: DMA */
+/* 非阻塞模式：DMA */
 HAL_StatusTypeDef HAL_TIM_OC_Start_DMA(TIM_HandleTypeDef *htim, uint32_t Channel, const uint32_t *pData,
                                        uint16_t Length);
 HAL_StatusTypeDef HAL_TIM_OC_Stop_DMA(TIM_HandleTypeDef *htim, uint32_t Channel);
@@ -1926,22 +1978,22 @@ HAL_StatusTypeDef HAL_TIM_OC_Stop_DMA(TIM_HandleTypeDef *htim, uint32_t Channel)
   * @}
   */
 
-/** @addtogroup TIM_Exported_Functions_Group3 TIM PWM functions
-  *  @brief   TIM PWM functions
+/** @addtogroup TIM_Exported_Functions_Group3 TIM PWM 函数
+  *  @brief   TIM PWM 函数（调用 Start 时自动使能 TIM1/TIM8 主输出 MOE）
   * @{
   */
-/* Timer PWM functions ********************************************************/
+/* 定时器 PWM 函数 ********************************************************/
 HAL_StatusTypeDef HAL_TIM_PWM_Init(TIM_HandleTypeDef *htim);
 HAL_StatusTypeDef HAL_TIM_PWM_DeInit(TIM_HandleTypeDef *htim);
 void HAL_TIM_PWM_MspInit(TIM_HandleTypeDef *htim);
 void HAL_TIM_PWM_MspDeInit(TIM_HandleTypeDef *htim);
-/* Blocking mode: Polling */
+/* 阻塞模式：轮询 */
 HAL_StatusTypeDef HAL_TIM_PWM_Start(TIM_HandleTypeDef *htim, uint32_t Channel);
 HAL_StatusTypeDef HAL_TIM_PWM_Stop(TIM_HandleTypeDef *htim, uint32_t Channel);
-/* Non-Blocking mode: Interrupt */
+/* 非阻塞模式：中断 */
 HAL_StatusTypeDef HAL_TIM_PWM_Start_IT(TIM_HandleTypeDef *htim, uint32_t Channel);
 HAL_StatusTypeDef HAL_TIM_PWM_Stop_IT(TIM_HandleTypeDef *htim, uint32_t Channel);
-/* Non-Blocking mode: DMA */
+/* 非阻塞模式：DMA */
 HAL_StatusTypeDef HAL_TIM_PWM_Start_DMA(TIM_HandleTypeDef *htim, uint32_t Channel, const uint32_t *pData,
                                         uint16_t Length);
 HAL_StatusTypeDef HAL_TIM_PWM_Stop_DMA(TIM_HandleTypeDef *htim, uint32_t Channel);
@@ -1949,63 +2001,63 @@ HAL_StatusTypeDef HAL_TIM_PWM_Stop_DMA(TIM_HandleTypeDef *htim, uint32_t Channel
   * @}
   */
 
-/** @addtogroup TIM_Exported_Functions_Group4 TIM Input Capture functions
-  *  @brief   TIM Input Capture functions
+/** @addtogroup TIM_Exported_Functions_Group4 TIM 输入捕获函数
+  *  @brief   TIM 输入捕获函数
   * @{
   */
-/* Timer Input Capture functions **********************************************/
+/* 定时器输入捕获函数 **********************************************/
 HAL_StatusTypeDef HAL_TIM_IC_Init(TIM_HandleTypeDef *htim);
 HAL_StatusTypeDef HAL_TIM_IC_DeInit(TIM_HandleTypeDef *htim);
 void HAL_TIM_IC_MspInit(TIM_HandleTypeDef *htim);
 void HAL_TIM_IC_MspDeInit(TIM_HandleTypeDef *htim);
-/* Blocking mode: Polling */
+/* 阻塞模式：轮询 */
 HAL_StatusTypeDef HAL_TIM_IC_Start(TIM_HandleTypeDef *htim, uint32_t Channel);
 HAL_StatusTypeDef HAL_TIM_IC_Stop(TIM_HandleTypeDef *htim, uint32_t Channel);
-/* Non-Blocking mode: Interrupt */
+/* 非阻塞模式：中断 */
 HAL_StatusTypeDef HAL_TIM_IC_Start_IT(TIM_HandleTypeDef *htim, uint32_t Channel);
 HAL_StatusTypeDef HAL_TIM_IC_Stop_IT(TIM_HandleTypeDef *htim, uint32_t Channel);
-/* Non-Blocking mode: DMA */
+/* 非阻塞模式：DMA */
 HAL_StatusTypeDef HAL_TIM_IC_Start_DMA(TIM_HandleTypeDef *htim, uint32_t Channel, uint32_t *pData, uint16_t Length);
 HAL_StatusTypeDef HAL_TIM_IC_Stop_DMA(TIM_HandleTypeDef *htim, uint32_t Channel);
 /**
   * @}
   */
 
-/** @addtogroup TIM_Exported_Functions_Group5 TIM One Pulse functions
-  *  @brief   TIM One Pulse functions
+/** @addtogroup TIM_Exported_Functions_Group5 TIM 单脉冲函数
+  *  @brief   TIM 单脉冲函数
   * @{
   */
-/* Timer One Pulse functions **************************************************/
+/* 定时器单脉冲函数 **************************************************/
 HAL_StatusTypeDef HAL_TIM_OnePulse_Init(TIM_HandleTypeDef *htim, uint32_t OnePulseMode);
 HAL_StatusTypeDef HAL_TIM_OnePulse_DeInit(TIM_HandleTypeDef *htim);
 void HAL_TIM_OnePulse_MspInit(TIM_HandleTypeDef *htim);
 void HAL_TIM_OnePulse_MspDeInit(TIM_HandleTypeDef *htim);
-/* Blocking mode: Polling */
+/* 阻塞模式：轮询 */
 HAL_StatusTypeDef HAL_TIM_OnePulse_Start(TIM_HandleTypeDef *htim, uint32_t OutputChannel);
 HAL_StatusTypeDef HAL_TIM_OnePulse_Stop(TIM_HandleTypeDef *htim, uint32_t OutputChannel);
-/* Non-Blocking mode: Interrupt */
+/* 非阻塞模式：中断 */
 HAL_StatusTypeDef HAL_TIM_OnePulse_Start_IT(TIM_HandleTypeDef *htim, uint32_t OutputChannel);
 HAL_StatusTypeDef HAL_TIM_OnePulse_Stop_IT(TIM_HandleTypeDef *htim, uint32_t OutputChannel);
 /**
   * @}
   */
 
-/** @addtogroup TIM_Exported_Functions_Group6 TIM Encoder functions
-  *  @brief   TIM Encoder functions
+/** @addtogroup TIM_Exported_Functions_Group6 TIM 正交编码器函数
+  *  @brief   TIM 正交编码器函数
   * @{
   */
-/* Timer Encoder functions ****************************************************/
+/* 定时器正交编码器函数 ****************************************************/
 HAL_StatusTypeDef HAL_TIM_Encoder_Init(TIM_HandleTypeDef *htim, const TIM_Encoder_InitTypeDef *sConfig);
 HAL_StatusTypeDef HAL_TIM_Encoder_DeInit(TIM_HandleTypeDef *htim);
 void HAL_TIM_Encoder_MspInit(TIM_HandleTypeDef *htim);
 void HAL_TIM_Encoder_MspDeInit(TIM_HandleTypeDef *htim);
-/* Blocking mode: Polling */
+/* 阻塞模式：轮询 */
 HAL_StatusTypeDef HAL_TIM_Encoder_Start(TIM_HandleTypeDef *htim, uint32_t Channel);
 HAL_StatusTypeDef HAL_TIM_Encoder_Stop(TIM_HandleTypeDef *htim, uint32_t Channel);
-/* Non-Blocking mode: Interrupt */
+/* 非阻塞模式：中断 */
 HAL_StatusTypeDef HAL_TIM_Encoder_Start_IT(TIM_HandleTypeDef *htim, uint32_t Channel);
 HAL_StatusTypeDef HAL_TIM_Encoder_Stop_IT(TIM_HandleTypeDef *htim, uint32_t Channel);
-/* Non-Blocking mode: DMA */
+/* 非阻塞模式：DMA */
 HAL_StatusTypeDef HAL_TIM_Encoder_Start_DMA(TIM_HandleTypeDef *htim, uint32_t Channel, uint32_t *pData1,
                                             uint32_t *pData2, uint16_t Length);
 HAL_StatusTypeDef HAL_TIM_Encoder_Stop_DMA(TIM_HandleTypeDef *htim, uint32_t Channel);
@@ -2013,21 +2065,21 @@ HAL_StatusTypeDef HAL_TIM_Encoder_Stop_DMA(TIM_HandleTypeDef *htim, uint32_t Cha
   * @}
   */
 
-/** @addtogroup TIM_Exported_Functions_Group7 TIM IRQ handler management
-  *  @brief   IRQ handler management
+/** @addtogroup TIM_Exported_Functions_Group7 TIM 中断处理管理
+  *  @brief   中断处理函数
   * @{
   */
-/* Interrupt Handler functions  ***********************************************/
+/* 中断处理函数 ***********************************************/
 void HAL_TIM_IRQHandler(TIM_HandleTypeDef *htim);
 /**
   * @}
   */
 
-/** @defgroup TIM_Exported_Functions_Group8 TIM Peripheral Control functions
-  *  @brief   Peripheral Control functions
+/** @defgroup TIM_Exported_Functions_Group8 TIM 外设控制函数
+  *  @brief   外设控制函数
   * @{
   */
-/* Control functions  *********************************************************/
+/* 控制函数 *********************************************************/
 HAL_StatusTypeDef HAL_TIM_OC_ConfigChannel(TIM_HandleTypeDef *htim, const TIM_OC_InitTypeDef *sConfig,
                                            uint32_t Channel);
 HAL_StatusTypeDef HAL_TIM_PWM_ConfigChannel(TIM_HandleTypeDef *htim, const TIM_OC_InitTypeDef *sConfig,
@@ -2062,11 +2114,11 @@ uint32_t HAL_TIM_ReadCapturedValue(const TIM_HandleTypeDef *htim, uint32_t Chann
   * @}
   */
 
-/** @defgroup TIM_Exported_Functions_Group9 TIM Callbacks functions
-  *  @brief   TIM Callbacks functions
+/** @defgroup TIM_Exported_Functions_Group9 TIM 回调函数
+  *  @brief   TIM 回调函数
   * @{
   */
-/* Callback in non blocking modes (Interrupt and DMA) *************************/
+/* 非阻塞模式（中断与 DMA）回调函数 *************************/
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim);
 void HAL_TIM_PeriodElapsedHalfCpltCallback(TIM_HandleTypeDef *htim);
 void HAL_TIM_OC_DelayElapsedCallback(TIM_HandleTypeDef *htim);
@@ -2078,7 +2130,7 @@ void HAL_TIM_TriggerCallback(TIM_HandleTypeDef *htim);
 void HAL_TIM_TriggerHalfCpltCallback(TIM_HandleTypeDef *htim);
 void HAL_TIM_ErrorCallback(TIM_HandleTypeDef *htim);
 
-/* Callbacks Register/UnRegister functions  ***********************************/
+/* 回调注册/注销函数 ***********************************/
 #if (USE_HAL_TIM_REGISTER_CALLBACKS == 1)
 HAL_StatusTypeDef HAL_TIM_RegisterCallback(TIM_HandleTypeDef *htim, HAL_TIM_CallbackIDTypeDef CallbackID,
                                            pTIM_CallbackTypeDef pCallback);
@@ -2089,11 +2141,11 @@ HAL_StatusTypeDef HAL_TIM_UnRegisterCallback(TIM_HandleTypeDef *htim, HAL_TIM_Ca
   * @}
   */
 
-/** @defgroup TIM_Exported_Functions_Group10 TIM Peripheral State functions
-  *  @brief  Peripheral State functions
+/** @defgroup TIM_Exported_Functions_Group10 TIM 外设状态函数
+  *  @brief  外设状态函数
   * @{
   */
-/* Peripheral State functions  ************************************************/
+/* 外设状态函数 ************************************************/
 HAL_TIM_StateTypeDef HAL_TIM_Base_GetState(const TIM_HandleTypeDef *htim);
 HAL_TIM_StateTypeDef HAL_TIM_OC_GetState(const TIM_HandleTypeDef *htim);
 HAL_TIM_StateTypeDef HAL_TIM_PWM_GetState(const TIM_HandleTypeDef *htim);
@@ -2101,7 +2153,7 @@ HAL_TIM_StateTypeDef HAL_TIM_IC_GetState(const TIM_HandleTypeDef *htim);
 HAL_TIM_StateTypeDef HAL_TIM_OnePulse_GetState(const TIM_HandleTypeDef *htim);
 HAL_TIM_StateTypeDef HAL_TIM_Encoder_GetState(const TIM_HandleTypeDef *htim);
 
-/* Peripheral Channel state functions  ************************************************/
+/* 通道与 DMA 突发状态查询函数 ************************************************/
 HAL_TIM_ActiveChannel HAL_TIM_GetActiveChannel(const TIM_HandleTypeDef *htim);
 HAL_TIM_ChannelStateTypeDef HAL_TIM_GetChannelState(const TIM_HandleTypeDef *htim,  uint32_t Channel);
 HAL_TIM_DMABurstStateTypeDef HAL_TIM_DMABurstState(const TIM_HandleTypeDef *htim);
@@ -2112,10 +2164,10 @@ HAL_TIM_DMABurstStateTypeDef HAL_TIM_DMABurstState(const TIM_HandleTypeDef *htim
 /**
   * @}
   */
-/* End of exported functions -------------------------------------------------*/
+/* 导出函数结束 -------------------------------------------------*/
 
-/* Private functions----------------------------------------------------------*/
-/** @defgroup TIM_Private_Functions TIM Private Functions
+/* 私有函数 ----------------------------------------------------------*/
+/** @defgroup TIM_Private_Functions TIM 私有函数
   * @{
   */
 void TIM_Base_SetConfig(TIM_TypeDef *TIMx, const TIM_Base_InitTypeDef *Structure);
@@ -2137,7 +2189,7 @@ void TIM_ResetCallback(TIM_HandleTypeDef *htim);
 /**
   * @}
   */
-/* End of private functions --------------------------------------------------*/
+/* 私有函数结束 --------------------------------------------------*/
 
 /**
   * @}

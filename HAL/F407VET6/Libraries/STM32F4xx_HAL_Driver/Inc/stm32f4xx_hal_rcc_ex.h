@@ -2,7 +2,10 @@
   ******************************************************************************
   * @file    stm32f4xx_hal_rcc_ex.h
   * @author  MCD Application Team
-  * @brief   Header file of RCC HAL Extension module.
+  * @brief   RCC HAL 扩展模块头文件。
+  *          包含 STM32F4 系列各子型号的 PLL/PLLI2S 配置结构体、扩展外设时钟使能/复位/低功耗门控宏及扩展 API。
+  * @note    本文件覆盖全部 STM32F4 子系列；本次汉化仅针对公共部分与 STM32F407xx 生效分支，
+  *          其余型号（F429/F446/F469/F413 等）的死分支保留原文不作改动。
   ******************************************************************************
   * @attention
   *
@@ -15,7 +18,7 @@
   ******************************************************************************
   */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 防止头文件重复包含 --------------------------------------------------------*/
 #ifndef __STM32F4xx_HAL_RCC_EX_H
 #define __STM32F4xx_HAL_RCC_EX_H
 
@@ -23,7 +26,7 @@
 extern "C" {
 #endif
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件包含 ----------------------------------------------------------------*/
 #include "stm32f4xx_hal_def.h"
 
 /** @addtogroup STM32F4xx_HAL_Driver
@@ -34,34 +37,36 @@ extern "C" {
   * @{
   */
 
-/* Exported types ------------------------------------------------------------*/
-/** @defgroup RCCEx_Exported_Types RCCEx Exported Types
+/* 导出类型 ------------------------------------------------------------------*/
+/** @defgroup RCCEx_Exported_Types RCCEx 导出类型
   * @{
   */
 
 /**
-  * @brief  RCC PLL configuration structure definition
+  * @brief  RCC 主锁相环（PLL）配置结构体定义
+  * @note   【STM32F407VET6 8MHz 晶振典型 168MHz 配置】
+  *         PLLM = 8（VCO 输入 = 1MHz）、PLLN = 336（VCO 输出 = 336MHz）、
+  *         PLLP = 2（SYSCLK = 168MHz）、PLLQ = 7（USB/SDIO/RNG 时钟 = 48MHz）。
   */
 typedef struct
 {
-  uint32_t PLLState;   /*!< The new state of the PLL.
-                            This parameter can be a value of @ref RCC_PLL_Config                      */
+  uint32_t PLLState;   /*!< 主 PLL 的目标状态。
+                            参数取值：@ref RCC_PLL_Config（NONE / OFF / ON） */
 
-  uint32_t PLLSource;  /*!< RCC_PLLSource: PLL entry clock source.
-                            This parameter must be a value of @ref RCC_PLL_Clock_Source               */
+  uint32_t PLLSource;  /*!< 主 PLL 的输入时钟源（与 PLLI2S 共用）。
+                            参数取值：@ref RCC_PLL_Clock_Source（HSI / HSE） */
 
-  uint32_t PLLM;       /*!< PLLM: Division factor for PLL VCO input clock.
-                            This parameter must be a number between Min_Data = 0 and Max_Data = 63    */
+  uint32_t PLLM;       /*!< PLLM：VCO 输入时钟分频系数（建议使 VCO 输入位于 1~2MHz）。
+                            参数范围：Min_Data = 0（硬件有效为 2）~ Max_Data = 63 */
 
-  uint32_t PLLN;       /*!< PLLN: Multiplication factor for PLL VCO output clock.
-                            This parameter must be a number between Min_Data = 50 and Max_Data = 432
-                            except for STM32F411xE devices where the Min_Data = 192 */
+  uint32_t PLLN;       /*!< PLLN：VCO 输出时钟倍频系数（建议使 VCO 输出位于 100~432MHz）。
+                            参数范围：Min_Data = 50 ~ Max_Data = 432（仅 F411xE 为 192~432） */
 
-  uint32_t PLLP;       /*!< PLLP: Division factor for main system clock (SYSCLK).
-                            This parameter must be a value of @ref RCC_PLLP_Clock_Divider             */
+  uint32_t PLLP;       /*!< PLLP：主系统时钟（SYSCLK）分频系数。
+                            参数取值：@ref RCC_PLLP_Clock_Divider（2 / 4 / 6 / 8） */
 
-  uint32_t PLLQ;       /*!< PLLQ: Division factor for OTG FS, SDIO and RNG clocks.
-                            This parameter must be a number between Min_Data = 2 and Max_Data = 15    */
+  uint32_t PLLQ;       /*!< PLLQ：USB OTG FS、SDIO 与 RNG 时钟分频系数（USB 要求精确 48MHz，SDIO/RNG 要求 ≤ 48MHz）。
+                            参数范围：Min_Data = 2 ~ Max_Data = 15 */
 #if defined(STM32F410Tx) || defined(STM32F410Cx) || defined(STM32F410Rx) || defined(STM32F446xx) || defined(STM32F469xx) ||\
     defined(STM32F479xx) || defined(STM32F412Zx) || defined(STM32F412Vx) || defined(STM32F412Rx) || defined(STM32F412Cx) ||\
     defined(STM32F413xx) || defined(STM32F423xx)
@@ -377,7 +382,7 @@ typedef struct
 #if defined(STM32F405xx) || defined(STM32F415xx) || defined(STM32F407xx) || defined(STM32F417xx) ||\
     defined(STM32F401xC) || defined(STM32F401xE) || defined(STM32F411xE)
 /**
-  * @brief  PLLI2S Clock structure definition
+  * @brief  PLLI2S 音频锁相环时钟配置结构体定义（F407 用于 I2S2/I2S3）
   */
 typedef struct
 {
@@ -386,30 +391,29 @@ typedef struct
                             This parameter must be a number between Min_Data = 2 and Max_Data = 62  */
 #endif /* STM32F411xE */
 
-  uint32_t PLLI2SN;    /*!< Specifies the multiplication factor for PLLI2S VCO output clock.
-                            This parameter must be a number between Min_Data = 50 and Max_Data = 432
-                            Except for STM32F411xE devices where the Min_Data = 192.
-                            This parameter will be used only when PLLI2S is selected as Clock Source I2S or SAI */
+  uint32_t PLLI2SN;    /*!< PLLI2S VCO 输出倍频系数。
+                            参数范围：Min_Data = 50 ~ Max_Data = 432（仅 F411xE 为 192~432）。
+                            仅当 PLLI2S 被选为 I2S/SAI 时钟源时生效。 */
 
-  uint32_t PLLI2SR;    /*!< Specifies the division factor for I2S clock.
-                            This parameter must be a number between Min_Data = 2 and Max_Data = 7.
-                            This parameter will be used only when PLLI2S is selected as Clock Source I2S or SAI */
+  uint32_t PLLI2SR;    /*!< I2S 时钟分频系数（输出频率不得超过 192MHz）。
+                            参数范围：Min_Data = 2 ~ Max_Data = 7。
+                            仅当 PLLI2S 被选为 I2S/SAI 时钟源时生效。 */
 
 } RCC_PLLI2SInitTypeDef;
 
 /**
-  * @brief  RCC extended clocks structure definition
+  * @brief  RCC 扩展外设时钟配置结构体定义（F407 支持 I2S / RTC / PLLI2S）
   */
 typedef struct
 {
-  uint32_t PeriphClockSelection; /*!< The Extended Clock to be configured.
-                                      This parameter can be a value of @ref RCCEx_Periph_Clock_Selection */
+  uint32_t PeriphClockSelection; /*!< 待配置的扩展外设时钟。
+                                      参数取值：@ref RCCEx_Periph_Clock_Selection */
 
-  RCC_PLLI2SInitTypeDef PLLI2S;  /*!< PLL I2S structure parameters.
-                                      This parameter will be used only when PLLI2S is selected as Clock Source I2S or SAI */
+  RCC_PLLI2SInitTypeDef PLLI2S;  /*!< PLLI2S 参数结构体。
+                                      仅当 PLLI2S 被选为 I2S/SAI 时钟源时生效。 */
 
-  uint32_t RTCClockSelection;      /*!< Specifies RTC Clock Prescalers Selection.
-                                       This parameter can be a value of @ref RCC_RTC_Clock_Source */
+  uint32_t RTCClockSelection;      /*!< RTC 时钟源及分频选择。
+                                        参数取值：@ref RCC_RTC_Clock_Source */
 #if defined(STM32F401xC) || defined(STM32F401xE) || defined(STM32F411xE)
   uint8_t TIMPresSelection;        /*!< Specifies TIM Clock Source Selection.
                                       This parameter can be a value of @ref RCCEx_TIM_PRescaler_Selection */
@@ -420,12 +424,12 @@ typedef struct
   * @}
   */
 
-/* Exported constants --------------------------------------------------------*/
-/** @defgroup RCCEx_Exported_Constants RCCEx Exported Constants
+/* 导出常量 ------------------------------------------------------------------*/
+/** @defgroup RCCEx_Exported_Constants RCCEx 导出常量
   * @{
   */
 
-/** @defgroup RCCEx_Periph_Clock_Selection RCC Periph Clock Selection
+/** @defgroup RCCEx_Periph_Clock_Selection RCC 扩展外设时钟选择
   * @{
   */
 /* Peripheral Clock source for STM32F412Zx/STM32F412Vx/STM32F412Rx/STM32F412Cx */
@@ -504,7 +508,7 @@ typedef struct
 #endif /* STM32F427xx || STM32F437xx || STM32F429xx || STM32F439xx */
 /*----------------------------------------------------------------------------*/
 
-/*-------- Peripheral Clock source for STM32F40xxx/STM32F41xxx ---------------*/
+/*-------- STM32F40xxx/STM32F41xxx 外设时钟源选择 ----------------------------*/
 #if defined(STM32F405xx) || defined(STM32F415xx) || defined(STM32F407xx)|| defined(STM32F417xx) ||\
     defined(STM32F401xC) || defined(STM32F401xE) || defined(STM32F411xE)
 #define RCC_PERIPHCLK_I2S             0x00000001U
@@ -522,7 +526,7 @@ typedef struct
     defined(STM32F427xx) || defined(STM32F437xx) || defined(STM32F429xx) || defined(STM32F439xx) || \
     defined(STM32F401xC) || defined(STM32F401xE) || defined(STM32F411xE) || defined(STM32F469xx) || \
     defined(STM32F479xx)
-/** @defgroup RCCEx_I2S_Clock_Source I2S Clock Source
+/** @defgroup RCCEx_I2S_Clock_Source I2S 时钟源选择
   * @{
   */
 #define RCC_I2SCLKSOURCE_PLLI2S         0x00000000U
@@ -923,7 +927,7 @@ typedef struct
     defined(STM32F401xC) || defined(STM32F401xE) || defined(STM32F411xE) || defined(STM32F446xx) || \
     defined(STM32F469xx) || defined(STM32F479xx) || defined(STM32F412Zx) || defined(STM32F412Vx) || \
     defined(STM32F412Rx) || defined(STM32F412Cx) || defined(STM32F413xx) || defined(STM32F423xx)
-/** @defgroup RCC_MCO2_Clock_Source MCO2 Clock Source
+/** @defgroup RCC_MCO2_Clock_Source MCO2 时钟源选择
   * @{
   */
 #define RCC_MCO2SOURCE_SYSCLK            0x00000000U
@@ -954,17 +958,15 @@ typedef struct
   * @}
   */
 
-/* Exported macro ------------------------------------------------------------*/
-/** @defgroup RCCEx_Exported_Macros RCCEx Exported Macros
+/* 导出宏 --------------------------------------------------------------------*/
+/** @defgroup RCCEx_Exported_Macros RCCEx 导出宏
   * @{
   */
 /*------------------- STM32F42xxx/STM32F43xxx/STM32F469xx/STM32F479xx --------*/
 #if defined(STM32F427xx) || defined(STM32F437xx) || defined(STM32F429xx)|| defined(STM32F439xx) || defined(STM32F469xx) || defined(STM32F479xx)
-/** @defgroup RCCEx_AHB1_Clock_Enable_Disable AHB1 Peripheral Clock Enable Disable
-  * @brief  Enables or disables the AHB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB1_Clock_Enable_Disable AHB1 外设时钟使能/关闭
+  * @brief  使能或关闭 AHB1 外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_BKPSRAM_CLK_ENABLE() do { \
@@ -1124,11 +1126,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB1_Peripheral_Clock_Enable_Disable_Status AHB1 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the AHB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB1_Peripheral_Clock_Enable_Disable_Status AHB1 外设时钟使能/关闭状态查询
+  * @brief  查询 AHB1 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_GPIOD_IS_CLK_ENABLED()           ((RCC->AHB1ENR & (RCC_AHB1ENR_GPIODEN)) != RESET)
@@ -1176,11 +1176,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB2_Clock_Enable_Disable AHB2 Peripheral Clock Enable Disable
-  * @brief  Enable or disable the AHB2 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB2_Clock_Enable_Disable AHB2 外设时钟使能/关闭
+  * @brief  使能或关闭 AHB2 外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_DCMI_CLK_ENABLE()   do { \
@@ -1257,11 +1255,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB3_Clock_Enable_Disable AHB3 Peripheral Clock Enable Disable
-  * @brief  Enables or disables the AHB3 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB3_Clock_Enable_Disable AHB3 外设时钟使能/关闭
+  * @brief  使能或关闭 AHB3 外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_FMC_CLK_ENABLE()    do { \
@@ -1287,11 +1283,9 @@ typedef struct
   */
 
 
-/** @defgroup RCCEx_AHB3_Peripheral_Clock_Enable_Disable_Status AHB3 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the AHB3 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB3_Peripheral_Clock_Enable_Disable_Status AHB3 外设时钟使能/关闭状态查询
+  * @brief  查询 AHB3 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_FMC_IS_CLK_ENABLED()   ((RCC->AHB3ENR & (RCC_AHB3ENR_FMCEN)) != RESET)
@@ -1304,11 +1298,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB1_Clock_Enable_Disable APB1 Peripheral Clock Enable Disable
-  * @brief  Enable or disable the Low Speed APB (APB1) peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB1_Clock_Enable_Disable APB1 扩展外设时钟使能/关闭
+  * @brief  使能或关闭低速 APB（APB1）外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM6_CLK_ENABLE()   do { \
@@ -1466,11 +1458,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB1_Peripheral_Clock_Enable_Disable_Status APB1 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the APB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB1_Peripheral_Clock_Enable_Disable_Status APB1 扩展外设时钟状态查询
+  * @brief  查询 APB1 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM2_IS_CLK_ENABLED()   ((RCC->APB1ENR & (RCC_APB1ENR_TIM2EN)) != RESET)
@@ -1514,11 +1504,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB2_Clock_Enable_Disable APB2 Peripheral Clock Enable Disable
-  * @brief  Enable or disable the High Speed APB (APB2) peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB2_Clock_Enable_Disable APB2 扩展外设时钟使能/关闭
+  * @brief  使能或关闭高速 APB（APB2）外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM8_CLK_ENABLE()   do { \
@@ -1621,11 +1609,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB2_Peripheral_Clock_Enable_Disable_Status APB2 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the APB2 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB2_Peripheral_Clock_Enable_Disable_Status APB2 扩展外设时钟状态查询
+  * @brief  查询 APB2 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM8_IS_CLK_ENABLED()    ((RCC->APB2ENR & (RCC_APB2ENR_TIM8EN)) != RESET)
@@ -1745,8 +1731,8 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB1_Force_Release_Reset APB1 Force Release Reset
-  * @brief  Force or release APB1 peripheral reset.
+/** @defgroup RCCEx_APB1_Force_Release_Reset APB1 扩展外设强制/释放复位
+  * @brief  强制或释放 APB1 外设复位。
   * @{
   */
 #define __HAL_RCC_APB1_FORCE_RESET()     (RCC->APB1RSTR = 0xF6FEC9FFU)
@@ -1833,12 +1819,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB1_LowPower_Enable_Disable AHB1 Peripheral Low Power Enable Disable
-  * @brief  Enable or disable the AHB1 peripheral clock during Low Power (Sleep) mode.
-  * @note   Peripheral clock gating in SLEEP mode can be used to further reduce
-  *         power consumption.
-  * @note   After wakeup from SLEEP mode, the peripheral clock is enabled again.
-  * @note   By default, all peripheral clocks are enabled during SLEEP mode.
+/** @defgroup RCCEx_AHB1_LowPower_Enable_Disable AHB1 扩展外设睡眠模式时钟门控
+  * @brief  使能或关闭低功耗（Sleep）模式下的 AHB1 外设时钟。
+  * @note   在 Sleep 模式下关闭无需运行的外设时钟可进一步降低功耗，唤醒后自动恢复；默认全部使能。
   * @{
   */
 #define __HAL_RCC_GPIOD_CLK_SLEEP_ENABLE()      (RCC->AHB1LPENR |= (RCC_AHB1LPENR_GPIODLPEN))
@@ -1885,12 +1868,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB2_LowPower_Enable_Disable AHB2 Peripheral Low Power Enable Disable
-  * @brief  Enable or disable the AHB2 peripheral clock during Low Power (Sleep) mode.
-  * @note   Peripheral clock gating in SLEEP mode can be used to further reduce
-  *         power consumption.
-  * @note   After wake-up from SLEEP mode, the peripheral clock is enabled again.
-  * @note   By default, all peripheral clocks are enabled during SLEEP mode.
+/** @defgroup RCCEx_AHB2_LowPower_Enable_Disable AHB2 扩展外设睡眠模式时钟门控
+  * @brief  使能或关闭低功耗（Sleep）模式下的 AHB2 外设时钟。
+  * @note   在 Sleep 模式下关闭无需运行的外设时钟可进一步降低功耗，唤醒后自动恢复；默认全部使能。
   * @{
   */
 #define __HAL_RCC_USB_OTG_FS_CLK_SLEEP_ENABLE()  (RCC->AHB2LPENR |= (RCC_AHB2LPENR_OTGFSLPEN))
@@ -1981,12 +1961,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB2_LowPower_Enable_Disable APB2 Peripheral Low Power Enable Disable
-  * @brief  Enable or disable the APB2 peripheral clock during Low Power (Sleep) mode.
-  * @note   Peripheral clock gating in SLEEP mode can be used to further reduce
-  *         power consumption.
-  * @note   After wakeup from SLEEP mode, the peripheral clock is enabled again.
-  * @note   By default, all peripheral clocks are enabled during SLEEP mode.
+/** @defgroup RCCEx_APB2_LowPower_Enable_Disable APB2 扩展外设睡眠模式时钟门控
+  * @brief  使能或关闭低功耗（Sleep）模式下的 APB2 外设时钟。
+  * @note   在 Sleep 模式下关闭无需运行的外设时钟可进一步降低功耗，唤醒后自动恢复；默认全部使能。
   * @{
   */
 #define __HAL_RCC_TIM8_CLK_SLEEP_ENABLE() (RCC->APB2LPENR |= (RCC_APB2LPENR_TIM8LPEN))
@@ -2027,11 +2004,9 @@ typedef struct
 
 /*----------------------------------- STM32F40xxx/STM32F41xxx-----------------*/
 #if defined(STM32F405xx) || defined(STM32F415xx) || defined(STM32F407xx)|| defined(STM32F417xx)
-/** @defgroup RCCEx_AHB1_Clock_Enable_Disable AHB1 Peripheral Clock Enable Disable
-  * @brief  Enables or disables the AHB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB1_Clock_Enable_Disable AHB1 外设时钟使能/关闭
+  * @brief  使能或关闭 AHB1 外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_BKPSRAM_CLK_ENABLE() do { \
@@ -2116,7 +2091,7 @@ typedef struct
 #define __HAL_RCC_CRC_CLK_DISABLE()             (RCC->AHB1ENR &= ~(RCC_AHB1ENR_CRCEN))
 #if defined(STM32F407xx)|| defined(STM32F417xx)
 /**
-  * @brief  Enable ETHERNET clock.
+  * @brief  使能以太网（ETHERNET）相关时钟。
   */
 #define __HAL_RCC_ETHMAC_CLK_ENABLE()  do { \
                                             __IO uint32_t tmpreg = 0x00U; \
@@ -2153,7 +2128,7 @@ typedef struct
                                            } while(0U)
 
 /**
-  * @brief  Disable ETHERNET clock.
+  * @brief  关闭以太网（ETHERNET）相关时钟。
   */
 #define __HAL_RCC_ETHMAC_CLK_DISABLE()    (RCC->AHB1ENR &= ~(RCC_AHB1ENR_ETHMACEN))
 #define __HAL_RCC_ETHMACTX_CLK_DISABLE()  (RCC->AHB1ENR &= ~(RCC_AHB1ENR_ETHMACTXEN))
@@ -2169,11 +2144,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB1_Peripheral_Clock_Enable_Disable_Status AHB1 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the AHB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB1_Peripheral_Clock_Enable_Disable_Status AHB1 外设时钟使能/关闭状态查询
+  * @brief  查询 AHB1 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_BKPSRAM_IS_CLK_ENABLED()          ((RCC->AHB1ENR & (RCC_AHB1ENR_BKPSRAMEN)) != RESET)
@@ -2199,7 +2172,7 @@ typedef struct
 #define __HAL_RCC_CRC_IS_CLK_DISABLED()             ((RCC->AHB1ENR & (RCC_AHB1ENR_CRCEN)) == RESET)
 #if defined(STM32F407xx)|| defined(STM32F417xx)
 /**
-  * @brief  Enable ETHERNET clock.
+  * @brief  查询以太网（ETHERNET）时钟是否已使能。
   */
 #define __HAL_RCC_ETHMAC_IS_CLK_ENABLED()     ((RCC->AHB1ENR & (RCC_AHB1ENR_ETHMACEN)) != RESET)
 #define __HAL_RCC_ETHMACTX_IS_CLK_ENABLED()   ((RCC->AHB1ENR & (RCC_AHB1ENR_ETHMACTXEN)) != RESET)
@@ -2209,7 +2182,7 @@ typedef struct
                                                __HAL_RCC_ETHMACTX_IS_CLK_ENABLED() && \
                                                __HAL_RCC_ETHMACRX_IS_CLK_ENABLED())
 /**
-  * @brief  Disable ETHERNET clock.
+  * @brief  查询以太网（ETHERNET）时钟是否已关闭。
   */
 #define __HAL_RCC_ETHMAC_IS_CLK_DISABLED()    ((RCC->AHB1ENR & (RCC_AHB1ENR_ETHMACEN)) == RESET)
 #define __HAL_RCC_ETHMACTX_IS_CLK_DISABLED()  ((RCC->AHB1ENR & (RCC_AHB1ENR_ETHMACTXEN)) == RESET)
@@ -2223,11 +2196,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB2_Clock_Enable_Disable AHB2 Peripheral Clock Enable Disable
-  * @brief  Enable or disable the AHB2 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB2_Clock_Enable_Disable AHB2 外设时钟使能/关闭
+  * @brief  使能或关闭 AHB2 外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_USB_OTG_FS_CLK_ENABLE()  do {(RCC->AHB2ENR |= (RCC_AHB2ENR_OTGFSEN));\
@@ -2279,11 +2250,9 @@ typedef struct
   */
 
 
-/** @defgroup RCCEx_AHB2_Peripheral_Clock_Enable_Disable_Status AHB2 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the AHB2 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB2_Peripheral_Clock_Enable_Disable_Status AHB2 外设时钟使能/关闭状态查询
+  * @brief  查询 AHB2 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_USB_OTG_FS_IS_CLK_ENABLED()  ((RCC->AHB2ENR & (RCC_AHB2ENR_OTGFSEN)) != RESET)
@@ -2308,11 +2277,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB3_Clock_Enable_Disable AHB3 Peripheral Clock Enable Disable
-  * @brief  Enables or disables the AHB3 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB3_Clock_Enable_Disable AHB3 外设时钟使能/关闭（FSMC）
+  * @brief  使能或关闭 AHB3 外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_FSMC_CLK_ENABLE()   do { \
@@ -2327,11 +2294,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB3_Peripheral_Clock_Enable_Disable_Status AHB3 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the AHB3 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB3_Peripheral_Clock_Enable_Disable_Status AHB3 外设时钟使能/关闭状态查询
+  * @brief  查询 AHB3 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_FSMC_IS_CLK_ENABLED()   ((RCC->AHB3ENR & (RCC_AHB3ENR_FSMCEN)) != RESET)
@@ -2340,11 +2305,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB1_Clock_Enable_Disable APB1 Peripheral Clock Enable Disable
-  * @brief  Enable or disable the Low Speed APB (APB1) peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB1_Clock_Enable_Disable APB1 扩展外设时钟使能/关闭
+  * @brief  使能或关闭低速 APB（APB1）外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM6_CLK_ENABLE()   do { \
@@ -2479,11 +2442,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB1_Peripheral_Clock_Enable_Disable_Status APB1 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the APB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB1_Peripheral_Clock_Enable_Disable_Status APB1 扩展外设时钟状态查询
+  * @brief  查询 APB1 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM2_IS_CLK_ENABLED()   ((RCC->APB1ENR & (RCC_APB1ENR_TIM2EN)) != RESET)
@@ -2523,11 +2484,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB2_Clock_Enable_Disable APB2 Peripheral Clock Enable Disable
-  * @brief  Enable or disable the High Speed APB (APB2) peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB2_Clock_Enable_Disable APB2 扩展外设时钟使能/关闭
+  * @brief  使能或关闭高速 APB（APB2）外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM8_CLK_ENABLE()   do { \
@@ -2583,11 +2542,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB2_Peripheral_Clock_Enable_Disable_Status APB2 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the APB2 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB2_Peripheral_Clock_Enable_Disable_Status APB2 扩展外设时钟状态查询
+  * @brief  查询 APB2 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_SDIO_IS_CLK_ENABLED()    ((RCC->APB2ENR & (RCC_APB2ENR_SDIOEN)) != RESET)
@@ -2607,8 +2564,8 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB1_Force_Release_Reset AHB1 Force Release Reset
-  * @brief  Force or release AHB1 peripheral reset.
+/** @defgroup RCCEx_AHB1_Force_Release_Reset AHB1 扩展外设强制/释放复位
+  * @brief  强制或释放 AHB1 外设复位。
   * @{
   */
 #if defined (STM32F405xx) || defined (STM32F415xx)
@@ -2638,8 +2595,8 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB2_Force_Release_Reset AHB2 Force Release Reset
-  * @brief  Force or release AHB2 peripheral reset.
+/** @defgroup RCCEx_AHB2_Force_Release_Reset AHB2 扩展外设强制/释放复位
+  * @brief  强制或释放 AHB2 外设复位。
   * @{
   */
 #if defined (STM32F415xx) || defined (STM32F417xx)
@@ -2672,8 +2629,8 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB3_Force_Release_Reset AHB3 Force Release Reset
-  * @brief  Force or release AHB3 peripheral reset.
+/** @defgroup RCCEx_AHB3_Force_Release_Reset AHB3 扩展外设强制/释放复位
+  * @brief  强制或释放 AHB3 外设复位。
   * @{
   */
 #define __HAL_RCC_AHB3_FORCE_RESET()   (RCC->AHB3RSTR = 0x00000001U)
@@ -2685,8 +2642,8 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB1_Force_Release_Reset APB1 Force Release Reset
-  * @brief  Force or release APB1 peripheral reset.
+/** @defgroup RCCEx_APB1_Force_Release_Reset APB1 扩展外设强制/释放复位
+  * @brief  强制或释放 APB1 外设复位。
   * @{
   */
 #define __HAL_RCC_APB1_FORCE_RESET()     (RCC->APB1RSTR = 0xF6FEC9FFU)
@@ -2727,8 +2684,8 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB2_Force_Release_Reset APB2 Force Release Reset
-  * @brief  Force or release APB2 peripheral reset.
+/** @defgroup RCCEx_APB2_Force_Release_Reset APB2 扩展外设强制/释放复位
+  * @brief  强制或释放 APB2 外设复位。
   * @{
   */
 #define __HAL_RCC_APB2_FORCE_RESET()   (RCC->APB2RSTR = 0x04777933U)
@@ -2745,12 +2702,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB1_LowPower_Enable_Disable AHB1 Peripheral Low Power Enable Disable
-  * @brief  Enable or disable the AHB1 peripheral clock during Low Power (Sleep) mode.
-  * @note   Peripheral clock gating in SLEEP mode can be used to further reduce
-  *         power consumption.
-  * @note   After wakeup from SLEEP mode, the peripheral clock is enabled again.
-  * @note   By default, all peripheral clocks are enabled during SLEEP mode.
+/** @defgroup RCCEx_AHB1_LowPower_Enable_Disable AHB1 扩展外设睡眠模式时钟门控
+  * @brief  使能或关闭低功耗（Sleep）模式下的 AHB1 外设时钟。
+  * @note   在 Sleep 模式下关闭无需运行的外设时钟可进一步降低功耗，唤醒后自动恢复；默认全部使能。
   * @{
   */
 #define __HAL_RCC_GPIOD_CLK_SLEEP_ENABLE()      (RCC->AHB1LPENR |= (RCC_AHB1LPENR_GPIODLPEN))
@@ -2790,12 +2744,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB2_LowPower_Enable_Disable AHB2 Peripheral Low Power Enable Disable
-  * @brief  Enable or disable the AHB2 peripheral clock during Low Power (Sleep) mode.
-  * @note   Peripheral clock gating in SLEEP mode can be used to further reduce
-  *         power consumption.
-  * @note   After wake-up from SLEEP mode, the peripheral clock is enabled again.
-  * @note   By default, all peripheral clocks are enabled during SLEEP mode.
+/** @defgroup RCCEx_AHB2_LowPower_Enable_Disable AHB2 扩展外设睡眠模式时钟门控
+  * @brief  使能或关闭低功耗（Sleep）模式下的 AHB2 外设时钟。
+  * @note   在 Sleep 模式下关闭无需运行的外设时钟可进一步降低功耗，唤醒后自动恢复；默认全部使能。
   * @{
   */
 #define __HAL_RCC_USB_OTG_FS_CLK_SLEEP_ENABLE()  (RCC->AHB2LPENR |= (RCC_AHB2LPENR_OTGFSLPEN))
@@ -2820,12 +2771,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB3_LowPower_Enable_Disable AHB3 Peripheral Low Power Enable Disable
-  * @brief  Enable or disable the AHB3 peripheral clock during Low Power (Sleep) mode.
-  * @note   Peripheral clock gating in SLEEP mode can be used to further reduce
-  *         power consumption.
-  * @note   After wakeup from SLEEP mode, the peripheral clock is enabled again.
-  * @note   By default, all peripheral clocks are enabled during SLEEP mode.
+/** @defgroup RCCEx_AHB3_LowPower_Enable_Disable AHB3 扩展外设睡眠模式时钟门控
+  * @brief  使能或关闭低功耗（Sleep）模式下的 AHB3 外设时钟。
+  * @note   在 Sleep 模式下关闭无需运行的外设时钟可进一步降低功耗，唤醒后自动恢复；默认全部使能。
   * @{
   */
 #define __HAL_RCC_FSMC_CLK_SLEEP_ENABLE()  (RCC->AHB3LPENR |= (RCC_AHB3LPENR_FSMCLPEN))
@@ -2879,12 +2827,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB2_LowPower_Enable_Disable APB2 Peripheral Low Power Enable Disable
-  * @brief  Enable or disable the APB2 peripheral clock during Low Power (Sleep) mode.
-  * @note   Peripheral clock gating in SLEEP mode can be used to further reduce
-  *         power consumption.
-  * @note   After wakeup from SLEEP mode, the peripheral clock is enabled again.
-  * @note   By default, all peripheral clocks are enabled during SLEEP mode.
+/** @defgroup RCCEx_APB2_LowPower_Enable_Disable APB2 扩展外设睡眠模式时钟门控
+  * @brief  使能或关闭低功耗（Sleep）模式下的 APB2 外设时钟。
+  * @note   在 Sleep 模式下关闭无需运行的外设时钟可进一步降低功耗，唤醒后自动恢复；默认全部使能。
   * @{
   */
 #define __HAL_RCC_TIM8_CLK_SLEEP_ENABLE() (RCC->APB2LPENR |= (RCC_APB2LPENR_TIM8LPEN))
@@ -2952,11 +2897,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB1_Peripheral_Clock_Enable_Disable_Status AHB1 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the AHB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB1_Peripheral_Clock_Enable_Disable_Status AHB1 外设时钟使能/关闭状态查询
+  * @brief  查询 AHB1 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_GPIOD_IS_CLK_ENABLED()        ((RCC->AHB1ENR & (RCC_AHB1ENR_GPIODEN)) != RESET)
@@ -2972,11 +2915,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB2_Clock_Enable_Disable AHB2 Peripheral Clock Enable Disable
-  * @brief  Enable or disable the AHB2 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB2_Clock_Enable_Disable AHB2 外设时钟使能/关闭
+  * @brief  使能或关闭 AHB2 外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_USB_OTG_FS_CLK_ENABLE()  do {(RCC->AHB2ENR |= (RCC_AHB2ENR_OTGFSEN));\
@@ -2988,11 +2929,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB2_Peripheral_Clock_Enable_Disable_Status AHB2 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the AHB2 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB2_Peripheral_Clock_Enable_Disable_Status AHB2 外设时钟使能/关闭状态查询
+  * @brief  查询 AHB2 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_USB_OTG_FS_IS_CLK_ENABLED()  ((RCC->AHB2ENR & (RCC_AHB2ENR_OTGFSEN)) != RESET)
@@ -3052,11 +2991,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB1_Peripheral_Clock_Enable_Disable_Status APB1 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the APB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB1_Peripheral_Clock_Enable_Disable_Status APB1 扩展外设时钟状态查询
+  * @brief  查询 APB1 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM2_IS_CLK_ENABLED()   ((RCC->APB1ENR & (RCC_APB1ENR_TIM2EN)) != RESET)
@@ -3074,11 +3011,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB2_Clock_Enable_Disable APB2 Peripheral Clock Enable Disable
-  * @brief  Enable or disable the High Speed APB (APB2) peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB2_Clock_Enable_Disable APB2 扩展外设时钟使能/关闭
+  * @brief  使能或关闭高速 APB（APB2）外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_SDIO_CLK_ENABLE()     do { \
@@ -3110,11 +3045,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB2_Peripheral_Clock_Enable_Disable_Status APB2 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the APB2 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB2_Peripheral_Clock_Enable_Disable_Status APB2 扩展外设时钟状态查询
+  * @brief  查询 APB2 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_SDIO_IS_CLK_ENABLED()   ((RCC->APB2ENR & (RCC_APB2ENR_SDIOEN)) != RESET)
@@ -3228,12 +3161,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB2_LowPower_Enable_Disable AHB2 Peripheral Low Power Enable Disable
-  * @brief  Enable or disable the AHB2 peripheral clock during Low Power (Sleep) mode.
-  * @note   Peripheral clock gating in SLEEP mode can be used to further reduce
-  *         power consumption.
-  * @note   After wake-up from SLEEP mode, the peripheral clock is enabled again.
-  * @note   By default, all peripheral clocks are enabled during SLEEP mode.
+/** @defgroup RCCEx_AHB2_LowPower_Enable_Disable AHB2 扩展外设睡眠模式时钟门控
+  * @brief  使能或关闭低功耗（Sleep）模式下的 AHB2 外设时钟。
+  * @note   在 Sleep 模式下关闭无需运行的外设时钟可进一步降低功耗，唤醒后自动恢复；默认全部使能。
   * @{
   */
 #define __HAL_RCC_USB_OTG_FS_CLK_SLEEP_ENABLE()  (RCC->AHB2LPENR |= (RCC_AHB2LPENR_OTGFSLPEN))
@@ -3289,11 +3219,9 @@ typedef struct
 
 /*-------------------------------- STM32F410xx -------------------------------*/
 #if defined(STM32F410Tx) || defined(STM32F410Cx) || defined(STM32F410Rx)
-/** @defgroup RCCEx_AHB1_Clock_Enable_Disable AHB1 Peripheral Clock Enable Disable
-  * @brief  Enables or disables the AHB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB1_Clock_Enable_Disable AHB1 外设时钟使能/关闭
+  * @brief  使能或关闭 AHB1 外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_CRC_CLK_ENABLE()     do { \
@@ -3316,11 +3244,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB1_Peripheral_Clock_Enable_Disable_Status AHB1 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the AHB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB1_Peripheral_Clock_Enable_Disable_Status AHB1 外设时钟使能/关闭状态查询
+  * @brief  查询 AHB1 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_CRC_IS_CLK_ENABLED()     ((RCC->AHB1ENR & (RCC_AHB1ENR_CRCEN)) != RESET)
@@ -3381,11 +3307,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB1_Peripheral_Clock_Enable_Disable_Status APB1 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the APB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB1_Peripheral_Clock_Enable_Disable_Status APB1 扩展外设时钟状态查询
+  * @brief  查询 APB1 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM6_IS_CLK_ENABLED()    ((RCC->APB1ENR & (RCC_APB1ENR_TIM6EN)) != RESET)
@@ -3427,11 +3351,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB2_Peripheral_Clock_Enable_Disable_Status APB2 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the APB2 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB2_Peripheral_Clock_Enable_Disable_Status APB2 扩展外设时钟状态查询
+  * @brief  查询 APB2 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_SPI5_IS_CLK_ENABLED()    ((RCC->APB2ENR & (RCC_APB2ENR_SPI5EN)) != RESET)
@@ -3572,11 +3494,9 @@ typedef struct
 
 /*-------------------------------- STM32F411xx -------------------------------*/
 #if defined(STM32F411xE)
-/** @defgroup RCCEx_AHB1_Clock_Enable_Disable AHB1 Peripheral Clock Enable Disable
-  * @brief  Enables or disables the AHB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB1_Clock_Enable_Disable AHB1 外设时钟使能/关闭
+  * @brief  使能或关闭 AHB1 外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_CCMDATARAMEN_CLK_ENABLE() do { \
@@ -3615,11 +3535,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB1_Peripheral_Clock_Enable_Disable_Status AHB1 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the AHB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB1_Peripheral_Clock_Enable_Disable_Status AHB1 外设时钟使能/关闭状态查询
+  * @brief  查询 AHB1 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_GPIOD_IS_CLK_ENABLED()           ((RCC->AHB1ENR & (RCC_AHB1ENR_GPIODEN)) != RESET)
@@ -3651,11 +3569,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB2_Peripheral_Clock_Enable_Disable_Status AHB2 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the AHB2 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB2_Peripheral_Clock_Enable_Disable_Status AHB2 外设时钟使能/关闭状态查询
+  * @brief  查询 AHB2 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_USB_OTG_FS_IS_CLK_ENABLED()  ((RCC->AHB2ENR & (RCC_AHB2ENR_OTGFSEN)) != RESET)
@@ -3664,11 +3580,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB1_Clock_Enable_Disable APB1 Peripheral Clock Enable Disable
-  * @brief  Enable or disable the Low Speed APB (APB1) peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB1_Clock_Enable_Disable APB1 扩展外设时钟使能/关闭
+  * @brief  使能或关闭低速 APB（APB1）外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM2_CLK_ENABLE()     do { \
@@ -3715,11 +3629,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB1_Peripheral_Clock_Enable_Disable_Status APB1 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the APB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB1_Peripheral_Clock_Enable_Disable_Status APB1 扩展外设时钟状态查询
+  * @brief  查询 APB1 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM2_IS_CLK_ENABLED()   ((RCC->APB1ENR & (RCC_APB1ENR_TIM2EN)) != RESET)
@@ -3777,11 +3689,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB2_Peripheral_Clock_Enable_Disable_Status APB2 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the APB2 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB2_Peripheral_Clock_Enable_Disable_Status APB2 扩展外设时钟状态查询
+  * @brief  查询 APB2 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_SDIO_IS_CLK_ENABLED()   ((RCC->APB2ENR & (RCC_APB2ENR_SDIOEN)) != RESET)
@@ -3874,12 +3784,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB1_LowPower_Enable_Disable AHB1 Peripheral Low Power Enable Disable
-  * @brief  Enable or disable the AHB1 peripheral clock during Low Power (Sleep) mode.
-  * @note   Peripheral clock gating in SLEEP mode can be used to further reduce
-  *         power consumption.
-  * @note   After wakeup from SLEEP mode, the peripheral clock is enabled again.
-  * @note   By default, all peripheral clocks are enabled during SLEEP mode.
+/** @defgroup RCCEx_AHB1_LowPower_Enable_Disable AHB1 扩展外设睡眠模式时钟门控
+  * @brief  使能或关闭低功耗（Sleep）模式下的 AHB1 外设时钟。
+  * @note   在 Sleep 模式下关闭无需运行的外设时钟可进一步降低功耗，唤醒后自动恢复；默认全部使能。
   * @{
   */
 #define __HAL_RCC_GPIOD_CLK_SLEEP_ENABLE()    (RCC->AHB1LPENR |= (RCC_AHB1LPENR_GPIODLPEN))
@@ -3897,12 +3804,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB2_LowPower_Enable_Disable AHB2 Peripheral Low Power Enable Disable
-  * @brief  Enable or disable the AHB2 peripheral clock during Low Power (Sleep) mode.
-  * @note   Peripheral clock gating in SLEEP mode can be used to further reduce
-  *         power consumption.
-  * @note   After wake-up from SLEEP mode, the peripheral clock is enabled again.
-  * @note   By default, all peripheral clocks are enabled during SLEEP mode.
+/** @defgroup RCCEx_AHB2_LowPower_Enable_Disable AHB2 扩展外设睡眠模式时钟门控
+  * @brief  使能或关闭低功耗（Sleep）模式下的 AHB2 外设时钟。
+  * @note   在 Sleep 模式下关闭无需运行的外设时钟可进一步降低功耗，唤醒后自动恢复；默认全部使能。
   * @{
   */
 #define __HAL_RCC_USB_OTG_FS_CLK_SLEEP_ENABLE()  (RCC->AHB2LPENR |= (RCC_AHB2LPENR_OTGFSLPEN))
@@ -3951,11 +3855,9 @@ typedef struct
 
 /*---------------------------------- STM32F446xx -----------------------------*/
 #if defined(STM32F446xx)
-/** @defgroup RCCEx_AHB1_Clock_Enable_Disable AHB1 Peripheral Clock Enable Disable
-  * @brief  Enables or disables the AHB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB1_Clock_Enable_Disable AHB1 外设时钟使能/关闭
+  * @brief  使能或关闭 AHB1 外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_BKPSRAM_CLK_ENABLE() do { \
@@ -4034,11 +3936,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB1_Peripheral_Clock_Enable_Disable_Status AHB1 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the AHB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB1_Peripheral_Clock_Enable_Disable_Status AHB1 外设时钟使能/关闭状态查询
+  * @brief  查询 AHB1 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_GPIOD_IS_CLK_ENABLED()            ((RCC->AHB1ENR & (RCC_AHB1ENR_GPIODEN)) != RESET)
@@ -4064,11 +3964,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB2_Clock_Enable_Disable AHB2 Peripheral Clock Enable Disable
-  * @brief  Enable or disable the AHB2 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB2_Clock_Enable_Disable AHB2 外设时钟使能/关闭
+  * @brief  使能或关闭 AHB2 外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_DCMI_CLK_ENABLE()   do { \
@@ -4097,11 +3995,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB2_Peripheral_Clock_Enable_Disable_Status AHB2 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the AHB2 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB2_Peripheral_Clock_Enable_Disable_Status AHB2 外设时钟使能/关闭状态查询
+  * @brief  查询 AHB2 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_DCMI_IS_CLK_ENABLED()        ((RCC->AHB2ENR & (RCC_AHB2ENR_DCMIEN)) != RESET)
@@ -4116,11 +4012,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB3_Clock_Enable_Disable AHB3 Peripheral Clock Enable Disable
-  * @brief  Enables or disables the AHB3 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB3_Clock_Enable_Disable AHB3 外设时钟使能/关闭
+  * @brief  使能或关闭 AHB3 外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_FMC_CLK_ENABLE()    do { \
@@ -4144,11 +4038,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB3_Peripheral_Clock_Enable_Disable_Status AHB3 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the AHB3 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB3_Peripheral_Clock_Enable_Disable_Status AHB3 外设时钟使能/关闭状态查询
+  * @brief  查询 AHB3 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_FMC_IS_CLK_ENABLED()   ((RCC->AHB3ENR & (RCC_AHB3ENR_FMCEN)) != RESET)
@@ -4160,11 +4052,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB1_Clock_Enable_Disable APB1 Peripheral Clock Enable Disable
-  * @brief  Enable or disable the Low Speed APB (APB1) peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB1_Clock_Enable_Disable APB1 扩展外设时钟使能/关闭
+  * @brief  使能或关闭低速 APB（APB1）外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM6_CLK_ENABLE()   do { \
@@ -4323,11 +4213,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB1_Peripheral_Clock_Enable_Disable_Status APB1 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the APB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB1_Peripheral_Clock_Enable_Disable_Status APB1 扩展外设时钟状态查询
+  * @brief  查询 APB1 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM2_IS_CLK_ENABLED()    ((RCC->APB1ENR & (RCC_APB1ENR_TIM2EN)) != RESET)
@@ -4373,11 +4261,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB2_Clock_Enable_Disable APB2 Peripheral Clock Enable Disable
-  * @brief  Enable or disable the High Speed APB (APB2) peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB2_Clock_Enable_Disable APB2 扩展外设时钟使能/关闭
+  * @brief  使能或关闭高速 APB（APB2）外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM8_CLK_ENABLE()   do { \
@@ -4448,11 +4334,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB2_Peripheral_Clock_Enable_Disable_Status APB2 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the APB2 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB2_Peripheral_Clock_Enable_Disable_Status APB2 扩展外设时钟状态查询
+  * @brief  查询 APB2 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_SDIO_IS_CLK_ENABLED()   ((RCC->APB2ENR & (RCC_APB2ENR_SDIOEN)) != RESET)
@@ -4601,12 +4485,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB1_LowPower_Enable_Disable AHB1 Peripheral Low Power Enable Disable
-  * @brief  Enable or disable the AHB1 peripheral clock during Low Power (Sleep) mode.
-  * @note   Peripheral clock gating in SLEEP mode can be used to further reduce
-  *         power consumption.
-  * @note   After wakeup from SLEEP mode, the peripheral clock is enabled again.
-  * @note   By default, all peripheral clocks are enabled during SLEEP mode.
+/** @defgroup RCCEx_AHB1_LowPower_Enable_Disable AHB1 扩展外设睡眠模式时钟门控
+  * @brief  使能或关闭低功耗（Sleep）模式下的 AHB1 外设时钟。
+  * @note   在 Sleep 模式下关闭无需运行的外设时钟可进一步降低功耗，唤醒后自动恢复；默认全部使能。
   * @{
   */
 #define __HAL_RCC_GPIOD_CLK_SLEEP_ENABLE()      (RCC->AHB1LPENR |= (RCC_AHB1LPENR_GPIODLPEN))
@@ -4636,12 +4517,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB2_LowPower_Enable_Disable AHB2 Peripheral Low Power Enable Disable
-  * @brief  Enable or disable the AHB2 peripheral clock during Low Power (Sleep) mode.
-  * @note   Peripheral clock gating in SLEEP mode can be used to further reduce
-  *         power consumption.
-  * @note   After wake-up from SLEEP mode, the peripheral clock is enabled again.
-  * @note   By default, all peripheral clocks are enabled during SLEEP mode.
+/** @defgroup RCCEx_AHB2_LowPower_Enable_Disable AHB2 扩展外设睡眠模式时钟门控
+  * @brief  使能或关闭低功耗（Sleep）模式下的 AHB2 外设时钟。
+  * @note   在 Sleep 模式下关闭无需运行的外设时钟可进一步降低功耗，唤醒后自动恢复；默认全部使能。
   * @{
   */
 #define __HAL_RCC_USB_OTG_FS_CLK_SLEEP_ENABLE()  (RCC->AHB2LPENR |= (RCC_AHB2LPENR_OTGFSLPEN))
@@ -4724,12 +4602,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB2_LowPower_Enable_Disable APB2 Peripheral Low Power Enable Disable
-  * @brief  Enable or disable the APB2 peripheral clock during Low Power (Sleep) mode.
-  * @note   Peripheral clock gating in SLEEP mode can be used to further reduce
-  *         power consumption.
-  * @note   After wakeup from SLEEP mode, the peripheral clock is enabled again.
-  * @note   By default, all peripheral clocks are enabled during SLEEP mode.
+/** @defgroup RCCEx_APB2_LowPower_Enable_Disable APB2 扩展外设睡眠模式时钟门控
+  * @brief  使能或关闭低功耗（Sleep）模式下的 APB2 外设时钟。
+  * @note   在 Sleep 模式下关闭无需运行的外设时钟可进一步降低功耗，唤醒后自动恢复；默认全部使能。
   * @{
   */
 #define __HAL_RCC_TIM8_CLK_SLEEP_ENABLE() (RCC->APB2LPENR |= (RCC_APB2LPENR_TIM8LPEN))
@@ -4758,11 +4633,9 @@ typedef struct
 
 /*-------STM32F412Zx || STM32F412Vx || STM32F412Rx || STM32F412Cx || STM32F413xx || STM32F423xx-------*/
 #if defined(STM32F412Zx) || defined(STM32F412Vx) || defined(STM32F412Rx) || defined(STM32F412Cx) || defined(STM32F413xx) || defined(STM32F423xx)
-/** @defgroup RCCEx_AHB1_Clock_Enable_Disable AHB1 Peripheral Clock Enable Disable
-  * @brief  Enables or disables the AHB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB1_Clock_Enable_Disable AHB1 外设时钟使能/关闭
+  * @brief  使能或关闭 AHB1 外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #if defined(STM32F412Rx) || defined(STM32F412Vx) || defined(STM32F412Zx) || defined(STM32F413xx) || defined(STM32F423xx)
@@ -4821,11 +4694,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB1_Peripheral_Clock_Enable_Disable_Status AHB1 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the AHB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB1_Peripheral_Clock_Enable_Disable_Status AHB1 外设时钟使能/关闭状态查询
+  * @brief  查询 AHB1 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #if defined(STM32F412Rx) || defined(STM32F412Vx) || defined(STM32F412Zx) || defined(STM32F413xx) || defined(STM32F423xx)
@@ -4855,11 +4726,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB2_Clock_Enable_Disable AHB2 Peripheral Clock Enable Disable
-  * @brief  Enable or disable the AHB2 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB2_Clock_Enable_Disable AHB2 外设时钟使能/关闭
+  * @brief  使能或关闭 AHB2 外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #if defined(STM32F423xx)
@@ -4892,11 +4761,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB2_Peripheral_Clock_Enable_Disable_Status AHB2 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the AHB2 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB2_Peripheral_Clock_Enable_Disable_Status AHB2 外设时钟使能/关闭状态查询
+  * @brief  查询 AHB2 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #if defined(STM32F423xx)
@@ -4913,11 +4780,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB3_Clock_Enable_Disable AHB3 Peripheral Clock Enable Disable
-  * @brief  Enables or disables the AHB3 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB3_Clock_Enable_Disable AHB3 外设时钟使能/关闭
+  * @brief  使能或关闭 AHB3 外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #if defined(STM32F412Zx) || defined(STM32F412Vx) || defined(STM32F412Rx) || defined(STM32F413xx) || defined(STM32F423xx)
@@ -4943,11 +4808,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB3_Peripheral_Clock_Enable_Disable_Status AHB3 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the AHB3 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_AHB3_Peripheral_Clock_Enable_Disable_Status AHB3 外设时钟使能/关闭状态查询
+  * @brief  查询 AHB3 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #if defined(STM32F412Zx) || defined(STM32F412Vx) || defined(STM32F412Rx) || defined(STM32F413xx) || defined(STM32F423xx)
@@ -4962,11 +4825,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB1_Clock_Enable_Disable APB1 Peripheral Clock Enable Disable
-  * @brief  Enable or disable the Low Speed APB (APB1) peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB1_Clock_Enable_Disable APB1 扩展外设时钟使能/关闭
+  * @brief  使能或关闭低速 APB（APB1）外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM6_CLK_ENABLE()   do { \
@@ -5167,11 +5028,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB1_Peripheral_Clock_Enable_Disable_Status APB1 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the APB1 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB1_Peripheral_Clock_Enable_Disable_Status APB1 扩展外设时钟状态查询
+  * @brief  查询 APB1 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM2_IS_CLK_ENABLED()    ((RCC->APB1ENR & (RCC_APB1ENR_TIM2EN)) != RESET)
@@ -5234,11 +5093,9 @@ typedef struct
 /**
   * @}
   */
-/** @defgroup RCCEx_APB2_Clock_Enable_Disable APB2 Peripheral Clock Enable Disable
-  * @brief  Enable or disable the High Speed APB (APB2) peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB2_Clock_Enable_Disable APB2 扩展外设时钟使能/关闭
+  * @brief  使能或关闭高速 APB（APB2）外设时钟。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM8_CLK_ENABLE()   do { \
@@ -5346,11 +5203,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB2_Peripheral_Clock_Enable_Disable_Status APB2 Peripheral Clock Enable Disable Status
-  * @brief  Get the enable or disable status of the APB2 peripheral clock.
-  * @note   After reset, the peripheral clock (used for registers read/write access)
-  *         is disabled and the application software has to enable this clock before
-  *         using it.
+/** @defgroup RCCEx_APB2_Peripheral_Clock_Enable_Disable_Status APB2 扩展外设时钟状态查询
+  * @brief  查询 APB2 外设时钟的使能或关闭状态。
+  * @note   复位后外设时钟默认关闭，使用外设前必须先使能对应时钟。
   * @{
   */
 #define __HAL_RCC_TIM8_IS_CLK_ENABLED()      ((RCC->APB2ENR & (RCC_APB2ENR_TIM8EN)) != RESET)
@@ -5601,12 +5456,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_AHB1_LowPower_Enable_Disable AHB1 Peripheral Low Power Enable Disable
-  * @brief  Enable or disable the AHB1 peripheral clock during Low Power (Sleep) mode.
-  * @note   Peripheral clock gating in SLEEP mode can be used to further reduce
-  *         power consumption.
-  * @note   After wakeup from SLEEP mode, the peripheral clock is enabled again.
-  * @note   By default, all peripheral clocks are enabled during SLEEP mode.
+/** @defgroup RCCEx_AHB1_LowPower_Enable_Disable AHB1 扩展外设睡眠模式时钟门控
+  * @brief  使能或关闭低功耗（Sleep）模式下的 AHB1 外设时钟。
+  * @note   在 Sleep 模式下关闭无需运行的外设时钟可进一步降低功耗，唤醒后自动恢复；默认全部使能。
   * @{
   */
 #define __HAL_RCC_GPIOD_CLK_SLEEP_ENABLE()      (RCC->AHB1LPENR |= (RCC_AHB1LPENR_GPIODLPEN))
@@ -5676,12 +5528,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB1_LowPower_Enable_Disable APB1 Peripheral Low Power Enable Disable
-  * @brief  Enable or disable the APB1 peripheral clock during Low Power (Sleep) mode.
-  * @note   Peripheral clock gating in SLEEP mode can be used to further reduce
-  *         power consumption.
-  * @note   After wakeup from SLEEP mode, the peripheral clock is enabled again.
-  * @note   By default, all peripheral clocks are enabled during SLEEP mode.
+/** @defgroup RCCEx_APB1_LowPower_Enable_Disable APB1 扩展外设睡眠模式时钟门控
+  * @brief  使能或关闭低功耗（Sleep）模式下的 APB1 外设时钟。
+  * @note   在 Sleep 模式下关闭无需运行的外设时钟可进一步降低功耗，唤醒后自动恢复；默认全部使能。
   * @{
   */
 #define __HAL_RCC_TIM2_CLK_SLEEP_ENABLE()    (RCC->APB1LPENR |= (RCC_APB1LPENR_TIM2LPEN))
@@ -5745,12 +5594,9 @@ typedef struct
   * @}
   */
 
-/** @defgroup RCCEx_APB2_LowPower_Enable_Disable APB2 Peripheral Low Power Enable Disable
-  * @brief  Enable or disable the APB2 peripheral clock during Low Power (Sleep) mode.
-  * @note   Peripheral clock gating in SLEEP mode can be used to further reduce
-  *         power consumption.
-  * @note   After wakeup from SLEEP mode, the peripheral clock is enabled again.
-  * @note   By default, all peripheral clocks are enabled during SLEEP mode.
+/** @defgroup RCCEx_APB2_LowPower_Enable_Disable APB2 扩展外设睡眠模式时钟门控
+  * @brief  使能或关闭低功耗（Sleep）模式下的 APB2 外设时钟。
+  * @note   在 Sleep 模式下关闭无需运行的外设时钟可进一步降低功耗，唤醒后自动恢复；默认全部使能。
   * @{
   */
 #define __HAL_RCC_TIM8_CLK_SLEEP_ENABLE()    (RCC->APB2LPENR |= (RCC_APB2LPENR_TIM8LPEN))
@@ -5838,34 +5684,14 @@ typedef struct
                    ((__PLLQ__) << RCC_PLLCFGR_PLLQ_Pos)                      | \
                    ((__PLLR__) << RCC_PLLCFGR_PLLR_Pos)))
 #else
-/** @brief  Macro to configure the main PLL clock source, multiplication and division factors.
-  * @note   This function must be used only when the main PLL is disabled.
-  * @param  __RCC_PLLSource__ specifies the PLL entry clock source.
-  *         This parameter can be one of the following values:
-  *            @arg RCC_PLLSOURCE_HSI: HSI oscillator clock selected as PLL clock entry
-  *            @arg RCC_PLLSOURCE_HSE: HSE oscillator clock selected as PLL clock entry
-  * @note   This clock source (RCC_PLLSource) is common for the main PLL and PLLI2S.
-  * @param  __PLLM__ specifies the division factor for PLL VCO input clock
-  *         This parameter must be a number between Min_Data = 2 and Max_Data = 63.
-  * @note   You have to set the PLLM parameter correctly to ensure that the VCO input
-  *         frequency ranges from 1 to 2 MHz. It is recommended to select a frequency
-  *         of 2 MHz to limit PLL jitter.
-  * @param  __PLLN__ specifies the multiplication factor for PLL VCO output clock
-  *         This parameter must be a number between Min_Data = 50 and Max_Data = 432
-  *         Except for STM32F411xE devices where Min_Data = 192.
-  * @note   You have to set the PLLN parameter correctly to ensure that the VCO
-  *         output frequency is between 100 and 432 MHz, Except for STM32F411xE devices
-  *         where frequency is between 192 and 432 MHz.
-  * @param  __PLLP__ specifies the division factor for main system clock (SYSCLK)
-  *         This parameter must be a number in the range {2, 4, 6, or 8}.
-  *
-  * @param  __PLLQ__ specifies the division factor for OTG FS, SDIO and RNG clocks
-  *         This parameter must be a number between Min_Data = 2 and Max_Data = 15.
-  * @note   If the USB OTG FS is used in your application, you have to set the
-  *         PLLQ parameter correctly to have 48 MHz clock for the USB. However,
-  *         the SDIO and RNG need a frequency lower than or equal to 48 MHz to work
-  *         correctly.
-  *
+/** @brief  配置主 PLL 的时钟源以及倍频/分频系数（仅在主 PLL 关闭时可调用）。
+  * @param  __RCC_PLLSource__ 主 PLL 输入时钟源（与 PLLI2S 共用）：
+  *            @arg RCC_PLLSOURCE_HSI / RCC_PLLSOURCE_HSE
+  * @param  __PLLM__ VCO 输入分频系数（2~63；确保 VCO 输入在 1~2MHz，推荐 2MHz 减小抖动）。
+  * @param  __PLLN__ VCO 输出倍频系数（50~432，F411xE 为 192~432；确保 VCO 输出在 100~432MHz）。
+  * @param  __PLLP__ 主系统时钟 SYSCLK 分频系数（取值：{2, 4, 6, 8}）。
+  * @param  __PLLQ__ USB OTG FS、SDIO 与 RNG 时钟分频系数（2~15；USB 须精确 48MHz，SDIO/RNG 须 ≤ 48MHz）。
+  * @note   F407VET6 8MHz 外部晶振典型 168MHz 配置：M=8, N=336, P=2, Q=7（生成 48MHz）。
   */
 #define __HAL_RCC_PLL_CONFIG(__RCC_PLLSource__, __PLLM__, __PLLN__, __PLLP__, __PLLQ__)     \
   (RCC->PLLCFGR = (0x20000000U | (__RCC_PLLSource__) | (__PLLM__)| \
@@ -5882,8 +5708,8 @@ typedef struct
     defined(STM32F469xx) || defined(STM32F479xx) || defined(STM32F412Zx) || defined(STM32F412Vx) || \
     defined(STM32F412Rx) || defined(STM32F412Cx) || defined(STM32F413xx) || defined(STM32F423xx)
 
-/** @brief Macros to enable or disable the PLLI2S.
-  * @note  The PLLI2S is disabled by hardware when entering STOP and STANDBY modes.
+/** @brief 使能或关闭 PLLI2S。
+  * @note  进入 STOP 和 STANDBY 模式时硬件会自动关闭 PLLI2S。
   */
 #define __HAL_RCC_PLLI2S_ENABLE() (*(__IO uint32_t *) RCC_CR_PLLI2SON_BB = ENABLE)
 #define __HAL_RCC_PLLI2S_DISABLE() (*(__IO uint32_t *) RCC_CR_PLLI2SON_BB = DISABLE)
@@ -5956,20 +5782,9 @@ typedef struct
                       ((__PLLI2SQ__) << RCC_PLLI2SCFGR_PLLI2SQ_Pos)             |\
                       ((__PLLI2SR__) << RCC_PLLI2SCFGR_PLLI2SR_Pos)))
 #else
-/** @brief  Macro to configure the PLLI2S clock multiplication and division factors .
-  * @note   This macro must be used only when the PLLI2S is disabled.
-  * @note   PLLI2S clock source is common with the main PLL (configured in
-  *         HAL_RCC_ClockConfig() API).
-  * @param  __PLLI2SN__ specifies the multiplication factor for PLLI2S VCO output clock
-  *         This parameter must be a number between Min_Data = 50 and Max_Data = 432.
-  * @note   You have to set the PLLI2SN parameter correctly to ensure that the VCO
-  *         output frequency is between Min_Data = 100 and Max_Data = 432 MHz.
-  *
-  * @param  __PLLI2SR__ specifies the division factor for I2S clock
-  *         This parameter must be a number between Min_Data = 2 and Max_Data = 7.
-  * @note   You have to set the PLLI2SR parameter correctly to not exceed 192 MHz
-  *         on the I2S clock frequency.
-  *
+/** @brief  配置 PLLI2S 时钟倍频与分频系数（仅在 PLLI2S 关闭时调用；输入源与主 PLL 共用）。
+  * @param  __PLLI2SN__ VCO 输出倍频系数（50~432；确保 VCO 输出在 100~432MHz）。
+  * @param  __PLLI2SR__ I2S 时钟分频系数（2~7；确保输出 I2S 时钟不超过 192MHz）。
   */
 #define __HAL_RCC_PLLI2S_CONFIG(__PLLI2SN__, __PLLI2SR__)                                                    \
   (RCC->PLLI2SCFGR = (((__PLLI2SN__) << RCC_PLLI2SCFGR_PLLI2SN_Pos)  |\
@@ -6171,22 +5986,14 @@ typedef struct
     defined(STM32F427xx) || defined(STM32F437xx) || defined(STM32F429xx) || defined(STM32F439xx) ||\
     defined(STM32F401xC) || defined(STM32F401xE) || defined(STM32F411xE) || defined(STM32F469xx) ||\
     defined(STM32F479xx)
-/** @brief  Macro to configure the I2S clock source (I2SCLK).
-  * @note   This function must be called before enabling the I2S APB clock.
-  * @param  __SOURCE__ specifies the I2S clock source.
-  *         This parameter can be one of the following values:
-  *            @arg RCC_I2SCLKSOURCE_PLLI2S: PLLI2S clock used as I2S clock source.
-  *            @arg RCC_I2SCLKSOURCE_EXT: External clock mapped on the I2S_CKIN pin
-  *                                       used as I2S clock source.
+/** @brief  配置 I2S 时钟源（I2SCLK），须在使能 I2S APB 时钟之前调用。
+  * @param  __SOURCE__ 可取 RCC_I2SCLKSOURCE_PLLI2S 或 RCC_I2SCLKSOURCE_EXT（I2S_CKIN 引脚外部时钟）。
   */
 #define __HAL_RCC_I2S_CONFIG(__SOURCE__) (MODIFY_REG(RCC->CFGR, RCC_CFGR_I2SSRC, (__SOURCE__)))
 
 
-/** @brief  Macro to get the I2S clock source (I2SCLK).
-  * @retval The clock source can be one of the following values:
-  *            @arg @ref RCC_I2SCLKSOURCE_PLLI2S: PLLI2S clock used as I2S clock source.
-  *            @arg @ref RCC_I2SCLKSOURCE_EXT External clock mapped on the I2S_CKIN pin
-  *                                        used as I2S clock source
+/** @brief  获取当前 I2S 时钟源（I2SCLK）。
+  * @retval @ref RCC_I2SCLKSOURCE_PLLI2S 或 @ref RCC_I2SCLKSOURCE_EXT。
   */
 #define __HAL_RCC_GET_I2S_SOURCE() ((uint32_t)(READ_BIT(RCC->CFGR, RCC_CFGR_I2SSRC)))
 #endif /* STM32F40xxx || STM32F41xxx || STM32F42xxx || STM32F43xxx || STM32F469xx || STM32F479xx */
@@ -6795,7 +6602,7 @@ typedef struct
   * @}
   */
 
-/* Exported functions --------------------------------------------------------*/
+/* 导出函数 ------------------------------------------------------------------*/
 /** @addtogroup RCCEx_Exported_Functions
   *  @{
   */
@@ -6829,15 +6636,15 @@ HAL_StatusTypeDef HAL_RCCEx_DisablePLLSAI(void);
 /**
   * @}
   */
-/* Private types -------------------------------------------------------------*/
-/* Private variables ---------------------------------------------------------*/
-/* Private constants ---------------------------------------------------------*/
-/** @defgroup RCCEx_Private_Constants RCCEx Private Constants
+/* 私有类型 ------------------------------------------------------------------*/
+/* 私有变量 ------------------------------------------------------------------*/
+/* 私有常量 ------------------------------------------------------------------*/
+/** @defgroup RCCEx_Private_Constants RCCEx 私有常量
   * @{
   */
 
-/** @defgroup RCCEx_BitAddress_AliasRegion RCC BitAddress AliasRegion
-  * @brief RCC registers bit address in the alias region
+/** @defgroup RCCEx_BitAddress_AliasRegion RCC 扩展位带别名区地址
+  * @brief RCC 寄存器位带别名区地址定义
   * @{
   */
 /* --- CR Register ---*/
@@ -6921,11 +6728,11 @@ HAL_StatusTypeDef HAL_RCCEx_DisablePLLSAI(void);
   * @}
   */
 
-/* Private macros ------------------------------------------------------------*/
-/** @defgroup RCCEx_Private_Macros RCCEx Private Macros
+/* 私有宏 --------------------------------------------------------------------*/
+/** @defgroup RCCEx_Private_Macros RCCEx 私有宏
   * @{
   */
-/** @defgroup RCCEx_IS_RCC_Definitions RCC Private macros to check input parameters
+/** @defgroup RCCEx_IS_RCC_Definitions RCC 扩展输入参数校验宏
   * @{
   */
 #define IS_RCC_PLLN_VALUE(VALUE) ((50U <= (VALUE)) && ((VALUE) <= 432U))

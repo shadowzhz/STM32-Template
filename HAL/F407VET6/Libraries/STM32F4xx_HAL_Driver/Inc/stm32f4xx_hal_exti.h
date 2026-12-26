@@ -2,21 +2,22 @@
   ******************************************************************************
   * @file    stm32f4xx_hal_exti.h
   * @author  MCD Application Team
-  * @brief   Header file of EXTI HAL module.
+  * @brief   EXTI HAL 模块头文件（外部中断/事件线控制）。
+  * @note    STM32F407 通过 **SYSCFG**（而非 F1 系列的 AFIO）将 GPIO 引脚映射到 EXTI0~15；
+  *          在配置外部中断引脚映射前，必须先调用 `__HAL_RCC_SYSCFG_CLK_ENABLE()` 开启 SYSCFG 时钟。
   ******************************************************************************
   * @attention
   *
-  * Copyright (c) 2018 STMicroelectronics.
-  * All rights reserved.
+  * 版权所有 (c) 2018 STMicroelectronics。
+  * 保留所有权利。
   *
-  * This software is licensed under terms that can be found in the LICENSE file
-  * in the root directory of this software component.
-  * If no LICENSE file comes with this software, it is provided AS-IS.Clause
+  * 本软件根据可在该软件组件根目录的 LICENSE 文件中找到的条款进行许可。
+  * 若未随附 LICENSE 文件，则按原样提供。
   *
   ******************************************************************************
   */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 防止递归包含 -------------------------------------------------------------*/
 #ifndef STM32f4xx_HAL_EXTI_H
 #define STM32f4xx_HAL_EXTI_H
 
@@ -24,7 +25,7 @@
 extern "C" {
 #endif
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件 --------------------------------------------------------------------*/
 #include "stm32f4xx_hal_def.h"
 
 /** @addtogroup STM32F4xx_HAL_Driver
@@ -32,101 +33,128 @@ extern "C" {
   */
 
 /** @defgroup EXTI EXTI
-  * @brief EXTI HAL module driver
+  * @brief EXTI HAL 模块驱动（STM32F407 依赖 SYSCFG 完成引脚映射）
   * @{
   */
 
-/* Exported types ------------------------------------------------------------*/
+/* 导出类型 ------------------------------------------------------------------*/
 
-/** @defgroup EXTI_Exported_Types EXTI Exported Types
+/** @defgroup EXTI_Exported_Types EXTI 导出类型
   * @{
   */
 typedef enum
 {
-  HAL_EXTI_COMMON_CB_ID          = 0x00U
+  HAL_EXTI_COMMON_CB_ID          = 0x00U /*!< EXTI 通用回调 ID */
 } EXTI_CallbackIDTypeDef;
 
 /**
-  * @brief  EXTI Handle structure definition
+  * @brief  EXTI 句柄结构体定义
   */
 typedef struct
 {
-  uint32_t Line;                    /*!<  Exti line number */
-  void (* PendingCallback)(void);   /*!<  Exti pending callback */
+  uint32_t Line;                    /*!< EXTI 中断/事件线编号 */
+  void (* PendingCallback)(void);   /*!< EXTI 挂起中断回调函数指针 */
 } EXTI_HandleTypeDef;
 
 /**
-  * @brief  EXTI Configuration structure definition
+  * @brief  EXTI 配置结构体定义
   */
 typedef struct
 {
-  uint32_t Line;      /*!< The Exti line to be configured. This parameter
-                           can be a value of @ref EXTI_Line */
-  uint32_t Mode;      /*!< The Exit Mode to be configured for a core.
-                           This parameter can be a combination of @ref EXTI_Mode */
-  uint32_t Trigger;   /*!< The Exti Trigger to be configured. This parameter
-                           can be a value of @ref EXTI_Trigger */
-  uint32_t GPIOSel;   /*!< The Exti GPIO multiplexer selection to be configured.
-                           This parameter is only possible for line 0 to 15. It
-                           can be a value of @ref EXTI_GPIOSel */
+  uint32_t Line;      /*!< 待配置的 EXTI 线。
+                           取值范围：@ref EXTI_Line */
+  uint32_t Mode;      /*!< 待配置的 EXTI 工作模式（中断/事件/组合）。
+                           取值范围：@ref EXTI_Mode */
+  uint32_t Trigger;   /*!< 待配置的 EXTI 边沿触发方式。
+                           取值范围：@ref EXTI_Trigger */
+  uint32_t GPIOSel;   /*!< 待配置的 EXTI GPIO 多路复用选择（通过 SYSCFG 映射，而非 F1 的 AFIO）。
+                           仅对 EXTI 线 0~15 有效，使用前须先开启 SYSCFG 时钟。
+                           取值范围：@ref EXTI_GPIOSel */
 } EXTI_ConfigTypeDef;
 
 /**
   * @}
   */
 
-/* Exported constants --------------------------------------------------------*/
-/** @defgroup EXTI_Exported_Constants EXTI Exported Constants
+/* 导出常量 ------------------------------------------------------------------*/
+/** @defgroup EXTI_Exported_Constants EXTI 导出常量
   * @{
   */
 
-/** @defgroup EXTI_Line  EXTI Line
+/** @defgroup EXTI_Line  EXTI 线定义
   * @{
   */
-#define EXTI_LINE_0                        (EXTI_GPIO       | 0x00u)    /*!< External interrupt line 0 */
-#define EXTI_LINE_1                        (EXTI_GPIO       | 0x01u)    /*!< External interrupt line 1 */
-#define EXTI_LINE_2                        (EXTI_GPIO       | 0x02u)    /*!< External interrupt line 2 */
-#define EXTI_LINE_3                        (EXTI_GPIO       | 0x03u)    /*!< External interrupt line 3 */
-#define EXTI_LINE_4                        (EXTI_GPIO       | 0x04u)    /*!< External interrupt line 4 */
-#define EXTI_LINE_5                        (EXTI_GPIO       | 0x05u)    /*!< External interrupt line 5 */
-#define EXTI_LINE_6                        (EXTI_GPIO       | 0x06u)    /*!< External interrupt line 6 */
-#define EXTI_LINE_7                        (EXTI_GPIO       | 0x07u)    /*!< External interrupt line 7 */
-#define EXTI_LINE_8                        (EXTI_GPIO       | 0x08u)    /*!< External interrupt line 8 */
-#define EXTI_LINE_9                        (EXTI_GPIO       | 0x09u)    /*!< External interrupt line 9 */
-#define EXTI_LINE_10                       (EXTI_GPIO       | 0x0Au)    /*!< External interrupt line 10 */
-#define EXTI_LINE_11                       (EXTI_GPIO       | 0x0Bu)    /*!< External interrupt line 11 */
-#define EXTI_LINE_12                       (EXTI_GPIO       | 0x0Cu)    /*!< External interrupt line 12 */
-#define EXTI_LINE_13                       (EXTI_GPIO       | 0x0Du)    /*!< External interrupt line 13 */
-#define EXTI_LINE_14                       (EXTI_GPIO       | 0x0Eu)    /*!< External interrupt line 14 */
-#define EXTI_LINE_15                       (EXTI_GPIO       | 0x0Fu)    /*!< External interrupt line 15 */
-#define EXTI_LINE_16                       (EXTI_CONFIG     | 0x10u)    /*!< External interrupt line 16 Connected to the PVD Output */
-#define EXTI_LINE_17                       (EXTI_CONFIG     | 0x11u)    /*!< External interrupt line 17 Connected to the RTC Alarm event */
+/** @brief 外部中断线 0（GPIO 引脚 x.0，经 SYSCFG 映射） */
+#define EXTI_LINE_0                        (EXTI_GPIO       | 0x00u)
+/** @brief 外部中断线 1（GPIO 引脚 x.1，经 SYSCFG 映射） */
+#define EXTI_LINE_1                        (EXTI_GPIO       | 0x01u)
+/** @brief 外部中断线 2（GPIO 引脚 x.2，经 SYSCFG 映射） */
+#define EXTI_LINE_2                        (EXTI_GPIO       | 0x02u)
+/** @brief 外部中断线 3（GPIO 引脚 x.3，经 SYSCFG 映射） */
+#define EXTI_LINE_3                        (EXTI_GPIO       | 0x03u)
+/** @brief 外部中断线 4（GPIO 引脚 x.4，经 SYSCFG 映射） */
+#define EXTI_LINE_4                        (EXTI_GPIO       | 0x04u)
+/** @brief 外部中断线 5（GPIO 引脚 x.5，经 SYSCFG 映射） */
+#define EXTI_LINE_5                        (EXTI_GPIO       | 0x05u)
+/** @brief 外部中断线 6（GPIO 引脚 x.6，经 SYSCFG 映射） */
+#define EXTI_LINE_6                        (EXTI_GPIO       | 0x06u)
+/** @brief 外部中断线 7（GPIO 引脚 x.7，经 SYSCFG 映射） */
+#define EXTI_LINE_7                        (EXTI_GPIO       | 0x07u)
+/** @brief 外部中断线 8（GPIO 引脚 x.8，经 SYSCFG 映射） */
+#define EXTI_LINE_8                        (EXTI_GPIO       | 0x08u)
+/** @brief 外部中断线 9（GPIO 引脚 x.9，经 SYSCFG 映射） */
+#define EXTI_LINE_9                        (EXTI_GPIO       | 0x09u)
+/** @brief 外部中断线 10（GPIO 引脚 x.10，经 SYSCFG 映射） */
+#define EXTI_LINE_10                       (EXTI_GPIO       | 0x0Au)
+/** @brief 外部中断线 11（GPIO 引脚 x.11，经 SYSCFG 映射） */
+#define EXTI_LINE_11                       (EXTI_GPIO       | 0x0Bu)
+/** @brief 外部中断线 12（GPIO 引脚 x.12，经 SYSCFG 映射） */
+#define EXTI_LINE_12                       (EXTI_GPIO       | 0x0Cu)
+/** @brief 外部中断线 13（GPIO 引脚 x.13，经 SYSCFG 映射） */
+#define EXTI_LINE_13                       (EXTI_GPIO       | 0x0Du)
+/** @brief 外部中断线 14（GPIO 引脚 x.14，经 SYSCFG 映射） */
+#define EXTI_LINE_14                       (EXTI_GPIO       | 0x0Eu)
+/** @brief 外部中断线 15（GPIO 引脚 x.15，经 SYSCFG 映射） */
+#define EXTI_LINE_15                       (EXTI_GPIO       | 0x0Fu)
+/** @brief 外部中断线 16：连接到 PVD 输出 */
+#define EXTI_LINE_16                       (EXTI_CONFIG     | 0x10u)
+/** @brief 外部中断线 17：连接到 RTC 闹钟事件 */
+#define EXTI_LINE_17                       (EXTI_CONFIG     | 0x11u)
 #if defined(EXTI_IMR_IM18)
-#define EXTI_LINE_18                       (EXTI_CONFIG     | 0x12u)    /*!< External interrupt line 18 Connected to the USB OTG FS Wakeup from suspend event */
+/** @brief 外部中断线 18：连接到 USB OTG FS 从挂起唤醒事件 */
+#define EXTI_LINE_18                       (EXTI_CONFIG     | 0x12u)
 #else
-#define EXTI_LINE_18                       (EXTI_RESERVED   | 0x12u)    /*!< No interrupt supported in this line */
+/** @brief 外部中断线 18：当前型号不支持中断 */
+#define EXTI_LINE_18                       (EXTI_RESERVED   | 0x12u)
 #endif /* EXTI_IMR_IM18 */
 #if defined(EXTI_IMR_IM19)
-#define EXTI_LINE_19                       (EXTI_CONFIG     | 0x13u)    /*!< External interrupt line 19 Connected to the Ethernet Wakeup event */
+/** @brief 外部中断线 19：连接到以太网（Ethernet）唤醒事件 */
+#define EXTI_LINE_19                       (EXTI_CONFIG     | 0x13u)
 #else
-#define EXTI_LINE_19                       (EXTI_RESERVED   | 0x13u)    /*!< No interrupt supported in this line */
+/** @brief 外部中断线 19：当前型号不支持中断 */
+#define EXTI_LINE_19                       (EXTI_RESERVED   | 0x13u)
 #endif /* EXTI_IMR_IM19 */
 #if defined(EXTI_IMR_IM20)
-#define EXTI_LINE_20                       (EXTI_CONFIG     | 0x14u)    /*!< External interrupt line 20 Connected to the USB OTG HS (configured in FS) Wakeup event  */
+/** @brief 外部中断线 20：连接到 USB OTG HS（配置为 FS 时）唤醒事件 */
+#define EXTI_LINE_20                       (EXTI_CONFIG     | 0x14u)
 #else
-#define EXTI_LINE_20                       (EXTI_RESERVED   | 0x14u)    /*!< No interrupt supported in this line */
+/** @brief 外部中断线 20：当前型号不支持中断 */
+#define EXTI_LINE_20                       (EXTI_RESERVED   | 0x14u)
 #endif /* EXTI_IMR_IM20 */
-#define EXTI_LINE_21                       (EXTI_CONFIG     | 0x15u)    /*!< External interrupt line 21 Connected to the RTC Tamper and Time Stamp events */
-#define EXTI_LINE_22                       (EXTI_CONFIG     | 0x16u)    /*!< External interrupt line 22 Connected to the RTC Wakeup event */
+/** @brief 外部中断线 21：连接到 RTC 侵入检测与时间戳事件 */
+#define EXTI_LINE_21                       (EXTI_CONFIG     | 0x15u)
+/** @brief 外部中断线 22：连接到 RTC 唤醒事件 */
+#define EXTI_LINE_22                       (EXTI_CONFIG     | 0x16u)
 #if defined(EXTI_IMR_IM23)
-#define EXTI_LINE_23                       (EXTI_CONFIG     | 0x17u)    /*!< External interrupt line 23 Connected to the LPTIM1 asynchronous event */
+/** @brief 外部中断线 23：连接到 LPTIM1 异步事件 */
+#define EXTI_LINE_23                       (EXTI_CONFIG     | 0x17u)
 #endif /* EXTI_IMR_IM23 */
 
 /**
   * @}
   */
 
-/** @defgroup EXTI_Mode  EXTI Mode
+/** @defgroup EXTI_Mode  EXTI 模式
   * @{
   */
 #define EXTI_MODE_NONE                      0x00000000u
@@ -136,7 +164,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup EXTI_Trigger  EXTI Trigger
+/** @defgroup EXTI_Trigger  EXTI 触发方式
   * @{
   */
 
@@ -148,8 +176,8 @@ typedef struct
   * @}
   */
 
-/** @defgroup EXTI_GPIOSel  EXTI GPIOSel
-  * @brief
+/** @defgroup EXTI_GPIOSel  EXTI GPIO 端口选择
+  * @brief  通过 SYSCFG EXTICR 寄存器将 GPIOA~GPIOI/K 映射到 EXTI0~15（使用前需开启 SYSCFG 时钟）
   * @{
   */
 #define EXTI_GPIOA                          0x00000000u
@@ -188,8 +216,8 @@ typedef struct
   * @}
   */
 
-/* Exported macro ------------------------------------------------------------*/
-/** @defgroup EXTI_Exported_Macros EXTI Exported Macros
+/* 导出宏 --------------------------------------------------------------------*/
+/** @defgroup EXTI_Exported_Macros EXTI 导出宏
   * @{
   */
 
@@ -197,12 +225,12 @@ typedef struct
   * @}
   */
 
-/* Private constants --------------------------------------------------------*/
-/** @defgroup EXTI_Private_Constants EXTI Private Constants
+/* 私有常量 ------------------------------------------------------------------*/
+/** @defgroup EXTI_Private_Constants EXTI 私有常量
   * @{
   */
 /**
-  * @brief  EXTI Line property definition
+  * @brief  EXTI 线属性定义
   */
 #define EXTI_PROPERTY_SHIFT                  24u
 #define EXTI_CONFIG                         (0x02uL << EXTI_PROPERTY_SHIFT)
@@ -211,22 +239,22 @@ typedef struct
 #define EXTI_PROPERTY_MASK                  (EXTI_CONFIG | EXTI_GPIO)
 
 /**
-  * @brief  EXTI bit usage
+  * @brief  EXTI 位域掩码
   */
 #define EXTI_PIN_MASK                       0x0000001Fu
 
 /**
-  * @brief  EXTI Mask for interrupt & event mode
+  * @brief  EXTI 中断与事件模式掩码
   */
 #define EXTI_MODE_MASK                      (EXTI_MODE_EVENT | EXTI_MODE_INTERRUPT)
 
 /**
-  * @brief  EXTI Mask for trigger possibilities
+  * @brief  EXTI 触发方式掩码
   */
 #define EXTI_TRIGGER_MASK                   (EXTI_TRIGGER_RISING | EXTI_TRIGGER_FALLING)
 
 /**
-  * @brief  EXTI Line number
+  * @brief  EXTI 线总数
   */
 #if defined(EXTI_IMR_IM23)
 #define EXTI_LINE_NB                        24UL
@@ -238,8 +266,8 @@ typedef struct
   * @}
   */
 
-/* Private macros ------------------------------------------------------------*/
-/** @defgroup EXTI_Private_Macros EXTI Private Macros
+/* 私有宏 --------------------------------------------------------------------*/
+/** @defgroup EXTI_Private_Macros EXTI 私有宏
   * @{
   */
 #define IS_EXTI_LINE(__EXTI_LINE__)          ((((__EXTI_LINE__) & ~(EXTI_PROPERTY_MASK | EXTI_PIN_MASK)) == 0x00u) && \
@@ -312,17 +340,17 @@ typedef struct
   * @}
   */
 
-/* Exported functions --------------------------------------------------------*/
-/** @defgroup EXTI_Exported_Functions EXTI Exported Functions
-  * @brief    EXTI Exported Functions
+/* 导出函数 ------------------------------------------------------------------*/
+/** @defgroup EXTI_Exported_Functions EXTI 导出函数
+  * @brief    EXTI 导出函数
   * @{
   */
 
-/** @defgroup EXTI_Exported_Functions_Group1 Configuration functions
-  * @brief    Configuration functions
+/** @defgroup EXTI_Exported_Functions_Group1 配置函数
+  * @brief    配置函数
   * @{
   */
-/* Configuration functions ****************************************************/
+/* 配置函数 *******************************************************************/
 HAL_StatusTypeDef HAL_EXTI_SetConfigLine(EXTI_HandleTypeDef *hexti, EXTI_ConfigTypeDef *pExtiConfig);
 HAL_StatusTypeDef HAL_EXTI_GetConfigLine(EXTI_HandleTypeDef *hexti, EXTI_ConfigTypeDef *pExtiConfig);
 HAL_StatusTypeDef HAL_EXTI_ClearConfigLine(EXTI_HandleTypeDef *hexti);
@@ -332,11 +360,11 @@ HAL_StatusTypeDef HAL_EXTI_GetHandle(EXTI_HandleTypeDef *hexti, uint32_t ExtiLin
   * @}
   */
 
-/** @defgroup EXTI_Exported_Functions_Group2 IO operation functions
-  * @brief    IO operation functions
+/** @defgroup EXTI_Exported_Functions_Group2 IO 操作函数
+  * @brief    IO 操作函数
   * @{
   */
-/* IO operation functions *****************************************************/
+/* IO 操作函数 ****************************************************************/
 void HAL_EXTI_IRQHandler(EXTI_HandleTypeDef *hexti);
 uint32_t HAL_EXTI_GetPending(EXTI_HandleTypeDef *hexti, uint32_t Edge);
 void HAL_EXTI_ClearPending(EXTI_HandleTypeDef *hexti, uint32_t Edge);
