@@ -4,8 +4,10 @@
   * @author  MCD Application Team
   * @version V1.8.0
   * @date    04-November-2016
-  * @brief   This file contains all the functions prototypes for the ADC firmware 
-  *          library.
+  * @brief   本文件包含 ADC 固件库所有函数的原型。
+  * @note    STM32F407 ADC 支持 12/10/8/6 位可配置分辨率；
+  *          在 APB2 = 84MHz 时，ADCCLK 最大 36MHz（至少选择 4 分频 ADC_Prescaler_Div4）；
+  *          STM32F4 系列无 STM32F1 的软件校准函数（ADC_StartCalibration 等）。
   ******************************************************************************
   * @attention
   *
@@ -26,7 +28,7 @@
   ******************************************************************************
   */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 定义以下宏，以防止本头文件被递归包含 -------------------------------------*/
 #ifndef __STM32F4xx_ADC_H
 #define __STM32F4xx_ADC_H
 
@@ -34,82 +36,68 @@
  extern "C" {
 #endif
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件包含 ----------------------------------------------------------------*/
 #include "stm32f4xx.h"
 
-/** @addtogroup STM32F4xx_StdPeriph_Driver
+/** @addtogroup STM32F4xx_StdPeriph_Driver  STM32F4xx 标准外设驱动
   * @{
   */
 
-/** @addtogroup ADC
+/** @addtogroup ADC  ADC 驱动模块
   * @{
   */ 
 
-/* Exported types ------------------------------------------------------------*/
+/* 导出类型 ------------------------------------------------------------------*/
 
-/** 
-  * @brief   ADC Init structure definition  
+/**
+  * @brief  ADC 初始化结构体定义
   */ 
 typedef struct
 {
-  uint32_t ADC_Resolution;                /*!< Configures the ADC resolution dual mode. 
-                                               This parameter can be a value of @ref ADC_resolution */                                   
-  FunctionalState ADC_ScanConvMode;       /*!< Specifies whether the conversion 
-                                               is performed in Scan (multichannels) 
-                                               or Single (one channel) mode.
-                                               This parameter can be set to ENABLE or DISABLE */ 
-  FunctionalState ADC_ContinuousConvMode; /*!< Specifies whether the conversion 
-                                               is performed in Continuous or Single mode.
-                                               This parameter can be set to ENABLE or DISABLE. */
-  uint32_t ADC_ExternalTrigConvEdge;      /*!< Select the external trigger edge and
-                                               enable the trigger of a regular group. 
-                                               This parameter can be a value of 
-                                               @ref ADC_external_trigger_edge_for_regular_channels_conversion */
-  uint32_t ADC_ExternalTrigConv;          /*!< Select the external event used to trigger 
-                                               the start of conversion of a regular group.
-                                               This parameter can be a value of 
-                                               @ref ADC_extrenal_trigger_sources_for_regular_channels_conversion */
-  uint32_t ADC_DataAlign;                 /*!< Specifies whether the ADC data  alignment
-                                               is left or right. This parameter can be 
-                                               a value of @ref ADC_data_align */
-  uint8_t  ADC_NbrOfConversion;           /*!< Specifies the number of ADC conversions
-                                               that will be done using the sequencer for
-                                               regular channel group.
-                                               This parameter must range from 1 to 16. */
+  uint32_t ADC_Resolution;                /*!< 配置 ADC 分辨率（12/10/8/6 位）。
+                                               该参数可为 @ref ADC_resolution 中的取值 */
+  FunctionalState ADC_ScanConvMode;       /*!< 指定转换工作在扫描（多通道）还是单通道模式。
+                                               该参数可设置为 ENABLE 或 DISABLE */
+  FunctionalState ADC_ContinuousConvMode; /*!< 指定转换工作在连续模式还是单次模式。
+                                               该参数可设置为 ENABLE 或 DISABLE */
+  uint32_t ADC_ExternalTrigConvEdge;      /*!< 选择规则组外部触发边沿并使能触发。
+                                               该参数可为 @ref ADC_external_trigger_edge_for_regular_channels_conversion 中的取值 */
+  uint32_t ADC_ExternalTrigConv;          /*!< 选择用于启动规则组转换的外部事件源。
+                                               该参数可为 @ref ADC_extrenal_trigger_sources_for_regular_channels_conversion 中的取值 */
+  uint32_t ADC_DataAlign;                 /*!< 指定 ADC 数据对齐方式（左对齐或右对齐）。
+                                               该参数可为 @ref ADC_data_align 中的取值 */
+  uint8_t  ADC_NbrOfConversion;           /*!< 指定规则通道序列器执行的 ADC 转换通道数量。
+                                               该参数取值范围为 1 到 16 */
 }ADC_InitTypeDef;
   
-/** 
-  * @brief   ADC Common Init structure definition  
+/**
+  * @brief  ADC 通用初始化结构体定义
   */ 
 typedef struct 
 {
-  uint32_t ADC_Mode;                      /*!< Configures the ADC to operate in 
-                                               independent or multi mode. 
-                                               This parameter can be a value of @ref ADC_Common_mode */                                              
-  uint32_t ADC_Prescaler;                 /*!< Select the frequency of the clock 
-                                               to the ADC. The clock is common for all the ADCs.
-                                               This parameter can be a value of @ref ADC_Prescaler */
-  uint32_t ADC_DMAAccessMode;             /*!< Configures the Direct memory access 
-                                              mode for multi ADC mode.
-                                               This parameter can be a value of 
-                                               @ref ADC_Direct_memory_access_mode_for_multi_mode */
-  uint32_t ADC_TwoSamplingDelay;          /*!< Configures the Delay between 2 sampling phases.
-                                               This parameter can be a value of 
-                                               @ref ADC_delay_between_2_sampling_phases */
+  uint32_t ADC_Mode;                      /*!< 配置 ADC 工作在独立模式或多重（双/三重）模式。
+                                               该参数可为 @ref ADC_Common_mode 中的取值 */
+  uint32_t ADC_Prescaler;                 /*!< 选择 ADC 时钟分频系数（所有 ADC 共用）。
+                                               APB2=84MHz 时 ADCCLK 上限 36MHz，至少选择 4 分频。
+                                               该参数可为 @ref ADC_Prescaler 中的取值 */
+  uint32_t ADC_DMAAccessMode;             /*!< 配置多重 ADC 模式下的 DMA 访问模式。
+                                               该参数可为 @ref ADC_Direct_memory_access_mode_for_multi_mode 中的取值 */
+  uint32_t ADC_TwoSamplingDelay;          /*!< 配置两次采样阶段之间的延迟周期。
+                                               该参数可为 @ref ADC_delay_between_2_sampling_phases 中的取值 */
   
 }ADC_CommonInitTypeDef;
 
 
-/* Exported constants --------------------------------------------------------*/
+/* 导出常量 ------------------------------------------------------------------*/
 
-/** @defgroup ADC_Exported_Constants
+/** @defgroup ADC_Exported_Constants  ADC 导出常量
   * @{
   */ 
 #define IS_ADC_ALL_PERIPH(PERIPH) (((PERIPH) == ADC1) || \
                                    ((PERIPH) == ADC2) || \
                                    ((PERIPH) == ADC3))  
 
-/** @defgroup ADC_Common_mode 
+/** @defgroup ADC_Common_mode  ADC 通用工作模式
   * @{
   */ 
 #define ADC_Mode_Independent                       ((uint32_t)0x00000000)       
@@ -143,7 +131,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_Prescaler 
+/** @defgroup ADC_Prescaler  ADC 时钟分频（APB2=84MHz 下至少 4 分频以不超过 36MHz）
   * @{
   */ 
 #define ADC_Prescaler_Div2                         ((uint32_t)0x00000000)
@@ -159,13 +147,17 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_Direct_memory_access_mode_for_multi_mode 
+/** @defgroup ADC_Direct_memory_access_mode_for_multi_mode  多重 ADC 模式 DMA 访问模式
   * @{
   */ 
-#define ADC_DMAAccessMode_Disabled      ((uint32_t)0x00000000)     /* DMA mode disabled */
-#define ADC_DMAAccessMode_1             ((uint32_t)0x00004000)     /* DMA mode 1 enabled (2 / 3 half-words one by one - 1 then 2 then 3)*/
-#define ADC_DMAAccessMode_2             ((uint32_t)0x00008000)     /* DMA mode 2 enabled (2 / 3 half-words by pairs - 2&1 then 1&3 then 3&2)*/
-#define ADC_DMAAccessMode_3             ((uint32_t)0x0000C000)     /* DMA mode 3 enabled (2 / 3 bytes by pairs - 2&1 then 1&3 then 3&2) */
+/** @brief 禁用多重 ADC 模式下的 DMA */
+#define ADC_DMAAccessMode_Disabled      ((uint32_t)0x00000000)
+/** @brief 使能 DMA 模式 1（2/3 个半字逐个传输：1 -> 2 -> 3） */
+#define ADC_DMAAccessMode_1             ((uint32_t)0x00004000)
+/** @brief 使能 DMA 模式 2（2/3 个半字成对传输：2&1 -> 1&3 -> 3&2） */
+#define ADC_DMAAccessMode_2             ((uint32_t)0x00008000)
+/** @brief 使能 DMA 模式 3（2/3 个字节成对传输：2&1 -> 1&3 -> 3&2） */
+#define ADC_DMAAccessMode_3             ((uint32_t)0x0000C000)
 #define IS_ADC_DMA_ACCESS_MODE(MODE) (((MODE) == ADC_DMAAccessMode_Disabled) || \
                                       ((MODE) == ADC_DMAAccessMode_1) || \
                                       ((MODE) == ADC_DMAAccessMode_2) || \
@@ -176,7 +168,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_delay_between_2_sampling_phases 
+/** @defgroup ADC_delay_between_2_sampling_phases  双次采样间隔周期
   * @{
   */ 
 #define ADC_TwoSamplingDelay_5Cycles               ((uint32_t)0x00000000)
@@ -217,7 +209,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_resolution 
+/** @defgroup ADC_resolution  ADC 分辨率（12/10/8/6 位）
   * @{
   */ 
 #define ADC_Resolution_12b                         ((uint32_t)0x00000000)
@@ -234,7 +226,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_external_trigger_edge_for_regular_channels_conversion 
+/** @defgroup ADC_external_trigger_edge_for_regular_channels_conversion  规则通道外部触发边沿
   * @{
   */ 
 #define ADC_ExternalTrigConvEdge_None          ((uint32_t)0x00000000)
@@ -250,7 +242,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_extrenal_trigger_sources_for_regular_channels_conversion 
+/** @defgroup ADC_extrenal_trigger_sources_for_regular_channels_conversion  规则通道外部触发源
   * @{
   */ 
 #define ADC_ExternalTrigConv_T1_CC1                ((uint32_t)0x00000000)
@@ -290,7 +282,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_data_align 
+/** @defgroup ADC_data_align  ADC 数据对齐方式
   * @{
   */ 
 #define ADC_DataAlign_Right                        ((uint32_t)0x00000000)
@@ -302,7 +294,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_channels 
+/** @defgroup ADC_channels  ADC 通道定义
   * @{
   */ 
 #define ADC_Channel_0                               ((uint8_t)0x00)
@@ -360,7 +352,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_sampling_times 
+/** @defgroup ADC_sampling_times  ADC 采样时间配置
   * @{
   */ 
 #define ADC_SampleTime_3Cycles                    ((uint8_t)0x00)
@@ -384,7 +376,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_external_trigger_edge_for_injected_channels_conversion 
+/** @defgroup ADC_external_trigger_edge_for_injected_channels_conversion  注入通道外部触发边沿
   * @{
   */ 
 #define ADC_ExternalTrigInjecConvEdge_None          ((uint32_t)0x00000000)
@@ -401,7 +393,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_extrenal_trigger_sources_for_injected_channels_conversion 
+/** @defgroup ADC_extrenal_trigger_sources_for_injected_channels_conversion  注入通道外部触发源
   * @{
   */ 
 #define ADC_ExternalTrigInjecConv_T1_CC4            ((uint32_t)0x00000000)
@@ -441,7 +433,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_injected_channel_selection 
+/** @defgroup ADC_injected_channel_selection  注入通道选择
   * @{
   */ 
 #define ADC_InjectedChannel_1                       ((uint8_t)0x14)
@@ -457,7 +449,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_analog_watchdog_selection 
+/** @defgroup ADC_analog_watchdog_selection  模拟看门狗模式选择
   * @{
   */ 
 #define ADC_AnalogWatchdog_SingleRegEnable         ((uint32_t)0x00800200)
@@ -479,7 +471,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_interrupts_definition 
+/** @defgroup ADC_interrupts_definition  ADC 中断定义
   * @{
   */ 
 #define ADC_IT_EOC                                 ((uint16_t)0x0205)  
@@ -493,7 +485,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_flags_definition 
+/** @defgroup ADC_flags_definition  ADC 状态标志定义
   * @{
   */ 
 #define ADC_FLAG_AWD                               ((uint8_t)0x01)
@@ -515,7 +507,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_thresholds 
+/** @defgroup ADC_thresholds  模拟看门狗阈值范围
   * @{
   */ 
 #define IS_ADC_THRESHOLD(THRESHOLD) ((THRESHOLD) <= 0xFFF)
@@ -524,7 +516,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_injected_offset 
+/** @defgroup ADC_injected_offset  注入通道偏移值范围
   * @{
   */ 
 #define IS_ADC_OFFSET(OFFSET) ((OFFSET) <= 0xFFF)
@@ -533,7 +525,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_injected_length 
+/** @defgroup ADC_injected_length  注入序列长度范围
   * @{
   */ 
 #define IS_ADC_INJECTED_LENGTH(LENGTH) (((LENGTH) >= 0x1) && ((LENGTH) <= 0x4))
@@ -542,7 +534,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_injected_rank 
+/** @defgroup ADC_injected_rank  注入通道序号范围
   * @{
   */ 
 #define IS_ADC_INJECTED_RANK(RANK) (((RANK) >= 0x1) && ((RANK) <= 0x4))
@@ -551,7 +543,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_regular_length 
+/** @defgroup ADC_regular_length  规则序列长度范围
   * @{
   */ 
 #define IS_ADC_REGULAR_LENGTH(LENGTH) (((LENGTH) >= 0x1) && ((LENGTH) <= 0x10))
@@ -560,7 +552,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_regular_rank 
+/** @defgroup ADC_regular_rank  规则通道序号范围
   * @{
   */ 
 #define IS_ADC_REGULAR_RANK(RANK) (((RANK) >= 0x1) && ((RANK) <= 0x10))
@@ -569,7 +561,7 @@ typedef struct
   */ 
 
 
-/** @defgroup ADC_regular_discontinuous_mode_number 
+/** @defgroup ADC_regular_discontinuous_mode_number  规则组间断模式通道数
   * @{
   */ 
 #define IS_ADC_REGULAR_DISC_NUMBER(NUMBER) (((NUMBER) >= 0x1) && ((NUMBER) <= 0x8))
@@ -582,29 +574,29 @@ typedef struct
   * @}
   */ 
 
-/* Exported macro ------------------------------------------------------------*/
-/* Exported functions --------------------------------------------------------*/  
+/* 导出宏 --------------------------------------------------------------------*/
+/* 导出函数 ------------------------------------------------------------------*/
 
-/*  Function used to set the ADC configuration to the default reset state *****/  
+/* 将 ADC 配置恢复为默认复位状态的函数 **************************************/
 void ADC_DeInit(void);
 
-/* Initialization and Configuration functions *********************************/
+/* 初始化与配置函数 **********************************************************/
 void ADC_Init(ADC_TypeDef* ADCx, ADC_InitTypeDef* ADC_InitStruct);
 void ADC_StructInit(ADC_InitTypeDef* ADC_InitStruct);
 void ADC_CommonInit(ADC_CommonInitTypeDef* ADC_CommonInitStruct);
 void ADC_CommonStructInit(ADC_CommonInitTypeDef* ADC_CommonInitStruct);
 void ADC_Cmd(ADC_TypeDef* ADCx, FunctionalState NewState);
 
-/* Analog Watchdog configuration functions ************************************/
+/* 模拟看门狗配置函数 ********************************************************/
 void ADC_AnalogWatchdogCmd(ADC_TypeDef* ADCx, uint32_t ADC_AnalogWatchdog);
 void ADC_AnalogWatchdogThresholdsConfig(ADC_TypeDef* ADCx, uint16_t HighThreshold,uint16_t LowThreshold);
 void ADC_AnalogWatchdogSingleChannelConfig(ADC_TypeDef* ADCx, uint8_t ADC_Channel);
 
-/* Temperature Sensor, Vrefint and VBAT management functions ******************/
+/* 温度传感器、内部参考电压 Vrefint 与 VBAT 管理函数 *************************/
 void ADC_TempSensorVrefintCmd(FunctionalState NewState);
 void ADC_VBATCmd(FunctionalState NewState);
 
-/* Regular Channels Configuration functions ***********************************/
+/* 规则通道配置函数 **********************************************************/
 void ADC_RegularChannelConfig(ADC_TypeDef* ADCx, uint8_t ADC_Channel, uint8_t Rank, uint8_t ADC_SampleTime);
 void ADC_SoftwareStartConv(ADC_TypeDef* ADCx);
 FlagStatus ADC_GetSoftwareStartConvStatus(ADC_TypeDef* ADCx);
@@ -615,12 +607,12 @@ void ADC_DiscModeCmd(ADC_TypeDef* ADCx, FunctionalState NewState);
 uint16_t ADC_GetConversionValue(ADC_TypeDef* ADCx);
 uint32_t ADC_GetMultiModeConversionValue(void);
 
-/* Regular Channels DMA Configuration functions *******************************/
+/* 规则通道 DMA 配置函数 *****************************************************/
 void ADC_DMACmd(ADC_TypeDef* ADCx, FunctionalState NewState);
 void ADC_DMARequestAfterLastTransferCmd(ADC_TypeDef* ADCx, FunctionalState NewState);
 void ADC_MultiModeDMARequestAfterLastTransferCmd(FunctionalState NewState);
 
-/* Injected channels Configuration functions **********************************/
+/* 注入通道配置函数 **********************************************************/
 void ADC_InjectedChannelConfig(ADC_TypeDef* ADCx, uint8_t ADC_Channel, uint8_t Rank, uint8_t ADC_SampleTime);
 void ADC_InjectedSequencerLengthConfig(ADC_TypeDef* ADCx, uint8_t Length);
 void ADC_SetInjectedOffset(ADC_TypeDef* ADCx, uint8_t ADC_InjectedChannel, uint16_t Offset);
@@ -632,7 +624,7 @@ void ADC_AutoInjectedConvCmd(ADC_TypeDef* ADCx, FunctionalState NewState);
 void ADC_InjectedDiscModeCmd(ADC_TypeDef* ADCx, FunctionalState NewState);
 uint16_t ADC_GetInjectedConversionValue(ADC_TypeDef* ADCx, uint8_t ADC_InjectedChannel);
 
-/* Interrupts and flags management functions **********************************/
+/* 中断与标志位管理函数 ******************************************************/
 void ADC_ITConfig(ADC_TypeDef* ADCx, uint16_t ADC_IT, FunctionalState NewState);
 FlagStatus ADC_GetFlagStatus(ADC_TypeDef* ADCx, uint8_t ADC_FLAG);
 void ADC_ClearFlag(ADC_TypeDef* ADCx, uint8_t ADC_FLAG);

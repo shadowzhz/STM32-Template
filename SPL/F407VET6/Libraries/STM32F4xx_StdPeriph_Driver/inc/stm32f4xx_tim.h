@@ -4,8 +4,11 @@
   * @author  MCD Application Team
   * @version V1.8.0
   * @date    04-November-2016
-  * @brief   This file contains all the functions prototypes for the TIM firmware 
-  *          library.
+  * @brief   本文件包含 TIM 固件库所有函数的原型。
+  * @note    STM32F407 定时器关键特性：
+  *          - TIM2 与 TIM5 为 32 位计数器，其余通用/高级定时器为 16 位；
+  *          - APB1 定时器时钟最高 84MHz，APB2 定时器时钟最高 168MHz；
+  *          - 高级定时器 TIM1/TIM8 输出 PWM 前需调用 TIM_CtrlPWMOutputs(TIMx, ENABLE) 开启主输出 MOE。
   ******************************************************************************
   * @attention
   *
@@ -26,7 +29,7 @@
   ******************************************************************************
   */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 定义以下宏，以防止本头文件被递归包含 -------------------------------------*/
 #ifndef __STM32F4xx_TIM_H
 #define __STM32F4xx_TIM_H
 
@@ -34,141 +37,138 @@
  extern "C" {
 #endif
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件包含 ----------------------------------------------------------------*/
 #include "stm32f4xx.h"
 
-/** @addtogroup STM32F4xx_StdPeriph_Driver
+/** @addtogroup STM32F4xx_StdPeriph_Driver  STM32F4xx 标准外设驱动
   * @{
   */
 
-/** @addtogroup TIM
+/** @addtogroup TIM  TIM 驱动模块
   * @{
   */ 
 
-/* Exported types ------------------------------------------------------------*/
+/* 导出类型 ------------------------------------------------------------------*/
 
-/** 
-  * @brief  TIM Time Base Init structure definition  
-  * @note   This structure is used with all TIMx except for TIM6 and TIM7.  
+/**
+  * @brief  TIM 时基初始化结构体定义
+  * @note   该结构体适用于除 TIM6 和 TIM7 之外的所有 TIMx（TIM6/7 仅使用周期与预分频字段）。
   */
 
 typedef struct
 {
-  uint16_t TIM_Prescaler;         /*!< Specifies the prescaler value used to divide the TIM clock.
-                                       This parameter can be a number between 0x0000 and 0xFFFF */
+  uint16_t TIM_Prescaler;         /*!< 指定用于对 TIM 时钟进行分频的预分频器值。
+                                       该参数可为 0x0000 到 0xFFFF 之间的数字 */
 
-  uint16_t TIM_CounterMode;       /*!< Specifies the counter mode.
-                                       This parameter can be a value of @ref TIM_Counter_Mode */
+  uint16_t TIM_CounterMode;       /*!< 指定计数器模式。
+                                       该参数可为 @ref TIM_Counter_Mode 中的取值 */
 
-  uint32_t TIM_Period;            /*!< Specifies the period value to be loaded into the active
-                                       Auto-Reload Register at the next update event.
-                                       This parameter must be a number between 0x0000 and 0xFFFF.  */ 
+  uint32_t TIM_Period;            /*!< 指定在下一个更新事件时装入自动重装载寄存器（ARR）的周期值。
+                                       16 位定时器取值 0x0000~0xFFFF；
+                                       TIM2/TIM5 为 32 位计数器，取值可达 0x00000000~0xFFFFFFFF */
 
-  uint16_t TIM_ClockDivision;     /*!< Specifies the clock division.
-                                      This parameter can be a value of @ref TIM_Clock_Division_CKD */
+  uint16_t TIM_ClockDivision;     /*!< 指定时钟分频系数（CKD）。
+                                       该参数可为 @ref TIM_Clock_Division_CKD 中的取值 */
 
-  uint8_t TIM_RepetitionCounter;  /*!< Specifies the repetition counter value. Each time the RCR downcounter
-                                       reaches zero, an update event is generated and counting restarts
-                                       from the RCR value (N).
-                                       This means in PWM mode that (N+1) corresponds to:
-                                          - the number of PWM periods in edge-aligned mode
-                                          - the number of half PWM period in center-aligned mode
-                                       This parameter must be a number between 0x00 and 0xFF. 
-                                       @note This parameter is valid only for TIM1 and TIM8. */
+  uint8_t TIM_RepetitionCounter;  /*!< 指定重复计数器的值。每当 RCR 递减计数器减到零时，
+                                       产生更新事件并从 RCR 值 (N) 重新计数。
+                                       在 PWM 模式下 (N+1) 对应：
+                                          - 边沿对齐模式下的 PWM 周期数
+                                          - 中心对齐模式下的半个 PWM 周期数
+                                       该参数取值范围为 0x00 到 0xFF。
+                                       @note 仅对 TIM1 和 TIM8 有效 */
 } TIM_TimeBaseInitTypeDef; 
 
-/** 
-  * @brief  TIM Output Compare Init structure definition  
+/**
+  * @brief  TIM 输出比较初始化结构体定义
+  * @note   TIM1/TIM8 输出 PWM 需额外调用 TIM_CtrlPWMOutputs(TIMx, ENABLE) 开启主输出 MOE。
   */
 
 typedef struct
 {
-  uint16_t TIM_OCMode;        /*!< Specifies the TIM mode.
-                                   This parameter can be a value of @ref TIM_Output_Compare_and_PWM_modes */
+  uint16_t TIM_OCMode;        /*!< 指定 TIM 输出比较模式。
+                                   该参数可为 @ref TIM_Output_Compare_and_PWM_modes 中的取值 */
 
-  uint16_t TIM_OutputState;   /*!< Specifies the TIM Output Compare state.
-                                   This parameter can be a value of @ref TIM_Output_Compare_State */
+  uint16_t TIM_OutputState;   /*!< 指定 TIM 输出比较使能状态。
+                                   该参数可为 @ref TIM_Output_Compare_State 中的取值 */
 
-  uint16_t TIM_OutputNState;  /*!< Specifies the TIM complementary Output Compare state.
-                                   This parameter can be a value of @ref TIM_Output_Compare_N_State
-                                   @note This parameter is valid only for TIM1 and TIM8. */
+  uint16_t TIM_OutputNState;  /*!< 指定 TIM 互补输出比较使能状态。
+                                   该参数可为 @ref TIM_Output_Compare_N_State 中的取值。
+                                   @note 仅对 TIM1 和 TIM8 有效 */
 
-  uint32_t TIM_Pulse;         /*!< Specifies the pulse value to be loaded into the Capture Compare Register. 
-                                   This parameter can be a number between 0x0000 and 0xFFFF */
+  uint32_t TIM_Pulse;         /*!< 指定装入捕获/比较寄存器（CCR）的脉冲比较值。
+                                   16 位定时器取值 0x0000~0xFFFF；TIM2/TIM5 为 32 位，取值可达 0xFFFFFFFF */
 
-  uint16_t TIM_OCPolarity;    /*!< Specifies the output polarity.
-                                   This parameter can be a value of @ref TIM_Output_Compare_Polarity */
+  uint16_t TIM_OCPolarity;    /*!< 指定输出极性。
+                                   该参数可为 @ref TIM_Output_Compare_Polarity 中的取值 */
 
-  uint16_t TIM_OCNPolarity;   /*!< Specifies the complementary output polarity.
-                                   This parameter can be a value of @ref TIM_Output_Compare_N_Polarity
-                                   @note This parameter is valid only for TIM1 and TIM8. */
+  uint16_t TIM_OCNPolarity;   /*!< 指定互补输出极性。
+                                   该参数可为 @ref TIM_Output_Compare_N_Polarity 中的取值。
+                                   @note 仅对 TIM1 和 TIM8 有效 */
 
-  uint16_t TIM_OCIdleState;   /*!< Specifies the TIM Output Compare pin state during Idle state.
-                                   This parameter can be a value of @ref TIM_Output_Compare_Idle_State
-                                   @note This parameter is valid only for TIM1 and TIM8. */
+  uint16_t TIM_OCIdleState;   /*!< 指定空闲状态下 TIM 输出比较引脚电平。
+                                   该参数可为 @ref TIM_Output_Compare_Idle_State 中的取值。
+                                   @note 仅对 TIM1 和 TIM8 有效 */
 
-  uint16_t TIM_OCNIdleState;  /*!< Specifies the TIM Output Compare pin state during Idle state.
-                                   This parameter can be a value of @ref TIM_Output_Compare_N_Idle_State
-                                   @note This parameter is valid only for TIM1 and TIM8. */
+  uint16_t TIM_OCNIdleState;  /*!< 指定空闲状态下 TIM 互补输出比较引脚电平。
+                                   该参数可为 @ref TIM_Output_Compare_N_Idle_State 中的取值。
+                                   @note 仅对 TIM1 和 TIM8 有效 */
 } TIM_OCInitTypeDef;
 
-/** 
-  * @brief  TIM Input Capture Init structure definition  
+/**
+  * @brief  TIM 输入捕获初始化结构体定义
   */
 
 typedef struct
 {
 
-  uint16_t TIM_Channel;      /*!< Specifies the TIM channel.
-                                  This parameter can be a value of @ref TIM_Channel */
+  uint16_t TIM_Channel;      /*!< 指定 TIM 通道。
+                                  该参数可为 @ref TIM_Channel 中的取值 */
 
-  uint16_t TIM_ICPolarity;   /*!< Specifies the active edge of the input signal.
-                                  This parameter can be a value of @ref TIM_Input_Capture_Polarity */
+  uint16_t TIM_ICPolarity;   /*!< 指定输入信号的有效捕获边沿。
+                                  该参数可为 @ref TIM_Input_Capture_Polarity 中的取值 */
 
-  uint16_t TIM_ICSelection;  /*!< Specifies the input.
-                                  This parameter can be a value of @ref TIM_Input_Capture_Selection */
+  uint16_t TIM_ICSelection;  /*!< 指定输入映射关系。
+                                  该参数可为 @ref TIM_Input_Capture_Selection 中的取值 */
 
-  uint16_t TIM_ICPrescaler;  /*!< Specifies the Input Capture Prescaler.
-                                  This parameter can be a value of @ref TIM_Input_Capture_Prescaler */
+  uint16_t TIM_ICPrescaler;  /*!< 指定输入捕获预分频系数。
+                                  该参数可为 @ref TIM_Input_Capture_Prescaler 中的取值 */
 
-  uint16_t TIM_ICFilter;     /*!< Specifies the input capture filter.
-                                  This parameter can be a number between 0x0 and 0xF */
+  uint16_t TIM_ICFilter;     /*!< 指定输入捕获数字滤波参数，取值范围 0x0 到 0xF */
 } TIM_ICInitTypeDef;
 
-/** 
-  * @brief  BDTR structure definition 
-  * @note   This structure is used only with TIM1 and TIM8.    
+/**
+  * @brief  BDTR 刹车与死区初始化结构体定义
+  * @note   仅适用于高级定时器 TIM1 和 TIM8。
   */
 
 typedef struct
 {
 
-  uint16_t TIM_OSSRState;        /*!< Specifies the Off-State selection used in Run mode.
-                                      This parameter can be a value of @ref TIM_OSSR_Off_State_Selection_for_Run_mode_state */
+  uint16_t TIM_OSSRState;        /*!< 指定运行模式下的关闭状态选择（OSSR）。
+                                      该参数可为 @ref TIM_OSSR_Off_State_Selection_for_Run_mode_state 中的取值 */
 
-  uint16_t TIM_OSSIState;        /*!< Specifies the Off-State used in Idle state.
-                                      This parameter can be a value of @ref TIM_OSSI_Off_State_Selection_for_Idle_mode_state */
+  uint16_t TIM_OSSIState;        /*!< 指定空闲模式下的关闭状态选择（OSSI）。
+                                      该参数可为 @ref TIM_OSSI_Off_State_Selection_for_Idle_mode_state 中的取值 */
 
-  uint16_t TIM_LOCKLevel;        /*!< Specifies the LOCK level parameters.
-                                      This parameter can be a value of @ref TIM_Lock_level */ 
+  uint16_t TIM_LOCKLevel;        /*!< 指定寄存器写保护锁定等级。
+                                      该参数可为 @ref TIM_Lock_level 中的取值 */
 
-  uint16_t TIM_DeadTime;         /*!< Specifies the delay time between the switching-off and the
-                                      switching-on of the outputs.
-                                      This parameter can be a number between 0x00 and 0xFF  */
+  uint16_t TIM_DeadTime;         /*!< 指定互补输出关断与开通之间的死区延时，取值范围 0x00 到 0xFF */
 
-  uint16_t TIM_Break;            /*!< Specifies whether the TIM Break input is enabled or not. 
-                                      This parameter can be a value of @ref TIM_Break_Input_enable_disable */
+  uint16_t TIM_Break;            /*!< 指定是否使能 TIM 刹车（Break）输入。
+                                      该参数可为 @ref TIM_Break_Input_enable_disable 中的取值 */
 
-  uint16_t TIM_BreakPolarity;    /*!< Specifies the TIM Break Input pin polarity.
-                                      This parameter can be a value of @ref TIM_Break_Polarity */
+  uint16_t TIM_BreakPolarity;    /*!< 指定 TIM 刹车输入引脚极性。
+                                      该参数可为 @ref TIM_Break_Polarity 中的取值 */
 
-  uint16_t TIM_AutomaticOutput;  /*!< Specifies whether the TIM Automatic Output feature is enabled or not. 
-                                      This parameter can be a value of @ref TIM_AOE_Bit_Set_Reset */
+  uint16_t TIM_AutomaticOutput;  /*!< 指定是否使能 TIM 自动输出恢复功能（AOE）。
+                                      该参数可为 @ref TIM_AOE_Bit_Set_Reset 中的取值 */
 } TIM_BDTRInitTypeDef;
 
-/* Exported constants --------------------------------------------------------*/
+/* 导出常量 ------------------------------------------------------------------*/
 
-/** @defgroup TIM_Exported_constants 
+/** @defgroup TIM_Exported_constants  TIM 导出常量
   * @{
   */
 
@@ -233,7 +233,7 @@ typedef struct
                                  ((TIMx) == TIM5) || \
                                  ((TIMx) == TIM11))
 
-/** @defgroup TIM_Output_Compare_and_PWM_modes 
+/** @defgroup TIM_Output_Compare_and_PWM_modes  TIM 输出比较与 PWM 模式
   * @{
   */
 
@@ -261,7 +261,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup TIM_One_Pulse_Mode 
+/** @defgroup TIM_One_Pulse_Mode  TIM 单脉冲模式
   * @{
   */
 
@@ -273,7 +273,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Channel 
+/** @defgroup TIM_Channel  TIM 通道定义
   * @{
   */
 
@@ -296,7 +296,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Clock_Division_CKD 
+/** @defgroup TIM_Clock_Division_CKD  TIM 时钟分频（CKD）
   * @{
   */
 
@@ -310,7 +310,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup TIM_Counter_Mode 
+/** @defgroup TIM_Counter_Mode  TIM 计数器模式
   * @{
   */
 
@@ -328,7 +328,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Output_Compare_Polarity 
+/** @defgroup TIM_Output_Compare_Polarity  TIM 输出比较极性
   * @{
   */
 
@@ -340,7 +340,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup TIM_Output_Compare_N_Polarity 
+/** @defgroup TIM_Output_Compare_N_Polarity  TIM 互补输出比较极性
   * @{
   */
   
@@ -352,7 +352,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup TIM_Output_Compare_State 
+/** @defgroup TIM_Output_Compare_State  TIM 输出比较使能状态
   * @{
   */
 
@@ -364,7 +364,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Output_Compare_N_State
+/** @defgroup TIM_Output_Compare_N_State  TIM 互补输出比较使能状态
   * @{
   */
 
@@ -376,7 +376,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Capture_Compare_State
+/** @defgroup TIM_Capture_Compare_State  TIM 捕获/比较通道状态
   * @{
   */
 
@@ -388,7 +388,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Capture_Compare_N_State
+/** @defgroup TIM_Capture_Compare_N_State  TIM 互补捕获/比较通道状态
   * @{
   */
 
@@ -400,7 +400,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Break_Input_enable_disable 
+/** @defgroup TIM_Break_Input_enable_disable  TIM 刹车输入使能/禁止
   * @{
   */
 
@@ -412,7 +412,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Break_Polarity 
+/** @defgroup TIM_Break_Polarity  TIM 刹车输入极性
   * @{
   */
 
@@ -424,7 +424,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_AOE_Bit_Set_Reset 
+/** @defgroup TIM_AOE_Bit_Set_Reset  TIM 自动输出使能（AOE）
   * @{
   */
 
@@ -436,7 +436,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Lock_level
+/** @defgroup TIM_Lock_level  TIM 寄存器锁定等级
   * @{
   */
 
@@ -452,7 +452,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_OSSI_Off_State_Selection_for_Idle_mode_state 
+/** @defgroup TIM_OSSI_Off_State_Selection_for_Idle_mode_state  TIM 空闲模式关闭状态（OSSI）
   * @{
   */
 
@@ -464,7 +464,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup TIM_OSSR_Off_State_Selection_for_Run_mode_state
+/** @defgroup TIM_OSSR_Off_State_Selection_for_Run_mode_state  TIM 运行模式关闭状态（OSSR）
   * @{
   */
 
@@ -476,7 +476,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Output_Compare_Idle_State 
+/** @defgroup TIM_Output_Compare_Idle_State  TIM 输出比较空闲状态
   * @{
   */
 
@@ -488,7 +488,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Output_Compare_N_Idle_State 
+/** @defgroup TIM_Output_Compare_N_Idle_State  TIM 互补输出比较空闲状态
   * @{
   */
 
@@ -500,7 +500,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Input_Capture_Polarity 
+/** @defgroup TIM_Input_Capture_Polarity  TIM 输入捕获极性
   * @{
   */
 
@@ -514,15 +514,16 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Input_Capture_Selection 
+/** @defgroup TIM_Input_Capture_Selection  TIM 输入捕获映射选择
   * @{
   */
 
-#define TIM_ICSelection_DirectTI           ((uint16_t)0x0001) /*!< TIM Input 1, 2, 3 or 4 is selected to be 
-                                                                   connected to IC1, IC2, IC3 or IC4, respectively */
-#define TIM_ICSelection_IndirectTI         ((uint16_t)0x0002) /*!< TIM Input 1, 2, 3 or 4 is selected to be
-                                                                   connected to IC2, IC1, IC4 or IC3, respectively. */
-#define TIM_ICSelection_TRC                ((uint16_t)0x0003) /*!< TIM Input 1, 2, 3 or 4 is selected to be connected to TRC. */
+/** @brief TIM 输入 1/2/3/4 分别直连至 IC1/IC2/IC3/IC4 */
+#define TIM_ICSelection_DirectTI           ((uint16_t)0x0001)
+/** @brief TIM 输入 1/2/3/4 分别交叉连接至 IC2/IC1/IC4/IC3 */
+#define TIM_ICSelection_IndirectTI         ((uint16_t)0x0002)
+/** @brief TIM 输入 1/2/3/4 均连接至内部触发 TRC */
+#define TIM_ICSelection_TRC                ((uint16_t)0x0003)
 #define IS_TIM_IC_SELECTION(SELECTION) (((SELECTION) == TIM_ICSelection_DirectTI) || \
                                         ((SELECTION) == TIM_ICSelection_IndirectTI) || \
                                         ((SELECTION) == TIM_ICSelection_TRC))
@@ -530,14 +531,18 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Input_Capture_Prescaler 
+/** @defgroup TIM_Input_Capture_Prescaler  TIM 输入捕获预分频
   * @{
   */
 
-#define TIM_ICPSC_DIV1                     ((uint16_t)0x0000) /*!< Capture performed each time an edge is detected on the capture input. */
-#define TIM_ICPSC_DIV2                     ((uint16_t)0x0004) /*!< Capture performed once every 2 events. */
-#define TIM_ICPSC_DIV4                     ((uint16_t)0x0008) /*!< Capture performed once every 4 events. */
-#define TIM_ICPSC_DIV8                     ((uint16_t)0x000C) /*!< Capture performed once every 8 events. */
+/** @brief 每次检测到捕获边沿即执行一次捕获 */
+#define TIM_ICPSC_DIV1                     ((uint16_t)0x0000)
+/** @brief 每 2 个事件执行一次捕获 */
+#define TIM_ICPSC_DIV2                     ((uint16_t)0x0004)
+/** @brief 每 4 个事件执行一次捕获 */
+#define TIM_ICPSC_DIV4                     ((uint16_t)0x0008)
+/** @brief 每 8 个事件执行一次捕获 */
+#define TIM_ICPSC_DIV8                     ((uint16_t)0x000C)
 #define IS_TIM_IC_PRESCALER(PRESCALER) (((PRESCALER) == TIM_ICPSC_DIV1) || \
                                         ((PRESCALER) == TIM_ICPSC_DIV2) || \
                                         ((PRESCALER) == TIM_ICPSC_DIV4) || \
@@ -546,7 +551,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_interrupt_sources 
+/** @defgroup TIM_interrupt_sources  TIM 中断源定义
   * @{
   */
 
@@ -572,7 +577,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_DMA_Base_address 
+/** @defgroup TIM_DMA_Base_address  TIM DMA 基地址偏移
   * @{
   */
 
@@ -620,7 +625,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_DMA_Burst_Length 
+/** @defgroup TIM_DMA_Burst_Length  TIM DMA 突发传输长度
   * @{
   */
 
@@ -664,7 +669,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_DMA_sources 
+/** @defgroup TIM_DMA_sources  TIM DMA 请求源
   * @{
   */
 
@@ -681,7 +686,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_External_Trigger_Prescaler 
+/** @defgroup TIM_External_Trigger_Prescaler  TIM 外部触发预分频
   * @{
   */
 
@@ -697,7 +702,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Internal_Trigger_Selection 
+/** @defgroup TIM_Internal_Trigger_Selection  TIM 内部触发源选择
   * @{
   */
 
@@ -725,7 +730,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_TIx_External_Clock_Source 
+/** @defgroup TIM_TIx_External_Clock_Source  TIM TIx 外部时钟源
   * @{
   */
 
@@ -737,7 +742,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_External_Trigger_Polarity 
+/** @defgroup TIM_External_Trigger_Polarity  TIM 外部触发极性
   * @{
   */ 
 #define TIM_ExtTRGPolarity_Inverted        ((uint16_t)0x8000)
@@ -748,7 +753,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup TIM_Prescaler_Reload_Mode 
+/** @defgroup TIM_Prescaler_Reload_Mode  TIM 预分频器重装载模式
   * @{
   */
 
@@ -760,7 +765,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Forced_Action 
+/** @defgroup TIM_Forced_Action  TIM 强制输出动作
   * @{
   */
 
@@ -772,7 +777,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Encoder_Mode 
+/** @defgroup TIM_Encoder_Mode  TIM 编码器接口模式
   * @{
   */
 
@@ -787,7 +792,7 @@ typedef struct
   */ 
 
 
-/** @defgroup TIM_Event_Source 
+/** @defgroup TIM_Event_Source  TIM 事件源定义
   * @{
   */
 
@@ -805,21 +810,21 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Update_Source 
+/** @defgroup TIM_Update_Source  TIM 更新事件源
   * @{
   */
 
-#define TIM_UpdateSource_Global            ((uint16_t)0x0000) /*!< Source of update is the counter overflow/underflow
-                                                                   or the setting of UG bit, or an update generation
-                                                                   through the slave mode controller. */
-#define TIM_UpdateSource_Regular           ((uint16_t)0x0001) /*!< Source of update is counter overflow/underflow. */
+/** @brief 更新事件源包括计数器溢出/下溢、软件置位 UG 或从模式控制器产生的更新 */
+#define TIM_UpdateSource_Global            ((uint16_t)0x0000)
+/** @brief 仅计数器溢出/下溢产生更新事件 */
+#define TIM_UpdateSource_Regular           ((uint16_t)0x0001)
 #define IS_TIM_UPDATE_SOURCE(SOURCE) (((SOURCE) == TIM_UpdateSource_Global) || \
                                       ((SOURCE) == TIM_UpdateSource_Regular))
 /**
   * @}
   */ 
 
-/** @defgroup TIM_Output_Compare_Preload_State 
+/** @defgroup TIM_Output_Compare_Preload_State  TIM 输出比较预装载使能
   * @{
   */
 
@@ -831,7 +836,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Output_Compare_Fast_State 
+/** @defgroup TIM_Output_Compare_Fast_State  TIM 输出比较快速模式
   * @{
   */
 
@@ -844,7 +849,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Output_Compare_Clear_State 
+/** @defgroup TIM_Output_Compare_Clear_State  TIM 输出比较清零使能
   * @{
   */
 
@@ -856,7 +861,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Trigger_Output_Source 
+/** @defgroup TIM_Trigger_Output_Source  TIM 主模式触发输出源（TRGO）
   * @{
   */
 
@@ -880,7 +885,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Slave_Mode 
+/** @defgroup TIM_Slave_Mode  TIM 从模式选择
   * @{
   */
 
@@ -896,7 +901,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Master_Slave_Mode 
+/** @defgroup TIM_Master_Slave_Mode  TIM 主/从模式使能
   * @{
   */
 
@@ -907,7 +912,7 @@ typedef struct
 /**
   * @}
   */ 
-/** @defgroup TIM_Remap 
+/** @defgroup TIM_Remap  TIM 输入重映射选择
   * @{
   */
 
@@ -938,7 +943,7 @@ typedef struct
 /**
   * @}
   */ 
-/** @defgroup TIM_Flags 
+/** @defgroup TIM_Flags  TIM 状态标志定义
   * @{
   */
 
@@ -971,7 +976,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Input_Capture_Filer_Value 
+/** @defgroup TIM_Input_Capture_Filer_Value  TIM 输入捕获滤波值范围
   * @{
   */
 
@@ -980,7 +985,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_External_Trigger_Filter 
+/** @defgroup TIM_External_Trigger_Filter  TIM 外部触发滤波值范围
   * @{
   */
 
@@ -989,7 +994,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup TIM_Legacy 
+/** @defgroup TIM_Legacy  TIM 兼容旧版宏定义
   * @{
   */
 
@@ -1019,10 +1024,10 @@ typedef struct
   * @}
   */
 
-/* Exported macro ------------------------------------------------------------*/
-/* Exported functions --------------------------------------------------------*/ 
+/* 导出宏 --------------------------------------------------------------------*/
+/* 导出函数 ------------------------------------------------------------------*/
 
-/* TimeBase management ********************************************************/
+/* 时基单元管理（TIM2/TIM5 为 32 位，APB1<=84MHz / APB2<=168MHz） *************/
 void TIM_DeInit(TIM_TypeDef* TIMx);
 void TIM_TimeBaseInit(TIM_TypeDef* TIMx, TIM_TimeBaseInitTypeDef* TIM_TimeBaseInitStruct);
 void TIM_TimeBaseStructInit(TIM_TimeBaseInitTypeDef* TIM_TimeBaseInitStruct);
@@ -1039,7 +1044,7 @@ void TIM_SelectOnePulseMode(TIM_TypeDef* TIMx, uint16_t TIM_OPMode);
 void TIM_SetClockDivision(TIM_TypeDef* TIMx, uint16_t TIM_CKD);
 void TIM_Cmd(TIM_TypeDef* TIMx, FunctionalState NewState);
 
-/* Output Compare management **************************************************/
+/* 输出比较与 PWM 管理 *******************************************************/
 void TIM_OC1Init(TIM_TypeDef* TIMx, TIM_OCInitTypeDef* TIM_OCInitStruct);
 void TIM_OC2Init(TIM_TypeDef* TIMx, TIM_OCInitTypeDef* TIM_OCInitStruct);
 void TIM_OC3Init(TIM_TypeDef* TIMx, TIM_OCInitTypeDef* TIM_OCInitStruct);
@@ -1076,7 +1081,7 @@ void TIM_OC4PolarityConfig(TIM_TypeDef* TIMx, uint16_t TIM_OCPolarity);
 void TIM_CCxCmd(TIM_TypeDef* TIMx, uint16_t TIM_Channel, uint16_t TIM_CCx);
 void TIM_CCxNCmd(TIM_TypeDef* TIMx, uint16_t TIM_Channel, uint16_t TIM_CCxN);
 
-/* Input Capture management ***************************************************/
+/* 输入捕获管理 ***************************************************************/
 void TIM_ICInit(TIM_TypeDef* TIMx, TIM_ICInitTypeDef* TIM_ICInitStruct);
 void TIM_ICStructInit(TIM_ICInitTypeDef* TIM_ICInitStruct);
 void TIM_PWMIConfig(TIM_TypeDef* TIMx, TIM_ICInitTypeDef* TIM_ICInitStruct);
@@ -1089,14 +1094,14 @@ void TIM_SetIC2Prescaler(TIM_TypeDef* TIMx, uint16_t TIM_ICPSC);
 void TIM_SetIC3Prescaler(TIM_TypeDef* TIMx, uint16_t TIM_ICPSC);
 void TIM_SetIC4Prescaler(TIM_TypeDef* TIMx, uint16_t TIM_ICPSC);
 
-/* Advanced-control timers (TIM1 and TIM8) specific features ******************/
+/* 高级控制定时器（TIM1/TIM8）专属功能（PWM 输出需开启 MOE） ******************/
 void TIM_BDTRConfig(TIM_TypeDef* TIMx, TIM_BDTRInitTypeDef *TIM_BDTRInitStruct);
 void TIM_BDTRStructInit(TIM_BDTRInitTypeDef* TIM_BDTRInitStruct);
 void TIM_CtrlPWMOutputs(TIM_TypeDef* TIMx, FunctionalState NewState);
 void TIM_SelectCOM(TIM_TypeDef* TIMx, FunctionalState NewState);
 void TIM_CCPreloadControl(TIM_TypeDef* TIMx, FunctionalState NewState);
 
-/* Interrupts, DMA and flags management ***************************************/
+/* 中断、DMA 与状态标志管理 ***************************************************/
 void TIM_ITConfig(TIM_TypeDef* TIMx, uint16_t TIM_IT, FunctionalState NewState);
 void TIM_GenerateEvent(TIM_TypeDef* TIMx, uint16_t TIM_EventSource);
 FlagStatus TIM_GetFlagStatus(TIM_TypeDef* TIMx, uint16_t TIM_FLAG);
@@ -1107,7 +1112,7 @@ void TIM_DMAConfig(TIM_TypeDef* TIMx, uint16_t TIM_DMABase, uint16_t TIM_DMABurs
 void TIM_DMACmd(TIM_TypeDef* TIMx, uint16_t TIM_DMASource, FunctionalState NewState);
 void TIM_SelectCCDMA(TIM_TypeDef* TIMx, FunctionalState NewState);
 
-/* Clocks management **********************************************************/
+/* 时钟源管理 *****************************************************************/
 void TIM_InternalClockConfig(TIM_TypeDef* TIMx);
 void TIM_ITRxExternalClockConfig(TIM_TypeDef* TIMx, uint16_t TIM_InputTriggerSource);
 void TIM_TIxExternalClockConfig(TIM_TypeDef* TIMx, uint16_t TIM_TIxExternalCLKSource,
@@ -1117,7 +1122,7 @@ void TIM_ETRClockMode1Config(TIM_TypeDef* TIMx, uint16_t TIM_ExtTRGPrescaler, ui
 void TIM_ETRClockMode2Config(TIM_TypeDef* TIMx, uint16_t TIM_ExtTRGPrescaler, 
                              uint16_t TIM_ExtTRGPolarity, uint16_t ExtTRGFilter);
 
-/* Synchronization management *************************************************/
+/* 主从同步管理 ***************************************************************/
 void TIM_SelectInputTrigger(TIM_TypeDef* TIMx, uint16_t TIM_InputTriggerSource);
 void TIM_SelectOutputTrigger(TIM_TypeDef* TIMx, uint16_t TIM_TRGOSource);
 void TIM_SelectSlaveMode(TIM_TypeDef* TIMx, uint16_t TIM_SlaveMode);
@@ -1125,12 +1130,12 @@ void TIM_SelectMasterSlaveMode(TIM_TypeDef* TIMx, uint16_t TIM_MasterSlaveMode);
 void TIM_ETRConfig(TIM_TypeDef* TIMx, uint16_t TIM_ExtTRGPrescaler, uint16_t TIM_ExtTRGPolarity,
                    uint16_t ExtTRGFilter);
 
-/* Specific interface management **********************************************/   
+/* 专用接口管理（编码器与霍尔传感器） *****************************************/
 void TIM_EncoderInterfaceConfig(TIM_TypeDef* TIMx, uint16_t TIM_EncoderMode,
                                 uint16_t TIM_IC1Polarity, uint16_t TIM_IC2Polarity);
 void TIM_SelectHallSensor(TIM_TypeDef* TIMx, FunctionalState NewState);
 
-/* Specific remapping management **********************************************/
+/* 专用输入重映射管理（TIM2/TIM5/TIM11） **************************************/
 void TIM_RemapConfig(TIM_TypeDef* TIMx, uint16_t TIM_Remap);
 
 #ifdef __cplusplus

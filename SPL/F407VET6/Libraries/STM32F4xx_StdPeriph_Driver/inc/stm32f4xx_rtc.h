@@ -4,8 +4,10 @@
   * @author  MCD Application Team
   * @version V1.8.0
   * @date    04-November-2016
-  * @brief   This file contains all the functions prototypes for the RTC firmware
-  *          library.
+  * @brief   本文件包含 RTC 固件库所有函数的原型。
+  * @note    STM32F407 RTC 内置硬件日历寄存器（年/月/日/星期/时/分/秒/亚秒）。
+  *          使用影子寄存器机制时，调用 RTC_GetTime() 读取时间后，必须再调用
+  *          RTC_GetDate() 读取日期以解锁影子寄存器，否则时间寄存器值将被冻结。
   ******************************************************************************
   * @attention
   *
@@ -26,7 +28,7 @@
   ****************************************************************************** 
   */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 定义以下宏，以防止本头文件被递归包含 -------------------------------------*/
 #ifndef __STM32F4xx_RTC_H
 #define __STM32F4xx_RTC_H
 
@@ -34,100 +36,94 @@
  extern "C" {
 #endif
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件包含 ----------------------------------------------------------------*/
 #include "stm32f4xx.h"
 
-/** @addtogroup STM32F4xx_StdPeriph_Driver
+/** @addtogroup STM32F4xx_StdPeriph_Driver  STM32F4xx 标准外设驱动
   * @{
   */
 
-/** @addtogroup RTC
+/** @addtogroup RTC  RTC 驱动模块
   * @{
   */ 
 
-/* Exported types ------------------------------------------------------------*/
+/* 导出类型 ------------------------------------------------------------------*/
 
-/** 
-  * @brief  RTC Init structures definition  
+/**
+  * @brief  RTC 初始化结构体定义
   */ 
 typedef struct
 {
-  uint32_t RTC_HourFormat;   /*!< Specifies the RTC Hour Format.
-                             This parameter can be a value of @ref RTC_Hour_Formats */
+  uint32_t RTC_HourFormat;   /*!< 指定 RTC 小时制式（12 小时制或 24 小时制）。
+                             该参数可为 @ref RTC_Hour_Formats 中的取值 */
   
-  uint32_t RTC_AsynchPrediv; /*!< Specifies the RTC Asynchronous Predivider value.
-                             This parameter must be set to a value lower than 0x7F */
+  uint32_t RTC_AsynchPrediv; /*!< 指定 RTC 异步预分频器值。
+                             该参数取值范围应不大于 0x7F */
   
-  uint32_t RTC_SynchPrediv;  /*!< Specifies the RTC Synchronous Predivider value.
-                             This parameter must be set to a value lower than 0x7FFF */
+  uint32_t RTC_SynchPrediv;  /*!< 指定 RTC 同步预分频器值。
+                             该参数取值范围应不大于 0x7FFF */
 }RTC_InitTypeDef;
 
-/** 
-  * @brief  RTC Time structure definition  
+/**
+  * @brief  RTC 时间结构体定义
+  * @note   调用 RTC_GetTime() 读取后，务必紧接着调用 RTC_GetDate() 以解锁影子寄存器。
   */
 typedef struct
 {
-  uint8_t RTC_Hours;    /*!< Specifies the RTC Time Hour.
-                        This parameter must be set to a value in the 0-12 range
-                        if the RTC_HourFormat_12 is selected or 0-23 range if
-                        the RTC_HourFormat_24 is selected. */
+  uint8_t RTC_Hours;    /*!< 指定 RTC 小时。
+                        选择 RTC_HourFormat_12 时范围为 1-12，
+                        选择 RTC_HourFormat_24 时范围为 0-23 */
 
-  uint8_t RTC_Minutes;  /*!< Specifies the RTC Time Minutes.
-                        This parameter must be set to a value in the 0-59 range. */
+  uint8_t RTC_Minutes;  /*!< 指定 RTC 分钟，取值范围 0-59 */
   
-  uint8_t RTC_Seconds;  /*!< Specifies the RTC Time Seconds.
-                        This parameter must be set to a value in the 0-59 range. */
+  uint8_t RTC_Seconds;  /*!< 指定 RTC 秒，取值范围 0-59 */
 
-  uint8_t RTC_H12;      /*!< Specifies the RTC AM/PM Time.
-                        This parameter can be a value of @ref RTC_AM_PM_Definitions */
+  uint8_t RTC_H12;      /*!< 指定 RTC 上午/下午（AM/PM）。
+                        该参数可为 @ref RTC_AM_PM_Definitions 中的取值 */
 }RTC_TimeTypeDef; 
 
-/** 
-  * @brief  RTC Date structure definition  
+/**
+  * @brief  RTC 日期结构体定义
   */
 typedef struct
 {
-  uint8_t RTC_WeekDay; /*!< Specifies the RTC Date WeekDay.
-                        This parameter can be a value of @ref RTC_WeekDay_Definitions */
+  uint8_t RTC_WeekDay; /*!< 指定 RTC 星期。
+                        该参数可为 @ref RTC_WeekDay_Definitions 中的取值 */
   
-  uint8_t RTC_Month;   /*!< Specifies the RTC Date Month (in BCD format).
-                        This parameter can be a value of @ref RTC_Month_Date_Definitions */
+  uint8_t RTC_Month;   /*!< 指定 RTC 月份（BCD 格式）。
+                        该参数可为 @ref RTC_Month_Date_Definitions 中的取值 */
 
-  uint8_t RTC_Date;     /*!< Specifies the RTC Date.
-                        This parameter must be set to a value in the 1-31 range. */
+  uint8_t RTC_Date;     /*!< 指定 RTC 日期（日），取值范围 1-31 */
   
-  uint8_t RTC_Year;     /*!< Specifies the RTC Date Year.
-                        This parameter must be set to a value in the 0-99 range. */
+  uint8_t RTC_Year;     /*!< 指定 RTC 年份（两位数），取值范围 0-99 */
 }RTC_DateTypeDef;
 
-/** 
-  * @brief  RTC Alarm structure definition  
+/**
+  * @brief  RTC 闹钟结构体定义
   */
 typedef struct
 {
-  RTC_TimeTypeDef RTC_AlarmTime;     /*!< Specifies the RTC Alarm Time members. */
+  RTC_TimeTypeDef RTC_AlarmTime;     /*!< 指定 RTC 闹钟时间成员 */
 
-  uint32_t RTC_AlarmMask;            /*!< Specifies the RTC Alarm Masks.
-                                     This parameter can be a value of @ref RTC_AlarmMask_Definitions */
+  uint32_t RTC_AlarmMask;            /*!< 指定 RTC 闹钟屏蔽位。
+                                     该参数可为 @ref RTC_AlarmMask_Definitions 中的取值 */
 
-  uint32_t RTC_AlarmDateWeekDaySel;  /*!< Specifies the RTC Alarm is on Date or WeekDay.
-                                     This parameter can be a value of @ref RTC_AlarmDateWeekDay_Definitions */
+  uint32_t RTC_AlarmDateWeekDaySel;  /*!< 指定闹钟按日期还是按星期匹配。
+                                     该参数可为 @ref RTC_AlarmDateWeekDay_Definitions 中的取值 */
   
-  uint8_t RTC_AlarmDateWeekDay;      /*!< Specifies the RTC Alarm Date/WeekDay.
-                                     If the Alarm Date is selected, this parameter
-                                     must be set to a value in the 1-31 range.
-                                     If the Alarm WeekDay is selected, this 
-                                     parameter can be a value of @ref RTC_WeekDay_Definitions */
+  uint8_t RTC_AlarmDateWeekDay;      /*!< 指定 RTC 闹钟日期或星期。
+                                     若按日期匹配，取值范围为 1-31；
+                                     若按星期匹配，可为 @ref RTC_WeekDay_Definitions 中的取值 */
 }RTC_AlarmTypeDef;
 
-/* Exported constants --------------------------------------------------------*/
+/* 导出常量 ------------------------------------------------------------------*/
 
-/** @defgroup RTC_Exported_Constants
+/** @defgroup RTC_Exported_Constants  RTC 导出常量
   * @{
   */ 
 
 
-/** @defgroup RTC_Hour_Formats 
+/** @defgroup RTC_Hour_Formats  RTC 小时制式
   * @{
   */ 
 #define RTC_HourFormat_24              ((uint32_t)0x00000000)
@@ -138,7 +134,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Asynchronous_Predivider 
+/** @defgroup RTC_Asynchronous_Predivider  RTC 异步预分频器范围
   * @{
   */ 
 #define IS_RTC_ASYNCH_PREDIV(PREDIV)   ((PREDIV) <= 0x7F)
@@ -148,7 +144,7 @@ typedef struct
   */ 
 
 
-/** @defgroup RTC_Synchronous_Predivider 
+/** @defgroup RTC_Synchronous_Predivider  RTC 同步预分频器范围
   * @{
   */ 
 #define IS_RTC_SYNCH_PREDIV(PREDIV)    ((PREDIV) <= 0x7FFF)
@@ -157,7 +153,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Time_Definitions 
+/** @defgroup RTC_Time_Definitions  RTC 时间范围校验
   * @{
   */ 
 #define IS_RTC_HOUR12(HOUR)            (((HOUR) > 0) && ((HOUR) <= 12))
@@ -169,7 +165,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_AM_PM_Definitions 
+/** @defgroup RTC_AM_PM_Definitions  RTC 上午/下午定义
   * @{
   */ 
 #define RTC_H12_AM                     ((uint8_t)0x00)
@@ -180,7 +176,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Year_Date_Definitions 
+/** @defgroup RTC_Year_Date_Definitions  RTC 年份范围校验
   * @{
   */ 
 #define IS_RTC_YEAR(YEAR)              ((YEAR) <= 99)
@@ -189,11 +185,11 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Month_Date_Definitions 
+/** @defgroup RTC_Month_Date_Definitions  RTC 月份定义（BCD 编码）
   * @{
   */ 
 
-/* Coded in BCD format */
+/* 采用 BCD 格式编码 */
 #define RTC_Month_January              ((uint8_t)0x01)
 #define RTC_Month_February             ((uint8_t)0x02)
 #define RTC_Month_March                ((uint8_t)0x03)
@@ -213,7 +209,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_WeekDay_Definitions 
+/** @defgroup RTC_WeekDay_Definitions  RTC 星期定义
   * @{
   */ 
   
@@ -236,7 +232,7 @@ typedef struct
   */ 
 
 
-/** @defgroup RTC_Alarm_Definitions
+/** @defgroup RTC_Alarm_Definitions  RTC 闹钟日期/星期校验
   * @{
   */ 
 #define IS_RTC_ALARM_DATE_WEEKDAY_DATE(DATE) (((DATE) > 0) && ((DATE) <= 31))
@@ -253,7 +249,7 @@ typedef struct
   */ 
 
 
-/** @defgroup RTC_AlarmDateWeekDay_Definitions 
+/** @defgroup RTC_AlarmDateWeekDay_Definitions  RTC 闹钟日期/星期选择
   * @{
   */ 
 #define RTC_AlarmDateWeekDaySel_Date      ((uint32_t)0x00000000)
@@ -267,7 +263,7 @@ typedef struct
   */ 
 
 
-/** @defgroup RTC_AlarmMask_Definitions 
+/** @defgroup RTC_AlarmMask_Definitions  RTC 闹钟屏蔽位定义
   * @{
   */ 
 #define RTC_AlarmMask_None                ((uint32_t)0x00000000)
@@ -282,7 +278,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Alarms_Definitions 
+/** @defgroup RTC_Alarms_Definitions  RTC 闹钟 A/B 定义
   * @{
   */ 
 #define RTC_Alarm_A                       ((uint32_t)0x00000100)
@@ -294,42 +290,41 @@ typedef struct
   * @}
   */ 
 
-  /** @defgroup RTC_Alarm_Sub_Seconds_Masks_Definitions
+  /** @defgroup RTC_Alarm_Sub_Seconds_Masks_Definitions  RTC 闹钟亚秒屏蔽位定义
   * @{
-  */ 
-#define RTC_AlarmSubSecondMask_All         ((uint32_t)0x00000000) /*!< All Alarm SS fields are masked. 
-                                                                       There is no comparison on sub seconds 
-                                                                       for Alarm */
-#define RTC_AlarmSubSecondMask_SS14_1      ((uint32_t)0x01000000) /*!< SS[14:1] are don't care in Alarm 
-                                                                       comparison. Only SS[0] is compared. */
-#define RTC_AlarmSubSecondMask_SS14_2      ((uint32_t)0x02000000) /*!< SS[14:2] are don't care in Alarm 
-                                                                       comparison. Only SS[1:0] are compared */
-#define RTC_AlarmSubSecondMask_SS14_3      ((uint32_t)0x03000000) /*!< SS[14:3] are don't care in Alarm 
-                                                                       comparison. Only SS[2:0] are compared */
-#define RTC_AlarmSubSecondMask_SS14_4      ((uint32_t)0x04000000) /*!< SS[14:4] are don't care in Alarm 
-                                                                       comparison. Only SS[3:0] are compared */
-#define RTC_AlarmSubSecondMask_SS14_5      ((uint32_t)0x05000000) /*!< SS[14:5] are don't care in Alarm 
-                                                                       comparison. Only SS[4:0] are compared */
-#define RTC_AlarmSubSecondMask_SS14_6      ((uint32_t)0x06000000) /*!< SS[14:6] are don't care in Alarm 
-                                                                       comparison. Only SS[5:0] are compared */
-#define RTC_AlarmSubSecondMask_SS14_7      ((uint32_t)0x07000000) /*!< SS[14:7] are don't care in Alarm 
-                                                                       comparison. Only SS[6:0] are compared */
-#define RTC_AlarmSubSecondMask_SS14_8      ((uint32_t)0x08000000) /*!< SS[14:8] are don't care in Alarm 
-                                                                       comparison. Only SS[7:0] are compared */
-#define RTC_AlarmSubSecondMask_SS14_9      ((uint32_t)0x09000000) /*!< SS[14:9] are don't care in Alarm 
-                                                                       comparison. Only SS[8:0] are compared */
-#define RTC_AlarmSubSecondMask_SS14_10     ((uint32_t)0x0A000000) /*!< SS[14:10] are don't care in Alarm 
-                                                                       comparison. Only SS[9:0] are compared */
-#define RTC_AlarmSubSecondMask_SS14_11     ((uint32_t)0x0B000000) /*!< SS[14:11] are don't care in Alarm 
-                                                                       comparison. Only SS[10:0] are compared */
-#define RTC_AlarmSubSecondMask_SS14_12     ((uint32_t)0x0C000000) /*!< SS[14:12] are don't care in Alarm 
-                                                                       comparison.Only SS[11:0] are compared */
-#define RTC_AlarmSubSecondMask_SS14_13     ((uint32_t)0x0D000000) /*!< SS[14:13] are don't care in Alarm 
-                                                                       comparison. Only SS[12:0] are compared */
-#define RTC_AlarmSubSecondMask_SS14        ((uint32_t)0x0E000000) /*!< SS[14] is don't care in Alarm 
-                                                                       comparison.Only SS[13:0] are compared */
-#define RTC_AlarmSubSecondMask_None        ((uint32_t)0x0F000000) /*!< SS[14:0] are compared and must match 
-                                                                       to activate alarm. */
+  */
+/** @brief 屏蔽所有闹钟 SS 位，不比较亚秒 */
+#define RTC_AlarmSubSecondMask_All         ((uint32_t)0x00000000)
+/** @brief 忽略 SS[14:1]，仅比较 SS[0] */
+#define RTC_AlarmSubSecondMask_SS14_1      ((uint32_t)0x01000000)
+/** @brief 忽略 SS[14:2]，仅比较 SS[1:0] */
+#define RTC_AlarmSubSecondMask_SS14_2      ((uint32_t)0x02000000)
+/** @brief 忽略 SS[14:3]，仅比较 SS[2:0] */
+#define RTC_AlarmSubSecondMask_SS14_3      ((uint32_t)0x03000000)
+/** @brief 忽略 SS[14:4]，仅比较 SS[3:0] */
+#define RTC_AlarmSubSecondMask_SS14_4      ((uint32_t)0x04000000)
+/** @brief 忽略 SS[14:5]，仅比较 SS[4:0] */
+#define RTC_AlarmSubSecondMask_SS14_5      ((uint32_t)0x05000000)
+/** @brief 忽略 SS[14:6]，仅比较 SS[5:0] */
+#define RTC_AlarmSubSecondMask_SS14_6      ((uint32_t)0x06000000)
+/** @brief 忽略 SS[14:7]，仅比较 SS[6:0] */
+#define RTC_AlarmSubSecondMask_SS14_7      ((uint32_t)0x07000000)
+/** @brief 忽略 SS[14:8]，仅比较 SS[7:0] */
+#define RTC_AlarmSubSecondMask_SS14_8      ((uint32_t)0x08000000)
+/** @brief 忽略 SS[14:9]，仅比较 SS[8:0] */
+#define RTC_AlarmSubSecondMask_SS14_9      ((uint32_t)0x09000000)
+/** @brief 忽略 SS[14:10]，仅比较 SS[9:0] */
+#define RTC_AlarmSubSecondMask_SS14_10     ((uint32_t)0x0A000000)
+/** @brief 忽略 SS[14:11]，仅比较 SS[10:0] */
+#define RTC_AlarmSubSecondMask_SS14_11     ((uint32_t)0x0B000000)
+/** @brief 忽略 SS[14:12]，仅比较 SS[11:0] */
+#define RTC_AlarmSubSecondMask_SS14_12     ((uint32_t)0x0C000000)
+/** @brief 忽略 SS[14:13]，仅比较 SS[12:0] */
+#define RTC_AlarmSubSecondMask_SS14_13     ((uint32_t)0x0D000000)
+/** @brief 忽略 SS[14]，仅比较 SS[13:0] */
+#define RTC_AlarmSubSecondMask_SS14        ((uint32_t)0x0E000000)
+/** @brief 比较全部 SS[14:0]，完全匹配时触发闹钟 */
+#define RTC_AlarmSubSecondMask_None        ((uint32_t)0x0F000000)
 #define IS_RTC_ALARM_SUB_SECOND_MASK(MASK)   (((MASK) == RTC_AlarmSubSecondMask_All) || \
                                               ((MASK) == RTC_AlarmSubSecondMask_SS14_1) || \
                                               ((MASK) == RTC_AlarmSubSecondMask_SS14_2) || \
@@ -350,7 +345,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Alarm_Sub_Seconds_Value
+/** @defgroup RTC_Alarm_Sub_Seconds_Value  RTC 闹钟亚秒数值范围
   * @{
   */ 
 
@@ -360,7 +355,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Wakeup_Timer_Definitions 
+/** @defgroup RTC_Wakeup_Timer_Definitions  RTC 唤醒定时器定义
   * @{
   */ 
 #define RTC_WakeUpClock_RTCCLK_Div16        ((uint32_t)0x00000000)
@@ -380,7 +375,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Time_Stamp_Edges_definitions 
+/** @defgroup RTC_Time_Stamp_Edges_definitions  RTC 时间戳触发边沿
   * @{
   */ 
 #define RTC_TimeStampEdge_Rising          ((uint32_t)0x00000000)
@@ -391,7 +386,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Output_selection_Definitions 
+/** @defgroup RTC_Output_selection_Definitions  RTC 输出信号选择
   * @{
   */ 
 #define RTC_Output_Disable             ((uint32_t)0x00000000)
@@ -408,7 +403,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Output_Polarity_Definitions 
+/** @defgroup RTC_Output_Polarity_Definitions  RTC 输出极性定义
   * @{
   */ 
 #define RTC_OutputPolarity_High           ((uint32_t)0x00000000)
@@ -420,7 +415,7 @@ typedef struct
   */ 
 
 
-/** @defgroup RTC_Digital_Calibration_Definitions 
+/** @defgroup RTC_Digital_Calibration_Definitions  RTC 数字粗校准定义
   * @{
   */ 
 #define RTC_CalibSign_Positive            ((uint32_t)0x00000000) 
@@ -433,7 +428,7 @@ typedef struct
   * @}
   */ 
 
- /** @defgroup RTC_Calib_Output_selection_Definitions 
+ /** @defgroup RTC_Calib_Output_selection_Definitions  RTC 校准输出频率选择
   * @{
   */ 
 #define RTC_CalibOutput_512Hz            ((uint32_t)0x00000000) 
@@ -444,15 +439,15 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Smooth_calib_period_Definitions 
+/** @defgroup RTC_Smooth_calib_period_Definitions  RTC 平滑校准周期定义
   * @{
   */ 
-#define RTC_SmoothCalibPeriod_32sec   ((uint32_t)0x00000000) /*!<  if RTCCLK = 32768 Hz, Smooth calibation
-                                                             period is 32s,  else 2exp20 RTCCLK seconds */
-#define RTC_SmoothCalibPeriod_16sec   ((uint32_t)0x00002000) /*!<  if RTCCLK = 32768 Hz, Smooth calibration 
-                                                             period is 16s, else 2exp19 RTCCLK seconds */
-#define RTC_SmoothCalibPeriod_8sec    ((uint32_t)0x00004000) /*!<  if RTCCLK = 32768 Hz, Smooth calibation 
-                                                             period is 8s, else 2exp18 RTCCLK seconds */
+/** @brief 当 RTCCLK=32768Hz 时平滑校准周期为 32s，否则为 2^20 个 RTCCLK 周期 */
+#define RTC_SmoothCalibPeriod_32sec   ((uint32_t)0x00000000)
+/** @brief 当 RTCCLK=32768Hz 时平滑校准周期为 16s，否则为 2^19 个 RTCCLK 周期 */
+#define RTC_SmoothCalibPeriod_16sec   ((uint32_t)0x00002000)
+/** @brief 当 RTCCLK=32768Hz 时平滑校准周期为 8s，否则为 2^18 个 RTCCLK 周期 */
+#define RTC_SmoothCalibPeriod_8sec    ((uint32_t)0x00004000)
 #define IS_RTC_SMOOTH_CALIB_PERIOD(PERIOD) (((PERIOD) == RTC_SmoothCalibPeriod_32sec) || \
                                              ((PERIOD) == RTC_SmoothCalibPeriod_16sec) || \
                                              ((PERIOD) == RTC_SmoothCalibPeriod_8sec))
@@ -461,14 +456,13 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Smooth_calib_Plus_pulses_Definitions 
+/** @defgroup RTC_Smooth_calib_Plus_pulses_Definitions  RTC 平滑校准增加脉冲定义
   * @{
   */ 
-#define RTC_SmoothCalibPlusPulses_Set    ((uint32_t)0x00008000) /*!<  The number of RTCCLK pulses added  
-                                                                during a X -second window = Y - CALM[8:0]. 
-                                                                 with Y = 512, 256, 128 when X = 32, 16, 8 */
-#define RTC_SmoothCalibPlusPulses_Reset  ((uint32_t)0x00000000) /*!<  The number of RTCCLK pulses subbstited
-                                                                 during a 32-second window =   CALM[8:0]. */
+/** @brief 在 X 秒窗口内增加的 RTCCLK 脉冲数为 Y - CALM[8:0]（X=32/16/8 时 Y=512/256/128） */
+#define RTC_SmoothCalibPlusPulses_Set    ((uint32_t)0x00008000)
+/** @brief 在 32 秒窗口内减少的 RTCCLK 脉冲数为 CALM[8:0] */
+#define RTC_SmoothCalibPlusPulses_Reset  ((uint32_t)0x00000000)
 #define IS_RTC_SMOOTH_CALIB_PLUS(PLUS) (((PLUS) == RTC_SmoothCalibPlusPulses_Set) || \
                                          ((PLUS) == RTC_SmoothCalibPlusPulses_Reset))
 
@@ -476,7 +470,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Smooth_calib_Minus_pulses_Definitions 
+/** @defgroup RTC_Smooth_calib_Minus_pulses_Definitions  RTC 平滑校准减少脉冲范围
   * @{
   */ 
 #define  IS_RTC_SMOOTH_CALIB_MINUS(VALUE) ((VALUE) <= 0x000001FF)
@@ -485,7 +479,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup RTC_DayLightSaving_Definitions 
+/** @defgroup RTC_DayLightSaving_Definitions  RTC 夏令时定义
   * @{
   */ 
 #define RTC_DayLightSaving_SUB1H   ((uint32_t)0x00020000)
@@ -501,7 +495,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Tamper_Trigger_Definitions 
+/** @defgroup RTC_Tamper_Trigger_Definitions  RTC 侵入检测触发方式
   * @{
   */ 
 #define RTC_TamperTrigger_RisingEdge            ((uint32_t)0x00000000)
@@ -517,17 +511,18 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Tamper_Filter_Definitions 
+/** @defgroup RTC_Tamper_Filter_Definitions  RTC 侵入检测滤波设置
   * @{
   */ 
-#define RTC_TamperFilter_Disable   ((uint32_t)0x00000000) /*!< Tamper filter is disabled */
+/** @brief 禁用侵入检测滤波 */
+#define RTC_TamperFilter_Disable   ((uint32_t)0x00000000)
 
-#define RTC_TamperFilter_2Sample   ((uint32_t)0x00000800) /*!< Tamper is activated after 2 
-                                                          consecutive samples at the active level */
-#define RTC_TamperFilter_4Sample   ((uint32_t)0x00001000) /*!< Tamper is activated after 4 
-                                                          consecutive samples at the active level */
-#define RTC_TamperFilter_8Sample   ((uint32_t)0x00001800) /*!< Tamper is activated after 8 
-                                                          consecutive samples at the active level. */
+/** @brief 连续 2 次采样到有效电平后触发侵入事件 */
+#define RTC_TamperFilter_2Sample   ((uint32_t)0x00000800)
+/** @brief 连续 4 次采样到有效电平后触发侵入事件 */
+#define RTC_TamperFilter_4Sample   ((uint32_t)0x00001000)
+/** @brief 连续 8 次采样到有效电平后触发侵入事件 */
+#define RTC_TamperFilter_8Sample   ((uint32_t)0x00001800)
 #define IS_RTC_TAMPER_FILTER(FILTER) (((FILTER) == RTC_TamperFilter_Disable) || \
                                       ((FILTER) == RTC_TamperFilter_2Sample) || \
                                       ((FILTER) == RTC_TamperFilter_4Sample) || \
@@ -536,25 +531,25 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Tamper_Sampling_Frequencies_Definitions 
+/** @defgroup RTC_Tamper_Sampling_Frequencies_Definitions  RTC 侵入检测采样频率
   * @{
   */ 
-#define RTC_TamperSamplingFreq_RTCCLK_Div32768  ((uint32_t)0x00000000) /*!< Each of the tamper inputs are sampled
-                                                                           with a frequency =  RTCCLK / 32768 */
-#define RTC_TamperSamplingFreq_RTCCLK_Div16384  ((uint32_t)0x000000100) /*!< Each of the tamper inputs are sampled
-                                                                            with a frequency =  RTCCLK / 16384 */
-#define RTC_TamperSamplingFreq_RTCCLK_Div8192   ((uint32_t)0x00000200) /*!< Each of the tamper inputs are sampled
-                                                                           with a frequency =  RTCCLK / 8192  */
-#define RTC_TamperSamplingFreq_RTCCLK_Div4096   ((uint32_t)0x00000300) /*!< Each of the tamper inputs are sampled
-                                                                           with a frequency =  RTCCLK / 4096  */
-#define RTC_TamperSamplingFreq_RTCCLK_Div2048   ((uint32_t)0x00000400) /*!< Each of the tamper inputs are sampled
-                                                                           with a frequency =  RTCCLK / 2048  */
-#define RTC_TamperSamplingFreq_RTCCLK_Div1024   ((uint32_t)0x00000500) /*!< Each of the tamper inputs are sampled
-                                                                           with a frequency =  RTCCLK / 1024  */
-#define RTC_TamperSamplingFreq_RTCCLK_Div512    ((uint32_t)0x00000600) /*!< Each of the tamper inputs are sampled
-                                                                           with a frequency =  RTCCLK / 512   */
-#define RTC_TamperSamplingFreq_RTCCLK_Div256    ((uint32_t)0x00000700) /*!< Each of the tamper inputs are sampled
-                                                                           with a frequency =  RTCCLK / 256   */
+/** @brief 侵入输入采样频率 = RTCCLK / 32768 */
+#define RTC_TamperSamplingFreq_RTCCLK_Div32768  ((uint32_t)0x00000000)
+/** @brief 侵入输入采样频率 = RTCCLK / 16384 */
+#define RTC_TamperSamplingFreq_RTCCLK_Div16384  ((uint32_t)0x000000100)
+/** @brief 侵入输入采样频率 = RTCCLK / 8192 */
+#define RTC_TamperSamplingFreq_RTCCLK_Div8192   ((uint32_t)0x00000200)
+/** @brief 侵入输入采样频率 = RTCCLK / 4096 */
+#define RTC_TamperSamplingFreq_RTCCLK_Div4096   ((uint32_t)0x00000300)
+/** @brief 侵入输入采样频率 = RTCCLK / 2048 */
+#define RTC_TamperSamplingFreq_RTCCLK_Div2048   ((uint32_t)0x00000400)
+/** @brief 侵入输入采样频率 = RTCCLK / 1024 */
+#define RTC_TamperSamplingFreq_RTCCLK_Div1024   ((uint32_t)0x00000500)
+/** @brief 侵入输入采样频率 = RTCCLK / 512 */
+#define RTC_TamperSamplingFreq_RTCCLK_Div512    ((uint32_t)0x00000600)
+/** @brief 侵入输入采样频率 = RTCCLK / 256 */
+#define RTC_TamperSamplingFreq_RTCCLK_Div256    ((uint32_t)0x00000700)
 #define IS_RTC_TAMPER_SAMPLING_FREQ(FREQ) (((FREQ) ==RTC_TamperSamplingFreq_RTCCLK_Div32768) || \
                                            ((FREQ) ==RTC_TamperSamplingFreq_RTCCLK_Div16384) || \
                                            ((FREQ) ==RTC_TamperSamplingFreq_RTCCLK_Div8192) || \
@@ -568,17 +563,17 @@ typedef struct
   * @}
   */
 
-  /** @defgroup RTC_Tamper_Pin_Precharge_Duration_Definitions 
+  /** @defgroup RTC_Tamper_Pin_Precharge_Duration_Definitions  RTC 侵入引脚预充电时长
   * @{
   */ 
-#define RTC_TamperPrechargeDuration_1RTCCLK ((uint32_t)0x00000000)  /*!< Tamper pins are pre-charged before 
-                                                                         sampling during 1 RTCCLK cycle */
-#define RTC_TamperPrechargeDuration_2RTCCLK ((uint32_t)0x00002000)  /*!< Tamper pins are pre-charged before 
-                                                                         sampling during 2 RTCCLK cycles */
-#define RTC_TamperPrechargeDuration_4RTCCLK ((uint32_t)0x00004000)  /*!< Tamper pins are pre-charged before 
-                                                                         sampling during 4 RTCCLK cycles */
-#define RTC_TamperPrechargeDuration_8RTCCLK ((uint32_t)0x00006000)  /*!< Tamper pins are pre-charged before 
-                                                                         sampling during 8 RTCCLK cycles */
+/** @brief 采样前侵入引脚预充电 1 个 RTCCLK 周期 */
+#define RTC_TamperPrechargeDuration_1RTCCLK ((uint32_t)0x00000000)
+/** @brief 采样前侵入引脚预充电 2 个 RTCCLK 周期 */
+#define RTC_TamperPrechargeDuration_2RTCCLK ((uint32_t)0x00002000)
+/** @brief 采样前侵入引脚预充电 4 个 RTCCLK 周期 */
+#define RTC_TamperPrechargeDuration_4RTCCLK ((uint32_t)0x00004000)
+/** @brief 采样前侵入引脚预充电 8 个 RTCCLK 周期 */
+#define RTC_TamperPrechargeDuration_8RTCCLK ((uint32_t)0x00006000)
 
 #define IS_RTC_TAMPER_PRECHARGE_DURATION(DURATION) (((DURATION) == RTC_TamperPrechargeDuration_1RTCCLK) || \
                                                     ((DURATION) == RTC_TamperPrechargeDuration_2RTCCLK) || \
@@ -588,7 +583,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup RTC_Tamper_Pins_Definitions 
+/** @defgroup RTC_Tamper_Pins_Definitions  RTC 侵入检测引脚定义
   * @{
   */ 
 #define RTC_Tamper_1 RTC_TAFCR_TAMP1E
@@ -599,21 +594,21 @@ typedef struct
   * @}
   */
 
-/** @defgroup RTC_Tamper_Pin_Selection 
+/** @defgroup RTC_Tamper_Pin_Selection  RTC 侵入检测引脚复用选择
   * @{
   */ 
 #define RTC_TamperPin_Default       ((uint32_t)0x00000000)
 #define RTC_TamperPin_Pos1          ((uint32_t)0x00010000)
 #define IS_RTC_TAMPER_PIN(PIN)      (((PIN) == RTC_TamperPin_Default) || \
                                     ((PIN) == RTC_TamperPin_Pos1))
-/* Legacy Defines */
+/* 兼容旧版宏定义 */
 #define RTC_TamperPin_PC13           RTC_TamperPin_Default
 #define RTC_TamperPin_PI8            RTC_TamperPin_Pos1
 /**
   * @}
   */ 
 
-/** @defgroup RTC_TimeStamp_Pin_Selection 
+/** @defgroup RTC_TimeStamp_Pin_Selection  RTC 时间戳引脚选择
   * @{
   */ 
 #define RTC_TimeStampPin_PC13              ((uint32_t)0x00000000)
@@ -625,7 +620,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Output_Type_ALARM_OUT 
+/** @defgroup RTC_Output_Type_ALARM_OUT  RTC 闹钟输出类型
   * @{
   */ 
 #define RTC_OutputType_OpenDrain           ((uint32_t)0x00000000)
@@ -637,7 +632,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Add_1_Second_Parameter_Definitions
+/** @defgroup RTC_Add_1_Second_Parameter_Definitions  RTC 加 1 秒移位参数定义
   * @{
   */ 
 #define RTC_ShiftAdd1S_Reset      ((uint32_t)0x00000000)
@@ -648,7 +643,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Substract_Fraction_Of_Second_Value
+/** @defgroup RTC_Substract_Fraction_Of_Second_Value  RTC 减去亚秒分数值范围
   * @{
   */ 
 #define IS_RTC_SHIFT_SUBFS(FS) ((FS) <= 0x00007FFF)
@@ -657,7 +652,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup RTC_Backup_Registers_Definitions 
+/** @defgroup RTC_Backup_Registers_Definitions  RTC 备份寄存器定义（DR0~DR19）
   * @{
   */
 
@@ -705,7 +700,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Input_parameter_format_definitions 
+/** @defgroup RTC_Input_parameter_format_definitions  RTC 输入参数格式定义（BIN/BCD）
   * @{
   */ 
 #define RTC_Format_BIN                    ((uint32_t)0x000000000)
@@ -716,7 +711,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Flags_Definitions 
+/** @defgroup RTC_Flags_Definitions  RTC 状态标志定义
   * @{
   */ 
 #define RTC_FLAG_RECALPF                  ((uint32_t)0x00010000)
@@ -746,14 +741,15 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Interrupts_Definitions 
+/** @defgroup RTC_Interrupts_Definitions  RTC 中断定义
   * @{
   */ 
 #define RTC_IT_TS                         ((uint32_t)0x00008000)
 #define RTC_IT_WUT                        ((uint32_t)0x00004000)
 #define RTC_IT_ALRB                       ((uint32_t)0x00002000)
 #define RTC_IT_ALRA                       ((uint32_t)0x00001000)
-#define RTC_IT_TAMP                       ((uint32_t)0x00000004) /* Used only to Enable the Tamper Interrupt */
+/** @brief 仅用于使能侵入检测中断 */
+#define RTC_IT_TAMP                       ((uint32_t)0x00000004)
 #define RTC_IT_TAMP1                      ((uint32_t)0x00020000)
 #define RTC_IT_TAMP2                      ((uint32_t)0x00040000)
 
@@ -767,7 +763,7 @@ typedef struct
   * @}
   */ 
 
-/** @defgroup RTC_Legacy 
+/** @defgroup RTC_Legacy  RTC 兼容旧版接口别名
   * @{
   */ 
 #define RTC_DigitalCalibConfig  RTC_CoarseCalibConfig
@@ -781,13 +777,13 @@ typedef struct
   * @}
   */ 
 
-/* Exported macro ------------------------------------------------------------*/
-/* Exported functions --------------------------------------------------------*/ 
+/* 导出宏 --------------------------------------------------------------------*/
+/* 导出函数 ------------------------------------------------------------------*/
 
-/*  Function used to set the RTC configuration to the default reset state *****/
+/* 将 RTC 配置恢复为默认复位状态的函数 ***************************************/
 ErrorStatus RTC_DeInit(void);
 
-/* Initialization and Configuration functions *********************************/
+/* 初始化与配置函数 ***********************************************************/
 ErrorStatus RTC_Init(RTC_InitTypeDef* RTC_InitStruct);
 void RTC_StructInit(RTC_InitTypeDef* RTC_InitStruct);
 void RTC_WriteProtectionCmd(FunctionalState NewState);
@@ -797,7 +793,8 @@ ErrorStatus RTC_WaitForSynchro(void);
 ErrorStatus RTC_RefClockCmd(FunctionalState NewState);
 void RTC_BypassShadowCmd(FunctionalState NewState);
 
-/* Time and Date configuration functions **************************************/
+/* 时间与日期配置函数 *********************************************************
+ * @note 重要：调用 RTC_GetTime() 后必须再调用 RTC_GetDate() 解锁影子寄存器。 */
 ErrorStatus RTC_SetTime(uint32_t RTC_Format, RTC_TimeTypeDef* RTC_TimeStruct);
 void RTC_TimeStructInit(RTC_TimeTypeDef* RTC_TimeStruct);
 void RTC_GetTime(uint32_t RTC_Format, RTC_TimeTypeDef* RTC_TimeStruct);
@@ -806,7 +803,7 @@ ErrorStatus RTC_SetDate(uint32_t RTC_Format, RTC_DateTypeDef* RTC_DateStruct);
 void RTC_DateStructInit(RTC_DateTypeDef* RTC_DateStruct);
 void RTC_GetDate(uint32_t RTC_Format, RTC_DateTypeDef* RTC_DateStruct);
 
-/* Alarms (Alarm A and Alarm B) configuration functions  **********************/
+/* 闹钟（Alarm A 与 Alarm B）配置函数 *****************************************/
 void RTC_SetAlarm(uint32_t RTC_Format, uint32_t RTC_Alarm, RTC_AlarmTypeDef* RTC_AlarmStruct);
 void RTC_AlarmStructInit(RTC_AlarmTypeDef* RTC_AlarmStruct);
 void RTC_GetAlarm(uint32_t RTC_Format, uint32_t RTC_Alarm, RTC_AlarmTypeDef* RTC_AlarmStruct);
@@ -814,20 +811,20 @@ ErrorStatus RTC_AlarmCmd(uint32_t RTC_Alarm, FunctionalState NewState);
 void RTC_AlarmSubSecondConfig(uint32_t RTC_Alarm, uint32_t RTC_AlarmSubSecondValue, uint32_t RTC_AlarmSubSecondMask);
 uint32_t RTC_GetAlarmSubSecond(uint32_t RTC_Alarm);
 
-/* WakeUp Timer configuration functions ***************************************/
+/* 唤醒定时器配置函数 *********************************************************/
 void RTC_WakeUpClockConfig(uint32_t RTC_WakeUpClock);
 void RTC_SetWakeUpCounter(uint32_t RTC_WakeUpCounter);
 uint32_t RTC_GetWakeUpCounter(void);
 ErrorStatus RTC_WakeUpCmd(FunctionalState NewState);
 
-/* Daylight Saving configuration functions ************************************/
+/* 夏令时配置函数 *************************************************************/
 void RTC_DayLightSavingConfig(uint32_t RTC_DayLightSaving, uint32_t RTC_StoreOperation);
 uint32_t RTC_GetStoreOperation(void);
 
-/* Output pin Configuration function ******************************************/
+/* 输出引脚配置函数 ***********************************************************/
 void RTC_OutputConfig(uint32_t RTC_Output, uint32_t RTC_OutputPolarity);
 
-/* Digital Calibration configuration functions *********************************/
+/* 数字校准配置函数 ***********************************************************/
 ErrorStatus RTC_CoarseCalibConfig(uint32_t RTC_CalibSign, uint32_t Value);
 ErrorStatus RTC_CoarseCalibCmd(FunctionalState NewState);
 void RTC_CalibOutputCmd(FunctionalState NewState);
@@ -836,13 +833,13 @@ ErrorStatus RTC_SmoothCalibConfig(uint32_t RTC_SmoothCalibPeriod,
                                   uint32_t RTC_SmoothCalibPlusPulses,
                                   uint32_t RTC_SmouthCalibMinusPulsesValue);
 
-/* TimeStamp configuration functions ******************************************/
+/* 时间戳配置函数 *************************************************************/
 void RTC_TimeStampCmd(uint32_t RTC_TimeStampEdge, FunctionalState NewState);
 void RTC_GetTimeStamp(uint32_t RTC_Format, RTC_TimeTypeDef* RTC_StampTimeStruct,
                                       RTC_DateTypeDef* RTC_StampDateStruct);
 uint32_t RTC_GetTimeStampSubSecond(void);
 
-/* Tampers configuration functions ********************************************/
+/* 侵入检测配置函数 ***********************************************************/
 void RTC_TamperTriggerConfig(uint32_t RTC_Tamper, uint32_t RTC_TamperTrigger);
 void RTC_TamperCmd(uint32_t RTC_Tamper, FunctionalState NewState);
 void RTC_TamperFilterConfig(uint32_t RTC_TamperFilter);
@@ -851,20 +848,19 @@ void RTC_TamperPinsPrechargeDuration(uint32_t RTC_TamperPrechargeDuration);
 void RTC_TimeStampOnTamperDetectionCmd(FunctionalState NewState);
 void RTC_TamperPullUpCmd(FunctionalState NewState);
 
-/* Backup Data Registers configuration functions ******************************/
+/* 备份数据寄存器配置函数 *****************************************************/
 void RTC_WriteBackupRegister(uint32_t RTC_BKP_DR, uint32_t Data);
 uint32_t RTC_ReadBackupRegister(uint32_t RTC_BKP_DR);
 
-/* RTC Tamper and TimeStamp Pins Selection and Output Type Config configuration
-   functions ******************************************************************/
+/* RTC 侵入与时间戳引脚选择及输出类型配置函数 ********************************/
 void RTC_TamperPinSelection(uint32_t RTC_TamperPin);
 void RTC_TimeStampPinSelection(uint32_t RTC_TimeStampPin);
 void RTC_OutputTypeConfig(uint32_t RTC_OutputType);
 
-/* RTC_Shift_control_synchonisation_functions *********************************/
+/* RTC 移位同步控制函数 *******************************************************/
 ErrorStatus RTC_SynchroShiftConfig(uint32_t RTC_ShiftAdd1S, uint32_t RTC_ShiftSubFS);
 
-/* Interrupts and flags management functions **********************************/
+/* 中断与标志位管理函数 *******************************************************/
 void RTC_ITConfig(uint32_t RTC_IT, FunctionalState NewState);
 FlagStatus RTC_GetFlagStatus(uint32_t RTC_FLAG);
 void RTC_ClearFlag(uint32_t RTC_FLAG);

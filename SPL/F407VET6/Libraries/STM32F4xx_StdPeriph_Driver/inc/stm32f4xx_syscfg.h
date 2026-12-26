@@ -4,8 +4,9 @@
   * @author  MCD Application Team
   * @version V1.8.0
   * @date    04-November-2016
-  * @brief   This file contains all the functions prototypes for the SYSCFG firmware
-  *          library. 
+  * @brief   本文件包含 SYSCFG 系统配置控制器固件库的所有函数原型。
+  * @note    在 STM32F4 上，EXTI 外部中断线引脚映射由 SYSCFG 负责（替代 F1 的 AFIO），
+  *          调用 SYSCFG_EXTILineConfig() 前必须先使能 RCC_APB2Periph_SYSCFG 时钟。
   ******************************************************************************
   * @attention
   *
@@ -17,8 +18,8 @@
   *
   *        http://www.st.com/software_license_agreement_liberty_v2
   *
-  * Unless required by applicable law or agreed to in writing, software 
-  * distributed under the License is distributed on an "AS IS" BASIS, 
+  * Unless required by applicable law or agreed to in writing, software
+  * distributed under the License is distributed on an "AS IS" BASIS,
   * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   * See the License for the specific language governing permissions and
   * limitations under the License.
@@ -26,7 +27,7 @@
   ******************************************************************************
   */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 定义以下宏，以防止本头文件被递归包含 -------------------------------------*/
 #ifndef __STM32F4xx_SYSCFG_H
 #define __STM32F4xx_SYSCFG_H
 
@@ -34,24 +35,24 @@
  extern "C" {
 #endif
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件包含 ----------------------------------------------------------------*/
 #include "stm32f4xx.h"
 
-/** @addtogroup STM32F4xx_StdPeriph_Driver
+/** @addtogroup STM32F4xx_StdPeriph_Driver   STM32F4xx 标准外设驱动
   * @{
   */
 
-/** @addtogroup SYSCFG
+/** @addtogroup SYSCFG   SYSCFG 系统配置驱动
   * @{
-  */ 
+  */
 
-/* Exported types ------------------------------------------------------------*/
-/* Exported constants --------------------------------------------------------*/
-/** @defgroup SYSCFG_Exported_Constants 
+/* 导出类型 ------------------------------------------------------------------*/
+/* 导出常量 ------------------------------------------------------------------*/
+/** @defgroup SYSCFG_Exported_Constants   SYSCFG 导出常量
   * @{
-  */ 
+  */
 #if defined(STM32F413_423xx)
-/** @defgroup BITSTREAM_CLOCK  Bit Stream clock source selection
+/** @defgroup BITSTREAM_CLOCK   位流时钟源选择（仅 STM32F413/423）
   * @{
   */
 #define BITSTREAM_CLOCK_DFSDM2     SYSCFG_MCHDLYCR_BSCKSEL
@@ -59,17 +60,17 @@
 /**
   * @}
   */
-  
-/** @defgroup MCHDLY_CLOCK  MCHDLY Clock enable
+
+/** @defgroup MCHDLY_CLOCK   MCHDLY 时钟使能（仅 STM32F413/423）
   * @{
   */
 #define MCHDLY_CLOCK_DFSDM2       SYSCFG_MCHDLYCR_MCHDLY2EN
 #define MCHDLY_CLOCK_DFSDM1       SYSCFG_MCHDLYCR_MCHDLY1EN
 /**
   * @}
-  */  
-  
-/** @defgroup DFSDM_CLOCKIN_SOURCE   DFSDM Clock In Source Selection
+  */
+
+/** @defgroup DFSDM_CLOCKIN_SOURCE   DFSDM 输入时钟源选择（仅 STM32F413/423）
   * @{
   */
 #define DFSDM2_CKIN_PAD           (uint32_t)0x00000000
@@ -79,8 +80,8 @@
 /**
   * @}
   */
-  
-/** @defgroup DFSDM_CLOCKOUT_SOURCE   DFSDM Clock Source Selection
+
+/** @defgroup DFSDM_CLOCKOUT_SOURCE   DFSDM 输出时钟源选择（仅 STM32F413/423）
   * @{
   */
 #define DFSDM2_CKOUT_DFSDM2       (uint32_t)0x00000000
@@ -90,8 +91,8 @@
 /**
   * @}
   */
-  
-/** @defgroup DFSDM_DATAIN0_SOURCE   DFSDM Source Selection For DATAIN0
+
+/** @defgroup DFSDM_DATAIN0_SOURCE   DFSDM DATAIN0 数据源选择（仅 STM32F413/423）
   * @{
   */
 #define DATAIN0_DFSDM2_PAD        (uint32_t)0x00000000
@@ -100,9 +101,9 @@
 #define DATAIN0_DFSDM1_DATAIN1    SYSCFG_MCHDLYCR_DFSDM1D0SEL
 /**
   * @}
-  */  
-  
-/** @defgroup DFSDM_DATAIN2_SOURCE   DFSDM Source Selection For DATAIN2
+  */
+
+/** @defgroup DFSDM_DATAIN2_SOURCE   DFSDM DATAIN2 数据源选择（仅 STM32F413/423）
   * @{
   */
 #define DATAIN2_DFSDM2_PAD        (uint32_t)0x00000000
@@ -111,27 +112,27 @@
 #define DATAIN2_DFSDM1_DATAIN3    SYSCFG_MCHDLYCR_DFSDM1D2SEL
 /**
   * @}
-  */ 
- 
-/** @defgroup DFSDM_DATAIN4_SOURCE   DFSDM Source Selection For DATAIN4
+  */
+
+/** @defgroup DFSDM_DATAIN4_SOURCE   DFSDM DATAIN4 数据源选择（仅 STM32F413/423）
   * @{
   */
 #define DATAIN4_DFSDM2_PAD        (uint32_t)0x00000000
 #define DATAIN4_DFSDM2_DATAIN5    SYSCFG_MCHDLYCR_DFSDM2D4SEL
 /**
   * @}
-  */ 
-  
-/** @defgroup DFSDM_DATAIN6_SOURCE   DFSDM Source Selection For DATAIN6
+  */
+
+/** @defgroup DFSDM_DATAIN6_SOURCE   DFSDM DATAIN6 数据源选择（仅 STM32F413/423）
   * @{
   */
 #define DATAIN6_DFSDM2_PAD        (uint32_t)0x00000000
 #define DATAIN6_DFSDM2_DATAIN7    SYSCFG_MCHDLYCR_DFSDM2D6SEL
 /**
   * @}
-  */ 
+  */
 
-/** @defgroup DFSDM_CLKIN_SOURCE   DFSDM1 Source Selection For CLKIN
+/** @defgroup DFSDM_CLKIN_SOURCE   DFSDM1 CLKIN 时钟输入源选择（仅 STM32F413/423）
   * @{
   */
 #define DFSDM1_CLKIN0_TIM4OC2      (uint32_t)0x00000000
@@ -140,9 +141,9 @@
 #define DFSDM1_CLKIN3_TIM4OC1      SYSCFG_MCHDLYCR_DFSDM1CK13SEL
 /**
   * @}
-  */ 
-  
-/** @defgroup DFSDM_CLKIN_SOURCE   DFSDM2 Source Selection For CLKIN
+  */
+
+/** @defgroup DFSDM_CLKIN_SOURCE   DFSDM2 CLKIN 时钟输入源选择（仅 STM32F413/423）
   * @{
   */
 #define DFSDM2_CLKIN0_TIM3OC4      (uint32_t)0x00000000
@@ -155,12 +156,12 @@
 #define DFSDM2_CLKIN7_TIM3OC1      SYSCFG_MCHDLYCR_DFSDM2CK37SEL
 /**
   * @}
-  */      
+  */
 #endif /* STM32F413_423xx */
 
-/** @defgroup SYSCFG_EXTI_Port_Sources 
+/** @defgroup SYSCFG_EXTI_Port_Sources   EXTI 外部中断端口源（GPIOA~GPIOK）
   * @{
-  */ 
+  */
 #define EXTI_PortSourceGPIOA       ((uint8_t)0x00)
 #define EXTI_PortSourceGPIOB       ((uint8_t)0x01)
 #define EXTI_PortSourceGPIOC       ((uint8_t)0x02)
@@ -184,15 +185,15 @@
                                          ((PORTSOURCE) == EXTI_PortSourceGPIOI) || \
                                          ((PORTSOURCE) == EXTI_PortSourceGPIOJ) || \
                                          ((PORTSOURCE) == EXTI_PortSourceGPIOK))
-                                         
+
 /**
   * @}
-  */ 
+  */
 
 
-/** @defgroup SYSCFG_EXTI_Pin_Sources 
+/** @defgroup SYSCFG_EXTI_Pin_Sources   EXTI 外部中断引脚源（Pin0~Pin15）
   * @{
-  */ 
+  */
 #define EXTI_PinSource0            ((uint8_t)0x00)
 #define EXTI_PinSource1            ((uint8_t)0x01)
 #define EXTI_PinSource2            ((uint8_t)0x02)
@@ -227,28 +228,28 @@
                                        ((PINSOURCE) == EXTI_PinSource15))
 /**
   * @}
-  */ 
+  */
 
 
-/** @defgroup SYSCFG_Memory_Remap_Config 
+/** @defgroup SYSCFG_Memory_Remap_Config   存储区重映射配置
   * @{
-  */ 
+  */
 #define SYSCFG_MemoryRemap_Flash       ((uint8_t)0x00)
 #define SYSCFG_MemoryRemap_SystemFlash ((uint8_t)0x01)
 #define SYSCFG_MemoryRemap_SRAM        ((uint8_t)0x03)
 #define SYSCFG_MemoryRemap_SDRAM       ((uint8_t)0x04)
 
 #if defined (STM32F40_41xxx) || defined(STM32F412xG) || defined(STM32F413_423xx)
-#define SYSCFG_MemoryRemap_FSMC        ((uint8_t)0x02) 
+#define SYSCFG_MemoryRemap_FSMC        ((uint8_t)0x02)
 #endif /* STM32F40_41xxx || STM32F412xG || STM32F413_423xx */
 
 #if defined (STM32F427_437xx) || defined (STM32F429_439xx)
-#define SYSCFG_MemoryRemap_FMC         ((uint8_t)0x02) 
-#endif /* STM32F427_437xx ||  STM32F429_439xx */  
+#define SYSCFG_MemoryRemap_FMC         ((uint8_t)0x02)
+#endif /* STM32F427_437xx ||  STM32F429_439xx */
 
 #if defined (STM32F446xx) || defined (STM32F469_479xx)
-#define SYSCFG_MemoryRemap_ExtMEM      ((uint8_t)0x02) 
-#endif /*  STM32F446xx || STM32F469_479xx */ 
+#define SYSCFG_MemoryRemap_ExtMEM      ((uint8_t)0x02)
+#endif /*  STM32F446xx || STM32F469_479xx */
 
 #if defined (STM32F40_41xxx) || defined(STM32F412xG) || defined(STM32F413_423xx)
 #define IS_SYSCFG_MEMORY_REMAP_CONFING(REMAP) (((REMAP) == SYSCFG_MemoryRemap_Flash)       || \
@@ -288,12 +289,12 @@
 #endif /* STM32F410xx || STM32F412xG || STM32F413_423xx */
 /**
   * @}
-  */ 
+  */
 
 
-/** @defgroup SYSCFG_ETHERNET_Media_Interface 
+/** @defgroup SYSCFG_ETHERNET_Media_Interface   以太网 MAC 介质接口（MII / RMII）
   * @{
-  */ 
+  */
 #define SYSCFG_ETH_MediaInterface_MII    ((uint32_t)0x00000000)
 #define SYSCFG_ETH_MediaInterface_RMII   ((uint32_t)0x00000001)
 
@@ -301,21 +302,21 @@
                                                  ((INTERFACE) == SYSCFG_ETH_MediaInterface_RMII))
 /**
   * @}
-  */ 
+  */
 
 /**
   * @}
-  */ 
+  */
 
-/* Exported macro ------------------------------------------------------------*/
-/* Exported functions --------------------------------------------------------*/ 
- 
+/* 导出宏 --------------------------------------------------------------------*/
+/* 导出函数 ------------------------------------------------------------------*/
+
 void       SYSCFG_DeInit(void);
 void       SYSCFG_MemoryRemapConfig(uint8_t SYSCFG_MemoryRemap);
 void       SYSCFG_MemorySwappingBank(FunctionalState NewState);
 void       SYSCFG_EXTILineConfig(uint8_t EXTI_PortSourceGPIOx, uint8_t EXTI_PinSourcex);
-void       SYSCFG_ETH_MediaInterfaceConfig(uint32_t SYSCFG_ETH_MediaInterface); 
-void       SYSCFG_CompensationCellCmd(FunctionalState NewState); 
+void       SYSCFG_ETH_MediaInterfaceConfig(uint32_t SYSCFG_ETH_MediaInterface);
+void       SYSCFG_CompensationCellCmd(FunctionalState NewState);
 FlagStatus SYSCFG_GetCompensationCellStatus(void);
 #if defined(STM32F410xx) || defined(STM32F412xG) || defined(STM32F413_423xx)
 void       SYSCFG_BreakConfig(uint32_t SYSCFG_Break);
@@ -341,10 +342,10 @@ void DFSDM2_BitStreamClk_Config(uint32_t source);
 
 /**
   * @}
-  */ 
+  */
 
 /**
   * @}
-  */ 
+  */
 
 /************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/

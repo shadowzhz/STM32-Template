@@ -4,8 +4,8 @@
   * @author  MCD Application Team
   * @version V1.8.0
   * @date    04-November-2016
-  * @brief   This file contains all the functions prototypes for the I2C firmware 
-  *          library.
+  * @brief   本文件包含 I2C 固件库的所有函数原型。
+  * @note    STM32F407 的 I2C1/I2C2/I2C3 均挂载在 APB1 总线（最高 42MHz）。
   ******************************************************************************
   * @attention
   *
@@ -17,16 +17,16 @@
   *
   *        http://www.st.com/software_license_agreement_liberty_v2
   *
-  * Unless required by applicable law or agreed to in writing, software 
-  * distributed under the License is distributed on an "AS IS" BASIS, 
+  * Unless required by applicable law or agreed to in writing, software
+  * distributed under the License is distributed on an "AS IS" BASIS,
   * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
   * See the License for the specific language governing permissions and
   * limitations under the License.
   *
-  ******************************************************************************  
-  */ 
+  ******************************************************************************
+  */
 
-/* Define to prevent recursive inclusion -------------------------------------*/
+/* 定义以下宏，以防止本头文件被递归包含 -------------------------------------*/
 #ifndef __STM32F4xx_I2C_H
 #define __STM32F4xx_I2C_H
 
@@ -34,54 +34,54 @@
  extern "C" {
 #endif
 
-/* Includes ------------------------------------------------------------------*/
+/* 头文件包含 ------------------------------------------------------------------*/
 #include "stm32f4xx.h"
 
-/** @addtogroup STM32F4xx_StdPeriph_Driver
+/** @addtogroup STM32F4xx_StdPeriph_Driver   STM32F4xx 标准外设驱动
   * @{
   */
 
-/** @addtogroup I2C
+/** @addtogroup I2C   I2C 驱动模块
   * @{
   */
 
-/* Exported types ------------------------------------------------------------*/
+/* 导出类型 --------------------------------------------------------------------*/
 
-/** 
-  * @brief  I2C Init structure definition  
+/**
+  * @brief  I2C 初始化结构体定义
   */
 
 typedef struct
 {
-  uint32_t I2C_ClockSpeed;          /*!< Specifies the clock frequency.
-                                         This parameter must be set to a value lower than 400kHz */
+  uint32_t I2C_ClockSpeed;          /*!< 指定 I2C SCL 时钟频率（单位 Hz）。
+                                         该参数必须小于等于 400kHz（标准模式 <= 100kHz，快速模式 <= 400kHz）。 */
 
-  uint16_t I2C_Mode;                /*!< Specifies the I2C mode.
-                                         This parameter can be a value of @ref I2C_mode */
+  uint16_t I2C_Mode;                /*!< 指定 I2C 工作模式（标准 I2C / SMBus 设备 / SMBus 主机）。
+                                         取值参考 @ref I2C_mode */
 
-  uint16_t I2C_DutyCycle;           /*!< Specifies the I2C fast mode duty cycle.
-                                         This parameter can be a value of @ref I2C_duty_cycle_in_fast_mode */
+  uint16_t I2C_DutyCycle;           /*!< 指定 I2C 快速模式下的时钟占空比（Tlow/Thigh）。
+                                         取值参考 @ref I2C_duty_cycle_in_fast_mode */
 
-  uint16_t I2C_OwnAddress1;         /*!< Specifies the first device own address.
-                                         This parameter can be a 7-bit or 10-bit address. */
+  uint16_t I2C_OwnAddress1;         /*!< 指定本设备的第 1 个自身地址（从机模式匹配用）。
+                                         可为 7 位或 10 位地址。 */
 
-  uint16_t I2C_Ack;                 /*!< Enables or disables the acknowledgement.
-                                         This parameter can be a value of @ref I2C_acknowledgement */
+  uint16_t I2C_Ack;                 /*!< 使能或禁用硬件应答（ACK）。
+                                         取值参考 @ref I2C_acknowledgement */
 
-  uint16_t I2C_AcknowledgedAddress; /*!< Specifies if 7-bit or 10-bit address is acknowledged.
-                                         This parameter can be a value of @ref I2C_acknowledged_address */
+  uint16_t I2C_AcknowledgedAddress; /*!< 指定响应 7 位还是 10 位从机地址。
+                                         取值参考 @ref I2C_acknowledged_address */
 }I2C_InitTypeDef;
 
-/* Exported constants --------------------------------------------------------*/
+/* 导出常量 --------------------------------------------------------------------*/
 
 
-/** @defgroup I2C_Exported_Constants
+/** @defgroup I2C_Exported_Constants   I2C 导出常量
   * @{
   */
 #define IS_I2C_ALL_PERIPH(PERIPH) (((PERIPH) == I2C1) || \
                                    ((PERIPH) == I2C2) || \
                                    ((PERIPH) == I2C3))
-/** @defgroup I2C_Digital_Filter
+/** @defgroup I2C_Digital_Filter   I2C 数字滤波系数
   * @{
   */
 
@@ -91,12 +91,15 @@ typedef struct
   */
 
 
-/** @defgroup I2C_mode 
+/** @defgroup I2C_mode   I2C 工作模式
   * @{
   */
 
+/** @brief 标准 I2C 模式 */
 #define I2C_Mode_I2C                    ((uint16_t)0x0000)
-#define I2C_Mode_SMBusDevice            ((uint16_t)0x0002)  
+/** @brief SMBus 从设备模式 */
+#define I2C_Mode_SMBusDevice            ((uint16_t)0x0002)
+/** @brief SMBus 主机模式 */
 #define I2C_Mode_SMBusHost              ((uint16_t)0x000A)
 #define IS_I2C_MODE(MODE) (((MODE) == I2C_Mode_I2C) || \
                            ((MODE) == I2C_Mode_SMBusDevice) || \
@@ -105,23 +108,27 @@ typedef struct
   * @}
   */
 
-/** @defgroup I2C_duty_cycle_in_fast_mode 
+/** @defgroup I2C_duty_cycle_in_fast_mode   I2C 快速模式占空比
   * @{
   */
 
-#define I2C_DutyCycle_16_9              ((uint16_t)0x4000) /*!< I2C fast mode Tlow/Thigh = 16/9 */
-#define I2C_DutyCycle_2                 ((uint16_t)0xBFFF) /*!< I2C fast mode Tlow/Thigh = 2 */
+/** @brief I2C 快速模式占空比 Tlow/Thigh = 16/9 */
+#define I2C_DutyCycle_16_9              ((uint16_t)0x4000)
+/** @brief I2C 快速模式占空比 Tlow/Thigh = 2 */
+#define I2C_DutyCycle_2                 ((uint16_t)0xBFFF)
 #define IS_I2C_DUTY_CYCLE(CYCLE) (((CYCLE) == I2C_DutyCycle_16_9) || \
                                   ((CYCLE) == I2C_DutyCycle_2))
 /**
   * @}
-  */ 
+  */
 
-/** @defgroup I2C_acknowledgement
+/** @defgroup I2C_acknowledgement   I2C 应答（ACK）控制
   * @{
   */
 
+/** @brief 使能 ACK 应答 */
 #define I2C_Ack_Enable                  ((uint16_t)0x0400)
+/** @brief 禁用 ACK 应答（发送 NACK） */
 #define I2C_Ack_Disable                 ((uint16_t)0x0000)
 #define IS_I2C_ACK_STATE(STATE) (((STATE) == I2C_Ack_Enable) || \
                                  ((STATE) == I2C_Ack_Disable))
@@ -129,11 +136,13 @@ typedef struct
   * @}
   */
 
-/** @defgroup I2C_transfer_direction 
+/** @defgroup I2C_transfer_direction   I2C 传输方向
   * @{
   */
 
+/** @brief 主机发送方向（写） */
 #define  I2C_Direction_Transmitter      ((uint8_t)0x00)
+/** @brief 主机接收方向（读） */
 #define  I2C_Direction_Receiver         ((uint8_t)0x01)
 #define IS_I2C_DIRECTION(DIRECTION) (((DIRECTION) == I2C_Direction_Transmitter) || \
                                      ((DIRECTION) == I2C_Direction_Receiver))
@@ -141,19 +150,21 @@ typedef struct
   * @}
   */
 
-/** @defgroup I2C_acknowledged_address 
+/** @defgroup I2C_acknowledged_address   I2C 应答地址位宽
   * @{
   */
 
+/** @brief 响应 7 位地址 */
 #define I2C_AcknowledgedAddress_7bit    ((uint16_t)0x4000)
+/** @brief 响应 10 位地址 */
 #define I2C_AcknowledgedAddress_10bit   ((uint16_t)0xC000)
 #define IS_I2C_ACKNOWLEDGE_ADDRESS(ADDRESS) (((ADDRESS) == I2C_AcknowledgedAddress_7bit) || \
                                              ((ADDRESS) == I2C_AcknowledgedAddress_10bit))
 /**
   * @}
-  */ 
+  */
 
-/** @defgroup I2C_registers 
+/** @defgroup I2C_registers   I2C 寄存器偏移定义
   * @{
   */
 
@@ -179,23 +190,27 @@ typedef struct
   * @}
   */
 
-/** @defgroup I2C_NACK_position 
+/** @defgroup I2C_NACK_position   I2C NACK 位置控制
   * @{
   */
 
+/** @brief POS 位控制下一个接收字节发出 NACK（用于 2 字节接收） */
 #define I2C_NACKPosition_Next           ((uint16_t)0x0800)
+/** @brief POS 位控制当前接收字节发出 NACK */
 #define I2C_NACKPosition_Current        ((uint16_t)0xF7FF)
 #define IS_I2C_NACK_POSITION(POSITION)  (((POSITION) == I2C_NACKPosition_Next) || \
                                          ((POSITION) == I2C_NACKPosition_Current))
 /**
   * @}
-  */ 
+  */
 
-/** @defgroup I2C_SMBus_alert_pin_level 
+/** @defgroup I2C_SMBus_alert_pin_level   SMBus 报警引脚电平
   * @{
   */
 
+/** @brief 拉低 SMBA 报警引脚 */
 #define I2C_SMBusAlert_Low              ((uint16_t)0x2000)
+/** @brief 拉高 SMBA 报警引脚 */
 #define I2C_SMBusAlert_High             ((uint16_t)0xDFFF)
 #define IS_I2C_SMBUS_ALERT(ALERT) (((ALERT) == I2C_SMBusAlert_Low) || \
                                    ((ALERT) == I2C_SMBusAlert_High))
@@ -203,47 +218,66 @@ typedef struct
   * @}
   */
 
-/** @defgroup I2C_PEC_position 
+/** @defgroup I2C_PEC_position   I2C PEC 校验字节位置
   * @{
   */
 
+/** @brief PEC 位于下一个字节 */
 #define I2C_PECPosition_Next            ((uint16_t)0x0800)
+/** @brief PEC 位于当前字节 */
 #define I2C_PECPosition_Current         ((uint16_t)0xF7FF)
 #define IS_I2C_PEC_POSITION(POSITION) (((POSITION) == I2C_PECPosition_Next) || \
                                        ((POSITION) == I2C_PECPosition_Current))
 /**
   * @}
-  */ 
+  */
 
-/** @defgroup I2C_interrupts_definition 
+/** @defgroup I2C_interrupts_definition   I2C 中断使能位定义
   * @{
   */
 
+/** @brief 缓冲中断使能（TXE/RXNE） */
 #define I2C_IT_BUF                      ((uint16_t)0x0400)
+/** @brief 事件中断使能 */
 #define I2C_IT_EVT                      ((uint16_t)0x0200)
+/** @brief 错误中断使能 */
 #define I2C_IT_ERR                      ((uint16_t)0x0100)
 #define IS_I2C_CONFIG_IT(IT) ((((IT) & (uint16_t)0xF8FF) == 0x00) && ((IT) != 0x00))
 /**
   * @}
-  */ 
+  */
 
-/** @defgroup I2C_interrupts_definition 
+/** @defgroup I2C_interrupts_definition   I2C 中断标志定义
   * @{
   */
 
+/** @brief SMBus 报警中断标志 */
 #define I2C_IT_SMBALERT                 ((uint32_t)0x01008000)
+/** @brief 超时中断标志 */
 #define I2C_IT_TIMEOUT                  ((uint32_t)0x01004000)
+/** @brief PEC 校验错误中断标志 */
 #define I2C_IT_PECERR                   ((uint32_t)0x01001000)
+/** @brief 过载/下溢中断标志 */
 #define I2C_IT_OVR                      ((uint32_t)0x01000800)
+/** @brief 应答失败（NACK）中断标志 */
 #define I2C_IT_AF                       ((uint32_t)0x01000400)
+/** @brief 仲裁丢失中断标志 */
 #define I2C_IT_ARLO                     ((uint32_t)0x01000200)
+/** @brief 总线错误中断标志 */
 #define I2C_IT_BERR                     ((uint32_t)0x01000100)
+/** @brief 发送数据寄存器空中断标志 */
 #define I2C_IT_TXE                      ((uint32_t)0x06000080)
+/** @brief 接收数据寄存器非空中断标志 */
 #define I2C_IT_RXNE                     ((uint32_t)0x06000040)
+/** @brief 检测到停止条件中断标志（从模式） */
 #define I2C_IT_STOPF                    ((uint32_t)0x02000010)
+/** @brief 10 位地址头已发送中断标志（主模式） */
 #define I2C_IT_ADD10                    ((uint32_t)0x02000008)
+/** @brief 字节传输完成中断标志 */
 #define I2C_IT_BTF                      ((uint32_t)0x02000004)
+/** @brief 地址已发送/匹配中断标志 */
 #define I2C_IT_ADDR                     ((uint32_t)0x02000002)
+/** @brief 起始条件已产生中断标志（主模式） */
 #define I2C_IT_SB                       ((uint32_t)0x02000001)
 
 #define IS_I2C_CLEAR_IT(IT) ((((IT) & (uint16_t)0x20FF) == 0x00) && ((IT) != (uint16_t)0x00))
@@ -259,39 +293,60 @@ typedef struct
   * @}
   */
 
-/** @defgroup I2C_flags_definition 
+/** @defgroup I2C_flags_definition   I2C 状态标志位定义
   * @{
   */
 
-/** 
-  * @brief  SR2 register flags  
+/**
+  * @brief  SR2 寄存器标志位
   */
 
+/** @brief 双地址标志（匹配 OAR2） */
 #define I2C_FLAG_DUALF                  ((uint32_t)0x00800000)
+/** @brief SMBus 主机头地址标志 */
 #define I2C_FLAG_SMBHOST                ((uint32_t)0x00400000)
+/** @brief SMBus 默认地址标志 */
 #define I2C_FLAG_SMBDEFAULT             ((uint32_t)0x00200000)
+/** @brief 广播呼叫地址（0x00）标志 */
 #define I2C_FLAG_GENCALL                ((uint32_t)0x00100000)
+/** @brief 发送/接收状态标志（1=发送，0=接收） */
 #define I2C_FLAG_TRA                    ((uint32_t)0x00040000)
+/** @brief 总线忙标志 */
 #define I2C_FLAG_BUSY                   ((uint32_t)0x00020000)
+/** @brief 主/从模式标志（1=主模式，0=从模式） */
 #define I2C_FLAG_MSL                    ((uint32_t)0x00010000)
 
-/** 
-  * @brief  SR1 register flags  
+/**
+  * @brief  SR1 寄存器标志位
   */
 
+/** @brief SMBus 报警标志 */
 #define I2C_FLAG_SMBALERT               ((uint32_t)0x10008000)
+/** @brief 超时错误标志 */
 #define I2C_FLAG_TIMEOUT                ((uint32_t)0x10004000)
+/** @brief PEC 校验错误标志 */
 #define I2C_FLAG_PECERR                 ((uint32_t)0x10001000)
+/** @brief 过载/下溢错误标志 */
 #define I2C_FLAG_OVR                    ((uint32_t)0x10000800)
+/** @brief 应答失败（NACK）标志 */
 #define I2C_FLAG_AF                     ((uint32_t)0x10000400)
+/** @brief 仲裁丢失标志 */
 #define I2C_FLAG_ARLO                   ((uint32_t)0x10000200)
+/** @brief 总线错误标志 */
 #define I2C_FLAG_BERR                   ((uint32_t)0x10000100)
+/** @brief 发送数据寄存器空标志 */
 #define I2C_FLAG_TXE                    ((uint32_t)0x10000080)
+/** @brief 接收数据寄存器非空标志 */
 #define I2C_FLAG_RXNE                   ((uint32_t)0x10000040)
+/** @brief 检测到停止条件标志 */
 #define I2C_FLAG_STOPF                  ((uint32_t)0x10000010)
+/** @brief 10 位地址头已发送标志 */
 #define I2C_FLAG_ADD10                  ((uint32_t)0x10000008)
+/** @brief 字节传输完成标志 */
 #define I2C_FLAG_BTF                    ((uint32_t)0x10000004)
+/** @brief 地址已发送/匹配标志 */
 #define I2C_FLAG_ADDR                   ((uint32_t)0x10000002)
+/** @brief 起始条件已产生标志 */
 #define I2C_FLAG_SB                     ((uint32_t)0x10000001)
 
 #define IS_I2C_CLEAR_FLAG(FLAG) ((((FLAG) & (uint16_t)0x20FF) == 0x00) && ((FLAG) != (uint16_t)0x00))
@@ -311,50 +366,39 @@ typedef struct
   * @}
   */
 
-/** @defgroup I2C_Events 
+/** @defgroup I2C_Events   I2C 通信事件定义
   * @{
   */
 
 /**
  ===============================================================================
-               I2C Master Events (Events grouped in order of communication)
+               I2C 主机事件（按通信时序分组）
  ===============================================================================
  */
 
-/** 
-  * @brief  Communication start
-  * 
-  * After sending the START condition (I2C_GenerateSTART() function) the master 
-  * has to wait for this event. It means that the Start condition has been correctly 
-  * released on the I2C bus (the bus is free, no other devices is communicating).
-  * 
+/**
+  * @brief  通信起始（EV5）
+  *
+  * 发送 START 起始条件（调用 I2C_GenerateSTART()）后，主机必须等待该事件。
+  * 该事件表示起始条件已正确释放到 I2C 总线上（总线空闲，无其他设备占用）。
   */
 /* --EV5 */
 #define  I2C_EVENT_MASTER_MODE_SELECT                      ((uint32_t)0x00030001)  /* BUSY, MSL and SB flag */
 
-/** 
-  * @brief  Address Acknowledge
-  * 
-  * After checking on EV5 (start condition correctly released on the bus), the 
-  * master sends the address of the slave(s) with which it will communicate 
-  * (I2C_Send7bitAddress() function, it also determines the direction of the communication: 
-  * Master transmitter or Receiver). Then the master has to wait that a slave acknowledges 
-  * his address. If an acknowledge is sent on the bus, one of the following events will 
-  * be set:
-  * 
-  *  1) In case of Master Receiver (7-bit addressing): the I2C_EVENT_MASTER_RECEIVER_MODE_SELECTED 
-  *     event is set.
-  *  
-  *  2) In case of Master Transmitter (7-bit addressing): the I2C_EVENT_MASTER_TRANSMITTER_MODE_SELECTED 
-  *     is set
-  *  
-  *  3) In case of 10-Bit addressing mode, the master (just after generating the START 
-  *  and checking on EV5) has to send the header of 10-bit addressing mode (I2C_SendData() 
-  *  function). Then master should wait on EV9. It means that the 10-bit addressing 
-  *  header has been correctly sent on the bus. Then master should send the second part of 
-  *  the 10-bit address (LSB) using the function I2C_Send7bitAddress(). Then master 
-  *  should wait for event EV6. 
-  *     
+/**
+  * @brief  地址应答（EV6 / EV9）
+  *
+  * 检测到 EV5（起始条件已释放）后，主机发送目标从机地址
+  * （调用 I2C_Send7bitAddress()，同时决定通信方向：主发或主收），
+  * 然后等待从机应答。若总线收到 ACK，将置位以下事件之一：
+  *
+  *  1) 主机接收模式（7 位地址）：置位 I2C_EVENT_MASTER_RECEIVER_MODE_SELECTED。
+  *
+  *  2) 主机发送模式（7 位地址）：置位 I2C_EVENT_MASTER_TRANSMITTER_MODE_SELECTED。
+  *
+  *  3) 10 位地址模式：主机在检测到 EV5 后先发送 10 位地址头（I2C_SendData()），
+  *     然后等待 EV9（表示 10 位地址头已正确发送）；随后发送低 8 位地址
+  *     （I2C_Send7bitAddress()），并等待 EV6。
   */
 
 /* --EV6 */
@@ -363,40 +407,29 @@ typedef struct
 /* --EV9 */
 #define  I2C_EVENT_MASTER_MODE_ADDRESS10                   ((uint32_t)0x00030008)  /* BUSY, MSL and ADD10 flags */
 
-/** 
-  * @brief Communication events
-  * 
-  * If a communication is established (START condition generated and slave address 
-  * acknowledged) then the master has to check on one of the following events for 
-  * communication procedures:
-  *  
-  * 1) Master Receiver mode: The master has to wait on the event EV7 then to read 
-  *    the data received from the slave (I2C_ReceiveData() function).
-  * 
-  * 2) Master Transmitter mode: The master has to send data (I2C_SendData() 
-  *    function) then to wait on event EV8 or EV8_2.
-  *    These two events are similar: 
-  *     - EV8 means that the data has been written in the data register and is 
-  *       being shifted out.
-  *     - EV8_2 means that the data has been physically shifted out and output 
-  *       on the bus.
-  *     In most cases, using EV8 is sufficient for the application.
-  *     Using EV8_2 leads to a slower communication but ensure more reliable test.
-  *     EV8_2 is also more suitable than EV8 for testing on the last data transmission 
-  *     (before Stop condition generation).
-  *     
-  *  @note In case the  user software does not guarantee that this event EV7 is 
-  *        managed before the current byte end of transfer, then user may check on EV7 
-  *        and BTF flag at the same time (ie. (I2C_EVENT_MASTER_BYTE_RECEIVED | I2C_FLAG_BTF)).
-  *        In this case the communication may be slower.
-  * 
+/**
+  * @brief 通信数据收发事件（EV7 / EV8 / EV8_2）
+  *
+  * 通信建立（START 已发出且从机地址已应答）后，主机需按模式检查以下事件：
+  *
+  * 1) 主机接收模式：等待 EV7 事件，再读取从机发来的数据（I2C_ReceiveData()）。
+  *
+  * 2) 主机发送模式：发送数据（I2C_SendData()）后等待 EV8 或 EV8_2 事件。
+  *    二者含义相近：
+  *     - EV8   表示数据已写入 DR 寄存器，正在移位发送中；
+  *     - EV8_2 表示数据已物理移位完毕并输出到总线上（BTF 置位）。
+  *    多数场景使用 EV8 即可；在发送最后一个字节并准备产生 STOP 条件前，
+  *    使用 EV8_2 更可靠（但速度略慢）。
+  *
+  *  @note 若软件无法保证在当前字节传输完成前及时处理 EV7，可同时检查
+  *        EV7 和 BTF 标志（即 I2C_EVENT_MASTER_BYTE_RECEIVED | I2C_FLAG_BTF）。
   */
 
-/* Master RECEIVER mode -----------------------------*/ 
+/* 主机接收模式 -------------------------------------*/
 /* --EV7 */
 #define  I2C_EVENT_MASTER_BYTE_RECEIVED                    ((uint32_t)0x00030040)  /* BUSY, MSL and RXNE flags */
 
-/* Master TRANSMITTER mode --------------------------*/
+/* 主机发送模式 -------------------------------------*/
 /* --EV8 */
 #define I2C_EVENT_MASTER_BYTE_TRANSMITTING                 ((uint32_t)0x00070080) /* TRA, BUSY, MSL, TXE flags */
 /* --EV8_2 */
@@ -405,82 +438,67 @@ typedef struct
 
 /**
  ===============================================================================
-               I2C Slave Events (Events grouped in order of communication)
+               I2C 从机事件（按通信时序分组）
  ===============================================================================
  */
 
 
-/** 
-  * @brief  Communication start events
-  * 
-  * Wait on one of these events at the start of the communication. It means that 
-  * the I2C peripheral detected a Start condition on the bus (generated by master 
-  * device) followed by the peripheral address. The peripheral generates an ACK 
-  * condition on the bus (if the acknowledge feature is enabled through function 
-  * I2C_AcknowledgeConfig()) and the events listed above are set :
-  *  
-  * 1) In normal case (only one address managed by the slave), when the address 
-  *   sent by the master matches the own address of the peripheral (configured by 
-  *   I2C_OwnAddress1 field) the I2C_EVENT_SLAVE_XXX_ADDRESS_MATCHED event is set 
-  *   (where XXX could be TRANSMITTER or RECEIVER).
-  *    
-  * 2) In case the address sent by the master matches the second address of the 
-  *   peripheral (configured by the function I2C_OwnAddress2Config() and enabled 
-  *   by the function I2C_DualAddressCmd()) the events I2C_EVENT_SLAVE_XXX_SECONDADDRESS_MATCHED 
-  *   (where XXX could be TRANSMITTER or RECEIVER) are set.
-  *   
-  * 3) In case the address sent by the master is General Call (address 0x00) and 
-  *   if the General Call is enabled for the peripheral (using function I2C_GeneralCallCmd()) 
-  *   the following event is set I2C_EVENT_SLAVE_GENERALCALLADDRESS_MATCHED.   
-  * 
+/**
+  * @brief  从机通信起始事件（EV1）
+  *
+  * 在从机通信开始时等待下列事件之一，表示检测到主机发出的 START 条件
+  * 且地址与本设备匹配（若通过 I2C_AcknowledgeConfig() 使能了 ACK，硬件自动应答）：
+  *
+  * 1) 单地址模式：主机地址匹配 I2C_OwnAddress1 时，置位
+  *    I2C_EVENT_SLAVE_XXX_ADDRESS_MATCHED（XXX 为 TRANSMITTER 或 RECEIVER）。
+  *
+  * 2) 双地址模式：主机地址匹配第 2 地址（I2C_OwnAddress2Config() 配置并由
+  *    I2C_DualAddressCmd() 使能）时，置位
+  *    I2C_EVENT_SLAVE_XXX_SECONDADDRESS_MATCHED。
+  *
+  * 3) 广播呼叫模式：主机发送 0x00 且通过 I2C_GeneralCallCmd() 使能广播呼叫时，
+  *    置位 I2C_EVENT_SLAVE_GENERALCALLADDRESS_MATCHED。
   */
 
-/* --EV1  (all the events below are variants of EV1) */   
-/* 1) Case of One Single Address managed by the slave */
+/* --EV1（以下所有事件均为 EV1 的变体） */
+/* 1) 从机单地址模式 */
 #define  I2C_EVENT_SLAVE_RECEIVER_ADDRESS_MATCHED          ((uint32_t)0x00020002) /* BUSY and ADDR flags */
 #define  I2C_EVENT_SLAVE_TRANSMITTER_ADDRESS_MATCHED       ((uint32_t)0x00060082) /* TRA, BUSY, TXE and ADDR flags */
 
-/* 2) Case of Dual address managed by the slave */
+/* 2) 从机双地址模式 */
 #define  I2C_EVENT_SLAVE_RECEIVER_SECONDADDRESS_MATCHED    ((uint32_t)0x00820000)  /* DUALF and BUSY flags */
 #define  I2C_EVENT_SLAVE_TRANSMITTER_SECONDADDRESS_MATCHED ((uint32_t)0x00860080)  /* DUALF, TRA, BUSY and TXE flags */
 
-/* 3) Case of General Call enabled for the slave */
+/* 3) 从机广播呼叫模式 */
 #define  I2C_EVENT_SLAVE_GENERALCALLADDRESS_MATCHED        ((uint32_t)0x00120000)  /* GENCALL and BUSY flags */
 
-/** 
-  * @brief  Communication events
-  * 
-  * Wait on one of these events when EV1 has already been checked and: 
-  * 
-  * - Slave RECEIVER mode:
-  *     - EV2: When the application is expecting a data byte to be received. 
-  *     - EV4: When the application is expecting the end of the communication: master 
-  *       sends a stop condition and data transmission is stopped.
-  *    
-  * - Slave Transmitter mode:
-  *    - EV3: When a byte has been transmitted by the slave and the application is expecting 
-  *      the end of the byte transmission. The two events I2C_EVENT_SLAVE_BYTE_TRANSMITTED and
-  *      I2C_EVENT_SLAVE_BYTE_TRANSMITTING are similar. The second one can optionally be 
-  *      used when the user software doesn't guarantee the EV3 is managed before the
-  *      current byte end of transfer.
-  *    - EV3_2: When the master sends a NACK in order to tell slave that data transmission 
-  *      shall end (before sending the STOP condition). In this case slave has to stop sending 
-  *      data bytes and expect a Stop condition on the bus.
-  *      
-  *  @note In case the  user software does not guarantee that the event EV2 is 
-  *        managed before the current byte end of transfer, then user may check on EV2 
-  *        and BTF flag at the same time (ie. (I2C_EVENT_SLAVE_BYTE_RECEIVED | I2C_FLAG_BTF)).
-  *        In this case the communication may be slower.
+/**
+  * @brief  从机通信数据事件（EV2 / EV3 / EV3_2 / EV4）
   *
+  * 确认 EV1 后，等待以下事件：
+  *
+  * - 从机接收模式：
+  *     - EV2：预期接收到一个数据字节（RXNE）。
+  *     - EV4：预期通信结束，主机发出 STOP 条件。
+  *
+  * - 从机发送模式：
+  *     - EV3：从机已发出一个字节，等待传输完成。
+  *       I2C_EVENT_SLAVE_BYTE_TRANSMITTED 与 I2C_EVENT_SLAVE_BYTE_TRANSMITTING 类似，
+  *       后者可在软件无法确保在字节结束前响应 EV3 时选用。
+  *     - EV3_2：主机返回 NACK 以通知从机结束发送（在 STOP 条件之前），
+  *       此时从机应停止发送并等待 STOP 条件。
+  *
+  *  @note 若软件无法保证在字节传输完成前及时处理 EV2，可同时检查
+  *        EV2 和 BTF 标志（即 I2C_EVENT_SLAVE_BYTE_RECEIVED | I2C_FLAG_BTF）。
   */
 
-/* Slave RECEIVER mode --------------------------*/ 
+/* 从机接收模式 -------------------------------------*/
 /* --EV2 */
 #define  I2C_EVENT_SLAVE_BYTE_RECEIVED                     ((uint32_t)0x00020040)  /* BUSY and RXNE flags */
-/* --EV4  */
+/* --EV4 */
 #define  I2C_EVENT_SLAVE_STOP_DETECTED                     ((uint32_t)0x00000010)  /* STOPF flag */
 
-/* Slave TRANSMITTER mode -----------------------*/
+/* 从机发送模式 -------------------------------------*/
 /* --EV3 */
 #define  I2C_EVENT_SLAVE_BYTE_TRANSMITTED                  ((uint32_t)0x00060084)  /* TRA, BUSY, TXE and BTF flags */
 #define  I2C_EVENT_SLAVE_BYTE_TRANSMITTING                 ((uint32_t)0x00060080)  /* TRA, BUSY and TXE flags */
@@ -489,7 +507,7 @@ typedef struct
 
 /*
  ===============================================================================
-                          End of Events Description
+                          事件说明结束
  ===============================================================================
  */
 
@@ -517,7 +535,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup I2C_own_address1 
+/** @defgroup I2C_own_address1   I2C 自身地址 1 范围校验
   * @{
   */
 
@@ -526,7 +544,7 @@ typedef struct
   * @}
   */
 
-/** @defgroup I2C_clock_speed 
+/** @defgroup I2C_clock_speed   I2C 时钟速率范围校验
   * @{
   */
 
@@ -539,13 +557,13 @@ typedef struct
   * @}
   */
 
-/* Exported macro ------------------------------------------------------------*/
-/* Exported functions --------------------------------------------------------*/ 
+/* 导出宏 ----------------------------------------------------------------------*/
+/* 导出函数 --------------------------------------------------------------------*/
 
-/*  Function used to set the I2C configuration to the default reset state *****/
+/* 将 I2C 配置恢复为默认复位状态的函数 ***************************************/
 void I2C_DeInit(I2C_TypeDef* I2Cx);
 
-/* Initialization and Configuration functions *********************************/
+/* 初始化与配置函数 ***********************************************************/
 void I2C_Init(I2C_TypeDef* I2Cx, I2C_InitTypeDef* I2C_InitStruct);
 void I2C_StructInit(I2C_InitTypeDef* I2C_InitStruct);
 void I2C_Cmd(I2C_TypeDef* I2Cx, FunctionalState NewState);
@@ -565,124 +583,80 @@ void I2C_NACKPositionConfig(I2C_TypeDef* I2Cx, uint16_t I2C_NACKPosition);
 void I2C_SMBusAlertConfig(I2C_TypeDef* I2Cx, uint16_t I2C_SMBusAlert);
 void I2C_ARPCmd(I2C_TypeDef* I2Cx, FunctionalState NewState);
 
-/* Data transfers functions ***************************************************/ 
+/* 数据收发函数 ***************************************************************/
 void I2C_SendData(I2C_TypeDef* I2Cx, uint8_t Data);
 uint8_t I2C_ReceiveData(I2C_TypeDef* I2Cx);
 
-/* PEC management functions ***************************************************/ 
+/* PEC 校验管理函数 ***********************************************************/
 void I2C_TransmitPEC(I2C_TypeDef* I2Cx, FunctionalState NewState);
 void I2C_PECPositionConfig(I2C_TypeDef* I2Cx, uint16_t I2C_PECPosition);
 void I2C_CalculatePEC(I2C_TypeDef* I2Cx, FunctionalState NewState);
 uint8_t I2C_GetPEC(I2C_TypeDef* I2Cx);
 
-/* DMA transfers management functions *****************************************/
+/* DMA 传输管理函数 ***********************************************************/
 void I2C_DMACmd(I2C_TypeDef* I2Cx, FunctionalState NewState);
 void I2C_DMALastTransferCmd(I2C_TypeDef* I2Cx, FunctionalState NewState);
 
-/* Interrupts, events and flags management functions **************************/
+/* 中断、事件与标志位管理函数 *************************************************/
 uint16_t I2C_ReadRegister(I2C_TypeDef* I2Cx, uint8_t I2C_Register);
 void I2C_ITConfig(I2C_TypeDef* I2Cx, uint16_t I2C_IT, FunctionalState NewState);
 
-/* 
+/*
  ===============================================================================
-                          I2C State Monitoring Functions
+                          I2C 状态监测函数说明
  ===============================================================================
-  This I2C driver provides three different ways for I2C state monitoring
-  depending on the application requirements and constraints:
-         
-   
-     1. Basic state monitoring (Using I2C_CheckEvent() function)
+  本 I2C 驱动提供三种不同粒度的状态监测方式，按应用需求选用：
+
+     1. 基础状态监测（使用 I2C_CheckEvent()）
      -----------------------------------------------------------
-        It compares the status registers (SR1 and SR2) content to a given event
-        (can be the combination of one or more flags).
-        It returns SUCCESS if the current status includes the given flags 
-        and returns ERROR if one or more flags are missing in the current status.
+        将当前 SR1/SR2 状态寄存器组合值与指定事件比较。
+        若当前状态包含指定事件的全部标志位则返回 SUCCESS，否则返回 ERROR。
 
-          - When to use
-             - This function is suitable for most applications as well as for startup 
-               activity since the events are fully described in the product reference 
-               manual (RM0090).
-             - It is also suitable for users who need to define their own events.
+          - 适用场景：大多数应用及入门开发（与参考手册 RM0090 事件描述一致），
+            也支持自定义事件组合值。
+          - 局限性：若在等待某事件的同时发生错误标志置位，I2C_CheckEvent()
+            仍可能返回 SUCCESS，建议配合错误中断（I2C_IT_ERR）及时处理异常。
 
-          - Limitations
-             - If an error occurs (ie. error flags are set besides to the monitored 
-               flags), the I2C_CheckEvent() function may return SUCCESS despite 
-               the communication hold or corrupted real state. 
-               In this case, it is advised to use error interrupts to monitor 
-               the error events and handle them in the interrupt IRQ handler.
-         
-     Note 
-         For error management, it is advised to use the following functions:
-           - I2C_ITConfig() to configure and enable the error interrupts (I2C_IT_ERR).
-           - I2Cx_ER_IRQHandler() which is called when the error interrupt occurs.
-             Where x is the peripheral instance (I2C1, I2C2 ...)
-           - I2C_GetFlagStatus() or I2C_GetITStatus()  to be called into the 
-             I2Cx_ER_IRQHandler() function in order to determine which error occurred.
-           - I2C_ClearFlag() or I2C_ClearITPendingBit() and/or I2C_SoftwareResetCmd() 
-             and/or I2C_GenerateStop() in order to clear the error flag and source 
-             and return to correct  communication status.
-             
- 
-     2. Advanced state monitoring (Using the function I2C_GetLastEvent())
-     -------------------------------------------------------------------- 
-        Using the function I2C_GetLastEvent() which returns the image of both status 
-        registers in a single word (uint32_t) (Status Register 2 value is shifted left 
-        by 16 bits and concatenated to Status Register 1).
+     提示（错误管理推荐流程）：
+       - 调用 I2C_ITConfig() 使能错误中断（I2C_IT_ERR）；
+       - 在 I2Cx_ER_IRQHandler() 中调用 I2C_GetFlagStatus() 或 I2C_GetITStatus()
+         定位具体错误源；
+       - 调用 I2C_ClearFlag() / I2C_ClearITPendingBit()，必要时配合
+         I2C_SoftwareResetCmd() 或 I2C_GenerateSTOP() 恢复总线。
 
-          - When to use
-             - This function is suitable for the same applications above but it 
-               allows to overcome the mentioned limitation of I2C_GetFlagStatus() 
-               function.
-             - The returned value could be compared to events already defined in 
-               this file or to custom values defined by user.
-               This function is suitable when multiple flags are monitored at the 
-               same time.
-             - At the opposite of I2C_CheckEvent() function, this function allows 
-               user to choose when an event is accepted (when all events flags are 
-               set and no other flags are set or just when the needed flags are set 
-               like I2C_CheckEvent() function.
+     2. 高级状态监测（使用 I2C_GetLastEvent()）
+     --------------------------------------------------------------------
+        将 SR2 左移 16 位后与 SR1 拼接成一个 uint32_t 状态字返回，
+        可一次性检查多个标志位并严格判断是否存在多余错误标志。
 
-          - Limitations
-             - User may need to define his own events.
-             - Same remark concerning the error management is applicable for this 
-               function if user decides to check only regular communication flags 
-               (and ignores error flags).
-      
- 
-     3. Flag-based state monitoring (Using the function I2C_GetFlagStatus())
+          - 适用场景：需要同时检测多个标志位且希望避免 I2C_CheckEvent()
+            忽略其他置位标志的场合。
+          - 局限性：若仅比对常规事件位而忽略错误位，仍需独立管理错误标志。
+
+     3. 单标志位监测（使用 I2C_GetFlagStatus()）
      -----------------------------------------------------------------------
-     
-      Using the function I2C_GetFlagStatus() which simply returns the status of 
-      one single flag (ie. I2C_FLAG_RXNE ...). 
+        仅返回单个标志位的状态（例如 I2C_FLAG_RXNE）。
 
-          - When to use
-             - This function could be used for specific applications or in debug 
-               phase.
-             - It is suitable when only one flag checking is needed (most I2C 
-               events are monitored through multiple flags).
-          - Limitations: 
-             - When calling this function, the Status register is accessed. 
-               Some flags are cleared when the status register is accessed. 
-               So checking the status of one Flag, may clear other ones.
-             - Function may need to be called twice or more in order to monitor 
-               one single event.           
+          - 适用场景：特定逻辑或调试阶段仅需判断单个标志位。
+          - 局限性：部分状态寄存器读取操作会顺带清除其他标志位，
+            且监测复合事件时可能需要多次调用。
  */
 
 /*
  ===============================================================================
-                          1. Basic state monitoring
+                          1. 基础状态监测
  ===============================================================================
  */
 ErrorStatus I2C_CheckEvent(I2C_TypeDef* I2Cx, uint32_t I2C_EVENT);
 /*
  ===============================================================================
-                          2. Advanced state monitoring
+                          2. 高级状态监测
  ===============================================================================
  */
 uint32_t I2C_GetLastEvent(I2C_TypeDef* I2Cx);
 /*
  ===============================================================================
-                          3. Flag-based state monitoring
+                          3. 单标志位监测
  ===============================================================================
  */
 FlagStatus I2C_GetFlagStatus(I2C_TypeDef* I2Cx, uint32_t I2C_FLAG);
@@ -700,10 +674,10 @@ void I2C_ClearITPendingBit(I2C_TypeDef* I2Cx, uint32_t I2C_IT);
 
 /**
   * @}
-  */ 
+  */
 
 /**
   * @}
-  */ 
+  */
 
 /************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/
