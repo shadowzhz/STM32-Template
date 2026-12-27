@@ -35,7 +35,7 @@ BUILD_DIR = build
 OBJ_DIR = $(BUILD_DIR)/obj
 
 # 规格文件：优先使用 Newlib-nano + nosys；若在移除 newlib 的现代 Linux (Ubuntu 24.10+) 下则自动切换为 picolibc
-SPECS ?= $(shell $(CC) --specs=nano.specs -E -x c - < /dev/null > /dev/null 2>&1 && echo "--specs=nano.specs --specs=nosys.specs" || echo "--specs=picolibc.specs")
+SPECS ?= $(if $(filter-out nano.specs,$(strip $(shell $(CC) $(MCU) -print-file-name=nano.specs))),--specs=nano.specs --specs=nosys.specs,--specs=picolibc.specs)
 
 LDFLAGS = $(MCU) \
           -TSTM32F103VET6.ld \
@@ -80,6 +80,8 @@ OBJ += $(patsubst %.s,$(OBJ_DIR)/%.o,$(ASRC))
 
 
 
+OBJ_DIRS := $(sort $(patsubst %/,%,$(BUILD_DIR) $(OBJ_DIR) $(dir $(OBJ))))
+
 # ============================================================
 # 默认只生成 HEX
 # ============================================================
@@ -94,8 +96,7 @@ all: $(BUILD_DIR)/$(TARGET).hex
 # ELF
 # ============================================================
 
-$(BUILD_DIR)/$(TARGET).elf: $(OBJ)
-	@mkdir -p $(dir $@)
+$(BUILD_DIR)/$(TARGET).elf: $(OBJ) | $(BUILD_DIR)
 	$(call stm32_step,LINK,$@,36)
 	$(call stm32_link,$(OBJ))
 	$(stm32_check_size)
@@ -104,10 +105,7 @@ $(BUILD_DIR)/$(TARGET).elf: $(OBJ)
 # C编译
 # ============================================================
 
-$(OBJ_DIR)/%.o: %.c
-
-	@mkdir -p $(dir $@)
-
+$(OBJ_DIR)/%.o: %.c | $(OBJ_DIRS)
 	$(call stm32_compile_step,CC)
 	$(stm32_quiet)$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
 
@@ -117,12 +115,21 @@ $(OBJ_DIR)/%.o: %.c
 # 汇编
 # ============================================================
 
-$(OBJ_DIR)/%.o: %.s
-
-	@mkdir -p $(dir $@)
-
+$(OBJ_DIR)/%.o: %.s | $(OBJ_DIRS)
 	$(call stm32_compile_step,AS)
 	$(stm32_quiet)$(CC) $(CFLAGS) -c $< -o $@
+
+
+
+# ============================================================
+# 目录创建（先建 build 与 build/obj，再建子目录，避免并发竞态）
+# ============================================================
+
+$(OBJ_DIR): | $(BUILD_DIR)
+$(filter-out $(BUILD_DIR) $(OBJ_DIR),$(OBJ_DIRS)): | $(OBJ_DIR)
+
+$(OBJ_DIRS):
+	$(call stm32_mkdir,$@)
 
 
 
@@ -156,10 +163,7 @@ $(BUILD_DIR)/$(TARGET).bin: $(BUILD_DIR)/$(TARGET).elf
 # ============================================================
 
 flash: $(BUILD_DIR)/$(TARGET).elf
-	openocd \
-		-f interface/stlink.cfg \
-		-f target/stm32f1x.cfg \
-		-c "program $(BUILD_DIR)/$(TARGET).elf verify reset exit"
+	openocd -f interface/stlink.cfg -f target/stm32f1x.cfg -c "program $(BUILD_DIR)/$(TARGET).elf verify reset exit"
 
 
 

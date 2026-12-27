@@ -36,7 +36,7 @@ STM32-Template/
 - 📦 **零配置开箱即用**：全套驱动源码（HAL+LL / SPL / CMSIS）已完整内嵌在仓库内，克隆后无需手动下载配置芯片支持包（DFP）。
 - 🔍 **源码动态自发现**：在 `User/`、`Hardware/`、`Drivers/` 里新建的 `.c/.h` 源码文件无需手动修改 Makefile，自动解析加入编译列表。
 - 📊 **精准资源构建报告**：每次链接自动统计并打印 Flash/RAM 实际占用与超限预警，超额直接报错拦截。
-- 💻 **现代编辑器就绪**：两个模板均随附标准 VSCode 配置（包含 C/C++ 语法补全、智能跳转与构建烧录快捷 Task）。
+- 💻 **现代编辑器就绪**：全部 6 套模板均随附 `clangd` 编译数据库（`compile_commands.json`），支持主流编辑器的 C/C++ 语法补全与智能跳转。
 
 ---
 
@@ -105,24 +105,21 @@ sudo udevadm control --reload-rules && sudo udevadm trigger
 brew install arm-none-eabi-gcc make openocd
 ```
 
-### 🪟 Windows (原生 PowerShell，无需进入 MSYS2 终端)
+### 🪟 Windows (`cmd.exe` / PowerShell)
 
-1. **安装 MSYS2**：前往 [清华镜像 MSYS2 目录](https://mirrors.tuna.tsinghua.edu.cn/msys2/distrib/x86_64/) 下载日期最新的 `msys2-x86_64-*.exe` 安装（建议保持默认路径 `C:\msys64`）。
-2. **安装 make 与 openocd**（以管理员或普通 PowerShell 运行，换清华源加速）：
-   ```powershell
-   C:\msys64\usr\bin\bash -lc "sed -i 's#https://mirror.msys2.org#https://mirrors.tuna.tsinghua.edu.cn/msys2#g' /etc/pacman.d/mirrorlist.* && pacman -Syu --noconfirm && pacman -S --noconfirm make mingw-w64-x86_64-openocd"
-   ```
-3. **注入环境变量**：
-   ```powershell
-   [Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path","User") + ";C:\msys64\usr\bin;C:\msys64\mingw64\bin", "User")
-   ```
-4. **安装 Arm GNU Toolchain**：
+1. **安装 Arm GNU Toolchain (`arm-none-eabi-gcc`)**：
    - 前往 [清华镜像 arm-gnu-toolchain 目录](https://mirrors.tuna.tsinghua.edu.cn/arm-gnu-toolchain/)，下载最新版 `arm-gnu-toolchain-*-mingw-w64-i686-arm-none-eabi.exe` 安装包（**切勿选 aarch64 或 zip 压缩包**），安装时务必勾选 **Add to PATH**。
-5. **烧录器驱动配置**：
+2. **安装 GNU Make 4.0+ (`make`)**：
+   - 直接使用任意原生 Windows 版 GNU Make 4.0+（确保 `make.exe` 位于 `PATH` 中；`4.0+` 用于通过 `$(file ...)` 生成链接响应文件，避免超长命令行）。
+3. **安装 OpenOCD (`openocd`)**：
+   - 下载 Windows 版 OpenOCD 发行包并将 `bin/` 目录加入 `PATH`（如需用 MSYS2 作为包源，仅安装 `mingw-w64-x86_64-openocd` 即可）。
+4. **烧录器驱动配置**：
    - **官方 ST-Link**：安装官方驱动（官网搜索 `STSW-LINK009`）。
-   - **淘宝铝壳 / 兼容型 ST-Link V2**：若 OpenOCD 报找不到设备，下载 [Zadig](https://zadig.akeo.ie/) 将 ST-Link 驱动直接一键切换为 **WinUSB** 即可。
+   - **淘宝铝壳 / 兼容型 ST-Link V2**：若 OpenOCD 报找不到设备，下载 [Zadig](https://zadig.akeo.ie/) 将 ST-Link 驱动切换为 **WinUSB**。
 
-> **终端就绪验证**：新打开终端执行 `arm-none-eabi-gcc --version`、`make --version`、`openocd --version`，均能正常打印版本号即代表环境就绪。
+> **终端就绪验证**：新打开终端执行 `arm-none-eabi-gcc --version`、`make --version`、`openocd --version`，均能正常打印版本号即代表环境就绪（原生 Windows `cmd.exe` + PowerShell 5.1 分支尚未在纯 Windows 实机全量验证，如遇问题欢迎反馈）。
+>
+> **补全索引提示**：仓库内提交的 `compile_commands.json` 包含 Linux 路径，在 Windows 或更换目录后如 Zed/`clangd` 补全报错，重新生成 `compile_commands.json` 即可。
 
 ---
 
@@ -165,4 +162,4 @@ brew install arm-none-eabi-gcc make openocd
 ## 📄 许可证与开源协议 (License)
 
 - `Libraries/` 目录内的 ST 官方驱动库（HAL/LL、CMSIS、StdPeriph）版权归 **STMicroelectronics** 所有，遵照 BSD-3-Clause 等官方许可证分发，详见各子目录内的许可文件。
-- 本仓库所提供的 Makefile 自动化工程模板、VSCode 规则与封装配置代码遵循开放使用原则，欢迎自由用于学习、竞赛与商业嵌入式工程中。
+- 本仓库所提供的 Makefile 自动化工程模板与封装代码遵循开放使用原则，欢迎自由用于学习、竞赛与商业嵌入式工程中。

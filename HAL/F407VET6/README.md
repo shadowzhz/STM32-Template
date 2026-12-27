@@ -26,8 +26,7 @@ F407VET6/
 ├── Libraries/     STM32 HAL+LL 驱动、CMSIS —— 不要改动
 ├── Makefile       自动搜索 User/Drivers/Hardware 下所有源码, 新增文件无需改动
 ├── STM32F407VET6.ld
-├── compile_commands.json  clangd 编译数据库
-└── .zed/                  Zed 构建/烧录任务
+└── compile_commands.json  clangd 编译数据库
 ```
 
 ## 启用新外设

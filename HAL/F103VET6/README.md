@@ -5,34 +5,9 @@
 
 ## 环境要求
 
-**Linux / macOS**:
+环境搭建（Ubuntu / macOS / Windows）见仓库根目录 [README.md](../../README.md)。
 
-```bash
-sudo apt update && sudo apt install -y gcc-arm-none-eabi make openocd libnewlib-arm-none-eabi 2>/dev/null || sudo apt install -y gcc-arm-none-eabi make openocd   # Debian/Ubuntu, macOS 用 brew
-```
-
-**Windows（原生，全程 PowerShell，不需要打开 MSYS2 终端）**:
-
-1. 安装 MSYS2: 去 [清华镜像 MSYS2 目录](https://mirrors.tuna.tsinghua.edu.cn/msys2/distrib/x86_64/) 下载最新的 `msys2-x86_64-*.exe` 双击安装, 路径保持默认 `C:\msys64`
-2. PowerShell 换清华源并装 make 和 openocd（若因运行时自更新中断, 再执行一遍）:
-
-   ```powershell
-   C:\msys64\usr\bin\bash -lc "sed -i 's#https://mirror.msys2.org#https://mirrors.tuna.tsinghua.edu.cn/msys2#g' /etc/pacman.d/mirrorlist.* && pacman -Syu --noconfirm && pacman -S --noconfirm make mingw-w64-x86_64-openocd"
-   ```
-
-3. 把工具加入用户 PATH, 重开终端生效:
-
-   ```powershell
-   [Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path","User") + ";C:\msys64\usr\bin;C:\msys64\mingw64\bin", "User")
-   ```
-
-4. 安装 Arm GNU Toolchain: 去 [清华镜像 arm-gnu-toolchain 目录](https://mirrors.tuna.tsinghua.edu.cn/arm-gnu-toolchain/) 进最新版本文件夹, 下载 `arm-gnu-toolchain-*-mingw-w64-i686-arm-none-eabi.exe`, 安装时勾选 *Add to PATH*
-5. 安装 ST-Link 驱动 STSW-LINK009（st.com 下载）, 使用 Zed 打开工程即可
-
-> 注意: make 必须用 MSYS2 提供的版本（含 POSIX shell, Makefile 配方需要 awk/rm 等）,
-> 不要用 scoop/choco 装的原生 make.exe（不带 shell, 编译会失败）。
-
-注意: Zed 通过 `compile_commands.json` + `clangd` 提供代码补全与跳转（`.clangd` 可按需配置过滤误报）；若更换芯片或新增目录后补全异常，重新生成 `compile_commands.json` 即可。
+注意: Zed 通过 `compile_commands.json` + `clangd` 提供代码补全与跳转（`.clangd` 可按需配置过滤误报）；若在 Windows 使用、更换芯片或新增目录后补全异常，重新生成 `compile_commands.json` 即可。
 
 ## 使用
 
@@ -56,8 +31,7 @@ F103VET6/
 ├── Libraries/     STM32 HAL+LL 驱动、CMSIS —— 不要改动
 ├── Makefile       自动搜索 User/Drivers/Hardware 下所有源码, 新增文件无需改动
 ├── STM32F103VET6.ld
-├── compile_commands.json  clangd 编译数据库
-└── .zed/                  Zed 构建/烧录任务
+└── compile_commands.json  clangd 编译数据库
 ```
 
 ## 启用新外设

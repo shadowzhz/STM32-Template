@@ -2,5 +2,6 @@
 build/
 
 # 编辑器/系统杂项
+.zed/
 *.swp
 .DS_Store
